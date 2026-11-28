@@ -42,9 +42,13 @@ uma canônica diferente da do usuário". Sem acesso ao relatório, conferimos o 
      ADR-0020); UUID legado → slug (308, ADR-0020 dec. 4); `/pt-br/...` → `/pt-BR/...` (301); `/{locale}/recipes`
      → home. Os links internos deixam de gerar entradas novas, mas URLs antigas já descobertas continuam listadas
      até o Google desistir delas.
-4. **"O Google escolheu outra canônica"** não tem causa confirmada sem as URLs do relatório. Candidatos: a home
-   e as receitas em `/en-US` cujo conteúdo é quase todo o original em português. Fica para quando o Fernando
-   exportar o relatório.
+4. **"O Google escolheu outra canônica"**: o export de 2026-11-28 lista uma URL só, a home `/pt-BR` (rastreada em
+   2026-11-21), que declara a si mesma como canônica. Causa mais provável: `/` responde **302** para `/pt-BR` e é a
+   `x-default` do hreflang (página e sitemap); com redirect temporário o Google tende a ficar com a URL de origem
+   (`/`) como canônica. Aceito como está: a home continua indexada (como `refogando.com/`, que manda cada pessoa
+   ao seu idioma), e um 301 em `/` quebraria a detecção de idioma. Só vira bug se a Inspeção de URL da `/pt-BR`
+   mostrar `/en-US` como "canônica selecionada pelo Google". "Validar correção" vale só para os motivos corrigidos
+   aqui ("Cópia sem canônica selecionada pelo usuário" e o `image` ausente do ADR-0060), não para os intencionais.
 
 ## Consequências
 
