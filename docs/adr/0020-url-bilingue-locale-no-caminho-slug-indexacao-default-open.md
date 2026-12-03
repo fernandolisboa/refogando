@@ -2,6 +2,8 @@
 
 Status: aceito
 
+> **Decisão 1 emendada por ADR-0062 (2026-12-03):** só a raiz `/` continua com 302. Outro caminho sem idioma (`/u/<handle>`, links antigos) responde **308** para o idioma detectado, com `Cache-Control: private, no-store` para o navegador não guardar o redirect. Com 302 o Google escolhia a URL sem idioma como canônica.
+
 > **Consequência "links internos" completada por ADR-0061 (2026-11-13):** link interno nu passava pelo 302 do proxy e trocava de idioma pelo cookie; o `Link` do app (`@/components/locale-link`) prefixa o locale da página, e toda página pública indexável declara canonical + hreflang (origem fixa em `src/domain/page-seo.ts`).
 
 > **Decisão 7 emendada por ADR-0060 (2026-11-13):** receita sem foto visível não emite JSON-LD Recipe; `recipeCuisine`/`recipeCategory` levam o rótulo exibido (não o token); entram `keywords` (tags visíveis) e `HowToStep.url` (âncora do passo); o `author` editorial do catálogo passa a sair como `Organization`.

@@ -2,7 +2,7 @@
 /**
  * `Link` do app (ADR-0061): o `next/link` com o `href` interno PREFIXADO pelo locale da página
  * (`localizeHref`). Use este em vez de `next/link` (o ESLint barra o import direto): `<Link href="/cooks">`
- * numa página `/en-US/...` sai como `/en-US/cooks` no HTML, sem passar pelo 302 do proxy.
+ * numa página `/en-US/...` sai como `/en-US/cooks` no HTML, sem passar pelo redirect do proxy.
  *
  * Por que no `Link` e não em cada `href`: eram ~60 links nus espalhados (header, perfis, cards, rodapé), e o
  * próximo também nasceria nu. O locale vem do `LocaleProvider` (o mesmo segmento da URL que o layout leu), então

@@ -111,14 +111,17 @@ describe('decideLocaleRedirect', () => {
     ).toEqual({ to: '/pt-BR', status: 302 })
   })
 
-  it('caminho nu (não-prefixado) → 302 prefixando com o locale detectado, preservando a rota', () => {
+  it('caminho nu (não-prefixado) → 308 prefixando com o locale detectado, preservando a rota (ADR-0062)', () => {
     expect(
       decideLocaleRedirect({
         pathname: '/recipes/carrot-cake',
         cookieLocale: 'en-US',
         acceptLanguage: null,
       }),
-    ).toEqual({ to: '/en-US/recipes/carrot-cake', status: 302 })
+    ).toEqual({ to: '/en-US/recipes/carrot-cake', status: 308 })
+    expect(
+      decideLocaleRedirect({ pathname: '/u/fernandolisboa', cookieLocale: null, acceptLanguage: null }),
+    ).toEqual({ to: '/pt-BR/u/fernandolisboa', status: 308 })
   })
 
   it('NÃO redireciona um caminho já corretamente prefixado (sem loop)', () => {
@@ -150,7 +153,7 @@ describe('decideLocaleRedirect', () => {
     ).toEqual({ to: '/pt-BR/recipes', status: 301 })
   })
 
-  it('o redirect de DETECÇÃO (raiz/não-prefixado) é 302 — NUNCA 301 (depende do Accept-Language)', () => {
+  it('a raiz é 302 (x-default, temporária); caminho nu é 308 (permanente, ADR-0062); nenhum é 301', () => {
     const root = decideLocaleRedirect({ pathname: '/', cookieLocale: null, acceptLanguage: null })
     const bare = decideLocaleRedirect({
       pathname: '/recipes/carrot-cake',
@@ -158,7 +161,7 @@ describe('decideLocaleRedirect', () => {
       acceptLanguage: null,
     })
     expect(root?.status).toBe(302)
-    expect(bare?.status).toBe(302)
+    expect(bare?.status).toBe(308)
   })
 
   it('o redirect de NORMALIZAÇÃO DE CASE é 301 (permanente, Accept-Language-independente)', () => {
