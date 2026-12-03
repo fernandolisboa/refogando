@@ -8,7 +8,7 @@
  * e usa `?original=<originalLocale>` pra LER o corpo no idioma-fonte SEM trocar a chrome/o path. O
  * path é a verdade da chrome, então o segmento `[locale]` segue o corrente e o conteúdo é trocado pelo
  * escape explícito `?original` (o `?locale` legado morreu com o path-wins). Manter o prefixo evita o
- * bounce do proxy (302) e vai direto ao canônico.
+ * bounce do proxy (redirect de locale) e vai direto ao canônico.
  *
  * #231: o segmento é o `slug` do locale corrente quando o caller o conhece; AUSENTE (a `RecipeView`
  * não carrega slug hoje) ⇒ cai no fallback canônico por UUID `/{locale}/recipes/<uuid>` (que 308a pro

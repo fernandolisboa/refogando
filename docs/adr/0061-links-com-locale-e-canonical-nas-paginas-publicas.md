@@ -49,6 +49,8 @@ uma canônica diferente da do usuário". Sem acesso ao relatório, conferimos o 
    ao seu idioma), e um 301 em `/` quebraria a detecção de idioma. Só vira bug se a Inspeção de URL da `/pt-BR`
    mostrar `/en-US` como "canônica selecionada pelo Google". "Validar correção" vale só para os motivos corrigidos
    aqui ("Cópia sem canônica selecionada pelo usuário" e o `image` ausente do ADR-0060), não para os intencionais.
+   *(2026-12-03: a validação falhou por `/pt-BR/u/fernandolisboa`, com canônica escolhida `/u/fernandolisboa`,
+   a origem do 302 de link antigo. Corrigido no ADR-0062: caminho sem idioma que não é a raiz agora dá 308.)*
 
 ## Consequências
 

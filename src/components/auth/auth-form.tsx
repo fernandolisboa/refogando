@@ -82,7 +82,7 @@ export function AuthForm({
   // #602: o `callbackURL` que vai ao Better Auth (Google, link de confirmação) sai SEM o `#…`: o originCheck dele
   // recusa um caminho com fragmento (403 INVALID_CALLBACK_URL), e o "entrar de novo para excluir a conta" volta a
   // `/me/profile#seus-dados`. Só a navegação do login por senha (`router.push(dest)`) leva o fragmento.
-  // ADR-0061: os destinos saem com o locale desta tela (senão o 302 do proxy escolhe o idioma pelo cookie e quem
+  // ADR-0061: os destinos saem com o locale desta tela (senão o redirect do proxy escolhe o idioma pelo cookie e quem
   // entra pela `/en-US/sign-in` com cookie pt cai em `/pt-BR/...`).
   const callbackDest = localizeHref(locale, dest.split('#')[0] || '/')
   // O link entrar↔criar-conta PROPAGA o returnTo (senão o anônimo que clicou "Seguir" o perderia ao
@@ -100,7 +100,7 @@ export function AuthForm({
 
   const title = isSignUp ? messages.auth.criarConta : messages.nav.signIn
   // `{termos}` e `{privacidade}` viram links (ADR-0051). Prefixados com o locale: é o aviso do contrato, e o texto
-  // aceito tem de estar no idioma que a pessoa lê (sem o 302 do proxy, que decide por cookie/Accept-Language).
+  // aceito tem de estar no idioma que a pessoa lê (sem o redirect do proxy, que decide por cookie/Accept-Language).
   const avisoPartes = messages.auth.privacidadeCadastro.split(/(\{termos\}|\{privacidade\})/)
   const submitLabel = isSignUp ? messages.auth.criarConta : messages.nav.signIn
   // A linha aparece em todo modo que cria conta: o cadastro e o Google (que cria no primeiro acesso).

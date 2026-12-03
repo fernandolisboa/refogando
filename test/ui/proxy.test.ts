@@ -44,12 +44,28 @@ describe('proxy', () => {
     expect(proxy(req('/')).status).not.toBe(301)
   })
 
-  it('caminho nu → 302 prefixando e PRESERVANDO a query string', () => {
+  it('caminho nu → 308 prefixando e PRESERVANDO a query string, com Vary e sem cache (ADR-0062)', () => {
     const res = proxy(req('/recipes?q=bolo', { cookie: 'locale=pt-BR' }))
-    expect(res.status).toBe(302)
+    expect(res.status).toBe(308)
     const loc = new URL(res.headers.get('location')!)
     expect(loc.pathname).toBe('/pt-BR/recipes')
     expect(loc.search).toBe('?q=bolo')
+    expect(res.headers.get('vary')).toBe('Accept-Language')
+    expect(res.headers.get('cache-control')).toBe('private, no-store')
+  })
+
+  it('perfil antigo sem idioma → 308 para o idioma detectado (Googlebot sem Accept-Language cai em pt-BR)', () => {
+    const bot = proxy(req('/u/fernandolisboa'))
+    expect(bot.status).toBe(308)
+    expect(new URL(bot.headers.get('location')!).pathname).toBe('/pt-BR/u/fernandolisboa')
+    const en = proxy(req('/u/fernandolisboa', { acceptLanguage: 'en-US,en;q=0.9' }))
+    expect(new URL(en.headers.get('location')!).pathname).toBe('/en-US/u/fernandolisboa')
+  })
+
+  it('a raiz continua 302 e não leva no-store', () => {
+    const res = proxy(req('/'))
+    expect(res.status).toBe(302)
+    expect(res.headers.get('cache-control')).toBeNull()
   })
 
   it('caminho já prefixado corretamente → segue (NÃO redireciona), com Vary', () => {
@@ -68,12 +84,14 @@ describe('proxy', () => {
     expect(res.status).toBe(301)
     expect(new URL(res.headers.get('location')!).pathname).toBe('/pt-BR/recipes')
     expect(res.headers.get('vary')).toBeNull()
+    expect(res.headers.get('cache-control')).toBeNull()
   })
 
   it('a normalização de case NUNCA é 302 (é permanente); a detecção NUNCA é 301', () => {
     const cased = proxy(req('/EN-us/recipes'))
     expect(cased.status).toBe(301)
     const detect = proxy(req('/recipes', { acceptLanguage: 'en-US' }))
-    expect(detect.status).toBe(302)
+    expect(detect.status).toBe(308)
+    expect(proxy(req('/', { acceptLanguage: 'en-US' })).status).toBe(302)
   })
 })

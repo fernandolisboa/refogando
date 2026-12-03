@@ -4,12 +4,12 @@
  * é um wrapper fino sobre isto; assim a política inteira de prefixação fica verificável no
  * projeto de teste "ui" (jsdom, sem banco), e o proxy só traduz a decisão pra `NextResponse`.
  *
- * Princípios inegociáveis (ADR-0020) honrados aqui — DOIS redirects, com status DIFERENTES de
- * propósito (decisão 1):
+ * Princípios inegociáveis (ADR-0020) honrados aqui — TRÊS redirects, com status DIFERENTES de
+ * propósito (decisão 1, emendada pelo ADR-0062):
  *  - prefix-all: TODO caminho carrega `/pt-BR` ou `/en-US`; a raiz nua `/` só detecta e manda.
- *  - DETECÇÃO/raiz (caminho não-prefixado → locale detectado): **302** (temporário) — NUNCA 301.
- *    O destino VARIA por `Accept-Language`; um 301 cacheável colaria o usuário no 1º idioma
- *    resolvido (e esconderia o 2º destino do Google). Leva `Vary: Accept-Language`.
+ *  - DETECÇÃO na raiz (`/` → locale detectado): **302** (temporário) — NUNCA 301. O destino VARIA por
+ *    `Accept-Language`; um 301 cacheável colaria o usuário no 1º idioma resolvido. Leva `Vary: Accept-Language`.
+ *    Outro caminho não-prefixado é **308** sem cache no navegador (ADR-0062, emenda à decisão 1).
  *  - NORMALIZAÇÃO DE CASE (`/pt-br/...` → `/pt-BR/...`): **301** (permanente). Aqui o idioma vem
  *    do PATH, não da detecção — o destino NÃO depende do `Accept-Language`; é canonicalização
  *    pura ("não abrir URL duplicada", decisão 1). Um 301 consolida o link equity da variante
@@ -25,10 +25,17 @@ import {
 } from '@/i18n/locale'
 
 /**
- * Redirect de DETECÇÃO (raiz/caminho não-prefixado → locale detectado): SEMPRE temporário (302),
- * NUNCA 301. O destino depende do `Accept-Language`, então não pode ser cacheado como permanente.
+ * Redirect de DETECÇÃO da RAIZ (`/` → `/{locale}` detectado): temporário (302), NUNCA permanente. A raiz é a
+ * `x-default` do hreflang (página que escolhe o idioma), então continua existindo como URL própria.
  */
-export const LOCALE_DETECT_REDIRECT_STATUS = 302 as const
+export const LOCALE_ROOT_REDIRECT_STATUS = 302 as const
+/**
+ * Redirect de CAMINHO ANTIGO SEM IDIOMA (`/u/ana` → `/{locale}/u/ana`, ADR-0062): permanente (308). Com 302 o
+ * Google ficava com a URL de origem como canônica (`/u/fernandolisboa` no lugar de `/pt-BR/u/fernandolisboa`).
+ * O destino ainda vem da detecção (cookie → Accept-Language → padrão); o proxy manda
+ * `Cache-Control: private, no-store` para o navegador não guardar o redirect e prender a pessoa no 1º idioma.
+ */
+export const LOCALE_LEGACY_PATH_REDIRECT_STATUS = 308 as const
 /**
  * Redirect de NORMALIZAÇÃO DE CASE (`/pt-br/...` → `/pt-BR/...`): permanente (301). O idioma já
  * está no path (não vem de detecção), então é canonicalização Accept-Language-independente —
@@ -37,7 +44,8 @@ export const LOCALE_DETECT_REDIRECT_STATUS = 302 as const
 export const LOCALE_CASE_REDIRECT_STATUS = 301 as const
 
 export type LocaleRedirectStatus =
-  | typeof LOCALE_DETECT_REDIRECT_STATUS
+  | typeof LOCALE_ROOT_REDIRECT_STATUS
+  | typeof LOCALE_LEGACY_PATH_REDIRECT_STATUS
   | typeof LOCALE_CASE_REDIRECT_STATUS
 
 export type LocaleRedirect = { to: string; status: LocaleRedirectStatus }
@@ -89,8 +97,8 @@ export function localePrefixedPath(locale: Locale, rest: string): string {
  *  - `/{locale-mau-case}/...`  → **301** normalizando SÓ o case do prefixo (mantém o idioma do
  *    path, não o detectado: a intenção do usuário foi explícita na URL; canonicalização
  *    permanente, Accept-Language-independente).
- *  - caminho não-prefixado (inclui a raiz `/`) → **302** prefixando com o locale DETECTADO
- *    (cookie → Accept-Language → DEFAULT_LOCALE), preservando a rota.
+ *  - raiz `/` → **302** para `/{locale}` DETECTADO (cookie → Accept-Language → DEFAULT_LOCALE).
+ *  - outro caminho não-prefixado → **308** prefixando com o locale DETECTADO, preservando a rota (ADR-0062).
  */
 export function decideLocaleRedirect(input: {
   pathname: string
@@ -109,21 +117,21 @@ export function decideLocaleRedirect(input: {
     }
   }
 
-  // Não-prefixado (inclui a raiz): detecta e prefixa, preservando a rota original (302 temporário:
-  // o destino depende do Accept-Language, nunca cacheável como permanente).
+  // Não-prefixado: detecta e prefixa, preservando a rota original. A raiz é temporária (302, x-default);
+  // qualquer outro caminho é permanente (308, ADR-0062) para o Google consolidar na URL com idioma.
   const detected = resolveLocale({
     preferred: input.cookieLocale,
     acceptLanguage: input.acceptLanguage,
   })
   return {
     to: localePrefixedPath(detected, split.rest),
-    status: LOCALE_DETECT_REDIRECT_STATUS,
+    status: split.rest === '/' ? LOCALE_ROOT_REDIRECT_STATUS : LOCALE_LEGACY_PATH_REDIRECT_STATUS,
   }
 }
 
 /**
  * Prefixa com o locale um link INTERNO nu (`/cooks` → `/pt-BR/cooks`, `/` → `/pt-BR`), mantendo query e hash.
- * ADR-0061: link sem locale passava pelo 302 do proxy (`decideLocaleRedirect`), que escolhe o idioma pelo
+ * ADR-0061: link sem locale passava pelo redirect do proxy (`decideLocaleRedirect`), que escolhe o idioma pelo
  * cookie/Accept-Language e não pela página de onde o link saiu. O Google via esses links como "Página com
  * redirecionamento", e a partir de `/en-US` (sem cookie e com Accept-Language em pt) caía em `/pt-BR`.
  *
