@@ -9,7 +9,7 @@
  * (ADR-0020 consequência "o detector da raiz cabe num proxy nodejs"; o gate de leitura/redirect
  * por slug mora NO SERVER COMPONENT, não aqui).
  *
- * Comportamento (ADR-0020 decisão 1 — DOIS redirects de locale com status DIFERENTES de propósito):
+ * Comportamento (ADR-0020 decisão 1, emendada pelo ADR-0062 — TRÊS redirects de locale com status DIFERENTES):
  *  - raiz `/` → **302** pro locale DETECTADO (cookie → Accept-Language → DEFAULT_LOCALE). Temporário:
  *    a raiz é a `x-default` do hreflang. Leva `Vary: Accept-Language`.
  *  - outro caminho NÃO-prefixado (`/u/ana`, links antigos) → **308** pro mesmo caminho com o locale
@@ -34,7 +34,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { LOCALE_COOKIE } from '@/i18n/cookie'
 import {
   decideLocaleRedirect,
-  LOCALE_DETECT_REDIRECT_STATUS,
+  LOCALE_ROOT_REDIRECT_STATUS,
   LOCALE_LEGACY_PATH_REDIRECT_STATUS,
 } from '@/i18n/locale-path'
 
@@ -63,7 +63,7 @@ export function proxy(request: NextRequest): NextResponse {
   // caminho sem idioma). A normalização de case (301) é canonicalização independente do header: emitir
   // Vary ali seria inócuo mas desnecessário (não há variação por idioma a proteger).
   if (
-    decision.status === LOCALE_DETECT_REDIRECT_STATUS ||
+    decision.status === LOCALE_ROOT_REDIRECT_STATUS ||
     decision.status === LOCALE_LEGACY_PATH_REDIRECT_STATUS
   ) {
     res.headers.set('Vary', 'Accept-Language')

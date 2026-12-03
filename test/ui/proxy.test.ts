@@ -84,6 +84,7 @@ describe('proxy', () => {
     expect(res.status).toBe(301)
     expect(new URL(res.headers.get('location')!).pathname).toBe('/pt-BR/recipes')
     expect(res.headers.get('vary')).toBeNull()
+    expect(res.headers.get('cache-control')).toBeNull()
   })
 
   it('a normalização de case NUNCA é 302 (é permanente); a detecção NUNCA é 301', () => {
