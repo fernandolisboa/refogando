@@ -25,6 +25,7 @@ import {
   IMAGE_GEN_MODELS,
   DEFAULT_IMAGE_MODEL,
   NANO_BANANA_3_MODEL,
+  type ImageGenModel,
   type ImageGenConfig,
   type ImageGenCapByRole,
 } from '@/domain/image-gen-config'
@@ -36,6 +37,13 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 
 type CapsForm = Record<Role, string>
+
+/** Rótulo de cada modelo de imagem no seletor (ADR-0063). `Record` fechado: modelo novo na allowlist sem
+ * rótulo aqui não compila. */
+const IMAGE_MODEL_LABEL_KEY = {
+  [DEFAULT_IMAGE_MODEL]: 'aiModeloNanoBanana',
+  [NANO_BANANA_3_MODEL]: 'aiModeloNanoBanana3',
+} as const satisfies Record<ImageGenModel, string>
 
 /** config → form: `null` (ilimitado) vira string vazia; número vira sua string. */
 function capsToForm(caps: ImageGenCapByRole | RecipeGenCapByRole): CapsForm {
@@ -266,11 +274,7 @@ export function AiConfigSection() {
               >
                 {IMAGE_GEN_MODELS.map((value) => (
                   <option key={value} value={value}>
-                    {value === DEFAULT_IMAGE_MODEL
-                      ? m.aiModeloNanoBanana
-                      : value === NANO_BANANA_3_MODEL
-                        ? m.aiModeloNanoBanana3
-                        : value}
+                    {m[IMAGE_MODEL_LABEL_KEY[value]]}
                   </option>
                 ))}
               </select>

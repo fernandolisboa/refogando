@@ -12,8 +12,9 @@
  *
  * Como o `ImageStore` real, a API key é lida PREGUIÇOSAMENTE no uso (não no import): build/typecheck
  * e os testes (que injetam `FakeImageGenerator`) nunca a exigem. O wire-format do `generateContent`
- * (contents→parts→inlineData) é estável entre os modelos de imagem do Gemini; este caminho NÃO é
- * exercitado por teste (Fake) e só roda ao vivo quando a key estiver no ambiente (gate humano).
+ * (contents→parts→inlineData) é estável entre os modelos de imagem do Gemini. Os testes de rota usam o Fake; o
+ * pedido e a leitura da resposta do Real são testados com `fetch` dublado (`image-generator-request.test.ts`),
+ * e a chamada de verdade só roda ao vivo quando a key estiver no ambiente (gate humano).
  */
 
 // Modelo default (Nano Banana 2) — fonte ÚNICA no DOMÍNIO (`image-gen-config.ts`), de onde o teto/
@@ -104,7 +105,7 @@ function mapGeminiUsage(raw: GeminiResponse['usageMetadata']): ImageUsage | unde
 
 /**
  * Impl REAL — Gemini REST sem SDK. POST em `:generateContent` com a API key; lê a 1ª part com
- * `inlineData` (base64) → Buffer. Key exigida no USO (lazy): sem ela, lança ANTES de qualquer rede —
+ * `inlineData` (base64) que não é pensamento (`thought: true`, ADR-0063) → Buffer. Key exigida no USO (lazy): sem ela, lança ANTES de qualquer rede —
  * `ImageProviderUnavailableError` (ADR-0055: nada saiu, a reserva de cota volta).
  */
 export class RealGeminiImageGenerator implements ImageGenerator {
@@ -144,9 +145,13 @@ export class RealGeminiImageGenerator implements ImageGenerator {
       res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        // ADR-0063: `responseModalities` explícito (a forma documentada para todos os Nano Banana). Nada de
-        // temperature/topP/topK/seed: o Nano Banana 3 responde 400 a qualquer um deles.
-        body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }),
+        // ADR-0063: `responseModalities` explícito (a forma documentada para todos os Nano Banana) e tamanho
+        // fixo em 1K: o app só usa 1K, e fixar impede que uma mudança no default do Google suba o custo (o NB3
+        // cobra até $0.34 em 8K). Nada de temperature/topP/topK/seed: o Nano Banana 3 responde 400 a eles.
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { imageSize: '1K' } },
+        }),
       })
     } catch (err) {
       if (isConnectPhaseFailure(err)) {

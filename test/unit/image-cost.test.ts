@@ -22,7 +22,7 @@ function usage(parts: Partial<ImageUsage>): ImageUsage {
 }
 
 describe('computeImageCost — derivação do custo (snapshot)', () => {
-  it('âncora do ADR: ~1290 tokens de output ⇒ ≈ $0.077', () => {
+  it('âncora antiga do ADR-0017 (1290 tokens de output ⇒ ≈ $0.077) segue valendo: a taxa de imagem do NB2 é $60/1M', () => {
     const cost = computeImageCost(usage({ outputTokens: 1290 }), DEFAULT_IMAGE_MODEL)
     expect(cost).not.toBeNull()
     expect(cost!).toBeCloseTo(0.077, 3) // dentro de uma tolerância (~$0.0774)

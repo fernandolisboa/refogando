@@ -3,7 +3,7 @@ import { RealGeminiImageGenerator } from '@/server/images/image-generator'
 
 /**
  * O pedido e a leitura da resposta do `RealGeminiImageGenerator` (ADR-0063), com o `fetch` dublado: o modelo vai
- * na URL, o corpo pede TEXT+IMAGE e nunca leva parâmetro de amostragem (o Nano Banana 3 responde 400 a eles), e
+ * na URL, o corpo pede TEXT+IMAGE em 1K e nunca leva parâmetro de amostragem (o Nano Banana 3 responde 400 a eles), e
  * uma "imagem de rascunho" do raciocínio (`thought: true`) nunca vira a imagem da receita.
  */
 
@@ -22,14 +22,14 @@ function stubFetch(body: unknown) {
 }
 
 describe('RealGeminiImageGenerator — pedido e resposta', () => {
-  it('Nano Banana 3: modelo na URL, TEXT+IMAGE, sem temperature/topP/topK/seed', async () => {
+  it('Nano Banana 3: modelo na URL, TEXT+IMAGE em 1K, sem temperature/topP/topK/seed', async () => {
     const fetch = stubFetch({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: b64([9]) } }] } }] })
     const out = await new RealGeminiImageGenerator().generateDishImage({ prompt: 'moqueca', model: 'gemini-nano-banana-3' })
 
     const [url, init] = fetch.mock.calls[0]
     expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent')
     const sent = JSON.parse(String(init?.body))
-    expect(sent.generationConfig).toEqual({ responseModalities: ['TEXT', 'IMAGE'] })
+    expect(sent.generationConfig).toEqual({ responseModalities: ['TEXT', 'IMAGE'], imageConfig: { imageSize: '1K' } })
     expect(sent.contents[0].parts[0]).toEqual({ text: 'moqueca' })
     expect(out.model).toBe('gemini-nano-banana-3')
     expect([...out.data]).toEqual([9])

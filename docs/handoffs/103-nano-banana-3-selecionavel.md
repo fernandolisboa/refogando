@@ -3,7 +3,7 @@
 **Data:** 2026-12-14.
 **Base:** main depois do #665.
 **Migração:** nenhuma (próxima livre segue 0088).
-**ADR:** ADR-0063 (novo).
+**ADR:** ADR-0063 (novo); nota no ADR-0017.
 **Política:** sem mudança (mesmo fornecedor, mesma chave, mesmos dados; ver ADR-0063 "Privacidade").
 
 ## 1. Escopo
@@ -11,7 +11,8 @@
 - `src/domain/image-gen-config.ts`: `NANO_BANANA_3_MODEL = 'gemini-nano-banana-3'` na allowlist
   `IMAGE_GEN_MODELS`; o default (`DEFAULT_IMAGE_MODEL`) continua `gemini-3.1-flash-image`.
 - `src/domain/image-cost.ts`: snapshot de preço 2026-12-14 (NB3 novo; NB2 corrigido).
-- `src/server/images/image-generator.ts`: `responseModalities: ['TEXT', 'IMAGE']`; ignora partes `thought: true`.
+- `src/server/images/image-generator.ts`: `responseModalities: ['TEXT', 'IMAGE']` e `imageSize: '1K'`; ignora
+  partes `thought: true`.
 - `src/components/admin/ai-config-section.tsx` + `aiModeloNanoBanana3` (pt-BR/en-US): opção no seletor.
 - Testes: `test/unit/image-generator-request.test.ts` (novo), `image-cost`, `image-gen-config`,
   `test/ui/ai-config-section.test.tsx`.
