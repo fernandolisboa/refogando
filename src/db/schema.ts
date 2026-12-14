@@ -48,6 +48,7 @@ import {
   DEFAULT_IMAGE_MODEL,
   DEFAULT_IMAGE_GEN_CAP_BY_ROLE,
   type ImageGenCapByRole,
+  type ImageGenByModel,
 } from '@/domain/image-gen-config'
 import {
   DEFAULT_RECIPE_GEN_CAP_BY_ROLE,
@@ -1190,6 +1191,9 @@ export const appConfig = pgTable(
     // ADR-0044: liga/desliga o diretor de arte (tarefa `imageScene`) que escolhe o cenário da imagem.
     // Desligado ⇒ só as regras de reserva. Default ligado (NOT NULL + default: ADD COLUMN só de catálogo).
     imageSceneDirectorEnabled: boolean('image_scene_director_enabled').notNull().default(true),
+    // ADR-0064: thinking e tamanho da imagem salvos POR MODELO (jsonb { [modelo]: { thinking, size } }). Modelo sem
+    // entrada usa os defaults do domínio (`IMAGE_MODEL_CAPABILITIES`); a leitura descarta o que não vale mais.
+    imageGenByModel: jsonb('image_gen_by_model').$type<ImageGenByModel>().notNull().default({}),
     recipeGenCapByRole: jsonb('recipe_gen_cap_by_role')
       .$type<RecipeGenCapByRole>()
       .notNull()

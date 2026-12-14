@@ -20,7 +20,7 @@
 // Modelo default (Nano Banana 2) — fonte ÚNICA no DOMÍNIO (`image-gen-config.ts`), de onde o teto/
 // allowlist/config também saem (direção de camada: server depende de domínio). Re-exportado pra
 // conveniência dos consumidores históricos do seam.
-import { DEFAULT_IMAGE_MODEL } from '@/domain/image-gen-config'
+import { DEFAULT_IMAGE_MODEL, type ImageSize, type ImageThinkingLevel } from '@/domain/image-gen-config'
 import type { ImageUsage } from '@/domain/image-cost'
 import { isConnectPhaseFailure } from '@/server/http/connect-phase'
 export { DEFAULT_IMAGE_MODEL }
@@ -36,6 +36,12 @@ export type GenerateImageInput = {
    * texto na chamada multimodal do Gemini (editar a partir dela). Ausente ⇒ geração do zero (texto-só).
    */
   source?: { data: Buffer; contentType: string }
+  /**
+   * ADR-0064: nível de raciocínio e tamanho da imagem, já resolvidos para o modelo (o admin escolhe por modelo).
+   * Ausentes ⇒ thinking no default do Google e tamanho 1K.
+   */
+  thinkingLevel?: ImageThinkingLevel
+  imageSize?: ImageSize
 }
 
 /**
@@ -145,12 +151,21 @@ export class RealGeminiImageGenerator implements ImageGenerator {
       res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        // ADR-0063: `responseModalities` explícito (a forma documentada para todos os Nano Banana) e tamanho
-        // fixo em 1K: o app só usa 1K, e fixar impede que uma mudança no default do Google suba o custo (o NB3
-        // cobra até $0.34 em 8K). Nada de temperature/topP/topK/seed: o Nano Banana 3 responde 400 a eles.
+        // ADR-0063: `responseModalities` explícito (a forma documentada para todos os Nano Banana) e tamanho sempre
+        // explícito (o do admin, ADR-0064; 1K quando o chamador não passa): assim uma mudança no default do Google
+        // não sobe o custo. Nada de temperature/topP/topK/seed: o Nano Banana 3 responde 400 a eles.
+        // ADR-0064: `thinkingConfig` vai sempre que o chamador passa um nível (a geração de receita sempre passa: o
+        // do admin ou o default do modelo; só a bancada `compare.ts` não passa). Níveis aceitos por modelo em
+        // `IMAGE_MODEL_CAPABILITIES`. `includeThoughts: false`: o NB2 no nível alto devolveria imagens de rascunho.
         body: JSON.stringify({
           contents: [{ parts }],
-          generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { imageSize: '1K' } },
+          generationConfig: {
+            responseModalities: ['TEXT', 'IMAGE'],
+            imageConfig: { imageSize: input.imageSize ?? '1K' },
+            ...(input.thinkingLevel
+              ? { thinkingConfig: { thinkingLevel: input.thinkingLevel.toUpperCase(), includeThoughts: false } }
+              : {}),
+          },
         }),
       })
     } catch (err) {
@@ -202,6 +217,9 @@ export class FakeImageGenerator implements ImageGenerator {
   public lastModel: string | undefined = undefined
   /** #285: a imagem-base recebida (image-to-image) — `undefined` na geração do zero. */
   public lastSource: { data: Buffer; contentType: string } | undefined = undefined
+  /** ADR-0064: thinking e tamanho recebidos (resolvidos da config por modelo). */
+  public lastThinkingLevel: ImageThinkingLevel | undefined = undefined
+  public lastImageSize: ImageSize | undefined = undefined
   constructor(
     private readonly canned: GeneratedImage = {
       data: Buffer.from([1, 2, 3, 4]),
@@ -215,6 +233,8 @@ export class FakeImageGenerator implements ImageGenerator {
     this.lastPrompt = input.prompt
     this.lastModel = input.model
     this.lastSource = input.source
+    this.lastThinkingLevel = input.thinkingLevel
+    this.lastImageSize = input.imageSize
     return this.canned
   }
 }

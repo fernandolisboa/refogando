@@ -14,6 +14,7 @@ import {
   DEFAULT_IMAGE_GEN_CONFIG,
   DEFAULT_IMAGE_MODEL,
   isImageGenModel,
+  readImageGenByModel,
   type ImageGenConfig,
 } from '@/domain/image-gen-config'
 import {
@@ -167,6 +168,8 @@ export async function loadAppConfig(db: Database): Promise<AppConfig> {
     imageGen: {
       enabled: row.imageGenEnabled,
       model: isImageGenModel(row.imageGenModel) ? row.imageGenModel : DEFAULT_IMAGE_MODEL,
+      // ADR-0064: re-valida na leitura (modelo fora da allowlist ou valor que o modelo não aceita mais saem).
+      byModel: readImageGenByModel(row.imageGenByModel),
       dailyCapByRole: row.imageGenCapByRole,
       sceneDirector: row.imageSceneDirectorEnabled,
     },

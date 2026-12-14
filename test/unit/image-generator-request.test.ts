@@ -60,4 +60,20 @@ describe('RealGeminiImageGenerator — pedido e resposta', () => {
     stubFetch({ candidates: [{ content: { parts: [{ thought: true, inlineData: { mimeType: 'image/png', data: b64([1]) } }] } }] })
     await expect(new RealGeminiImageGenerator().generateDishImage({ prompt: 'x' })).rejects.toThrow(/sem bytes/)
   })
+
+  it('ADR-0064: thinking e tamanho escolhidos vão no pedido (nível em maiúsculas, sem rascunhos)', async () => {
+    const fetch = stubFetch({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: b64([5]) } }] } }] })
+    await new RealGeminiImageGenerator().generateDishImage({
+      prompt: 'x',
+      model: 'gemini-nano-banana-3',
+      thinkingLevel: 'minimal',
+      imageSize: '2K',
+    })
+    const sent = JSON.parse(String(fetch.mock.calls[0][1]?.body))
+    expect(sent.generationConfig).toEqual({
+      responseModalities: ['TEXT', 'IMAGE'],
+      imageConfig: { imageSize: '2K' },
+      thinkingConfig: { thinkingLevel: 'MINIMAL', includeThoughts: false },
+    })
+  })
 })

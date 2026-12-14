@@ -13,7 +13,7 @@ import {
 import { appConfig } from '@/db/schema'
 import { loadAppConfig } from '@/server/app-config'
 import { acceptsEffort } from '@/domain/claude-models'
-import { parseImageGenConfig, type ImageGenConfig } from '@/domain/image-gen-config'
+import { parseImageGenConfig, type ImageGenByModel, type ImageGenConfig } from '@/domain/image-gen-config'
 import { parseRecipeGenCapByRole, type RecipeGenCapByRole } from '@/domain/recipe-gen-config'
 import { parseExtractionCapByRole, type ExtractionCapByRole } from '@/domain/extraction-cap-config'
 import { parseProCaps, type ProCaps } from '@/domain/pro-caps'
@@ -39,7 +39,7 @@ import { APP_CONFIG_TAG, RECIPE_OF_WEEK_POPULAR_TAG, expireCacheTag } from '@/se
  *    SELECIONÁVEIS segundo a Models API, com lista pinada de fallback: Opus, Sonnet e Haiku).
  *  - `imageGen { enabled, model, dailyCapByRole, sceneDirector? }` (#134, ADR-0044) — geração de imagem
  *    por IA (aba IA, `/admin/ia`). A geração lê estes valores no lugar dos defaults fixos (`image-quota.ts`
- *    → `image-gen-config.ts`). `sceneDirector` (o diretor de arte do cenário) é opcional no corpo.
+ *    → `image-gen-config.ts`). `sceneDirector` (o diretor de arte do cenário) e `byModel` (thinking e tamanho por modelo, ADR-0064) são opcionais no corpo.
  *  - `recipeGenCapByRole` (#167) — teto diário de geração de RECEITA por papel (também a aba IA, `/admin/ia`).
  *    Record<Role, number|null> (`null` = ∞); a rota /api/generations lê este valor pelo teto.
  *  - `extractionCapByRole` (#447) — teto diário de EXTRAÇÃO de ingredientes por papel (mesma forma;
@@ -108,6 +108,7 @@ export async function PUT(req: Request): Promise<Response> {
     imageGenModel: string
     imageGenCapByRole: ImageGenConfig['dailyCapByRole']
     imageSceneDirectorEnabled: boolean
+    imageGenByModel: ImageGenByModel
     recipeGenCapByRole: RecipeGenCapByRole
     extractionCapByRole: ExtractionCapByRole
     recipeVariantConfig: RecipeVariantConfig
@@ -147,6 +148,8 @@ export async function PUT(req: Request): Promise<Response> {
     set.imageGenCapByRole = parsed.value.dailyCapByRole
     // ADR-0044: o diretor de arte só muda quando o corpo o traz (cliente antigo não o religa sem querer).
     if (parsed.value.sceneDirector !== undefined) set.imageSceneDirectorEnabled = parsed.value.sceneDirector
+    // ADR-0064: thinking/tamanho por modelo, idem (ausente ⇒ a coluna não muda).
+    if (parsed.value.byModel !== undefined) set.imageGenByModel = parsed.value.byModel
   }
 
   // #167: teto de geração de RECEITA por papel (mesma validação do teto de imagem — null=∞ ou inteiro

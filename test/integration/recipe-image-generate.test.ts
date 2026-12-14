@@ -303,6 +303,38 @@ describe('/api/recipes/[id]/image/generate — geração-como-preview (#132/#222
     const id = await seedOwned(userId)
     expect((await POST(genReq(id, headers), ctx(id))).status).toBe(200)
     expect(gen.lastModel).toBe(DEFAULT_IMAGE_MODEL)
+    // ADR-0064: sem ajuste salvo, os defaults do modelo.
+    expect(gen.lastThinkingLevel).toBe('minimal')
+    expect(gen.lastImageSize).toBe('1K')
+  })
+
+  it('ADR-0064: thinking e tamanho salvos PARA O MODELO escolhido chegam ao gerador; os de outro modelo não', async () => {
+    const { userId, headers } = await seedSessionHeaders({ email: 'ajustes@gen.test' })
+    const id = await seedOwned(userId)
+    await getDb()
+      .insert(appConfig)
+      .values({
+        id: true,
+        imageGenModel: 'gemini-nano-banana-3',
+        imageGenByModel: {
+          'gemini-nano-banana-3': { thinking: 'minimal', size: '2K' },
+          [DEFAULT_IMAGE_MODEL]: { thinking: 'high', size: '512' },
+        },
+      })
+      .onConflictDoUpdate({
+        target: appConfig.id,
+        set: {
+          imageGenModel: 'gemini-nano-banana-3',
+          imageGenByModel: {
+            'gemini-nano-banana-3': { thinking: 'minimal', size: '2K' },
+            [DEFAULT_IMAGE_MODEL]: { thinking: 'high', size: '512' },
+          },
+        },
+      })
+    expect((await POST(genReq(id, headers), ctx(id))).status).toBe(200)
+    expect(gen.lastModel).toBe('gemini-nano-banana-3')
+    expect(gen.lastThinkingLevel).toBe('minimal')
+    expect(gen.lastImageSize).toBe('2K')
   })
 
   // ── #224: cost-tracking — a linha do ledger grava tokens + modelo + cost_usd snapshot ─────────

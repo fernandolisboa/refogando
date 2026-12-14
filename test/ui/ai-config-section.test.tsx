@@ -145,6 +145,8 @@ describe('AiConfigSection (#134 + #167)', () => {
       imageGen: {
         enabled: false,
         model: DEFAULT_IMAGE_MODEL,
+        // ADR-0064: só vai o que difere do default de cada modelo (nada editado ⇒ vazio).
+        byModel: {},
         dailyCapByRole: { usuario: 2, curador: 5, admin: null },
         sceneDirector: false,
       },
@@ -196,6 +198,48 @@ describe('AiConfigSection (#134 + #167)', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
     const put = calls.find((c) => c.method === 'PUT')!
     expect(JSON.parse(String(put.body)).imageGen.model).toBe('gemini-nano-banana-3')
+  })
+
+  it('ADR-0064: thinking e tamanho mostram as opções do modelo escolhido e vão no PUT por modelo', async () => {
+    const body = configBody()
+    const { calls } = mockFetch({
+      'GET /api/admin/config': {
+        ok: true,
+        status: 200,
+        body: {
+          ...body,
+          imageGen: { ...body.imageGen, model: 'gemini-nano-banana-3', byModel: { 'gemini-nano-banana-3': { thinking: 'high', size: '2K' } } },
+        },
+      },
+      'PUT /api/admin/config': { ok: true, status: 200, body: configBody() },
+    })
+    const user = userEvent.setup()
+    renderSection()
+
+    const thinking = (await screen.findByLabelText(A.aiImagemThinkingLabel)) as HTMLSelectElement
+    const tamanho = screen.getByLabelText(A.aiImagemTamanhoLabel) as HTMLSelectElement
+    expect(thinking.value).toBe('high')
+    expect(tamanho.value).toBe('2K')
+    // NB3: três níveis, sem 512 px.
+    expect([...thinking.options].map((o) => o.value)).toEqual(['minimal', 'medium', 'high'])
+    expect([...tamanho.options].map((o) => o.value)).toEqual(['1K', '2K'])
+    await user.selectOptions(thinking, 'minimal')
+
+    // Troca para o NB2: opções dele (sem "médio", com 512 px) e os defaults dele.
+    await user.selectOptions(screen.getByLabelText(A.aiModeloLabel), DEFAULT_IMAGE_MODEL)
+    const thinking2 = screen.getByLabelText(A.aiImagemThinkingLabel) as HTMLSelectElement
+    expect([...thinking2.options].map((o) => o.value)).toEqual(['minimal', 'high'])
+    expect((screen.getByLabelText(A.aiImagemTamanhoLabel) as HTMLSelectElement).value).toBe('1K')
+    await user.selectOptions(screen.getByLabelText(A.aiImagemTamanhoLabel), '512')
+    await user.click(screen.getByRole('button', { name: A.salvar }))
+
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    const sent = JSON.parse(String(calls.find((c) => c.method === 'PUT')!.body))
+    expect(sent.imageGen.model).toBe(DEFAULT_IMAGE_MODEL)
+    expect(sent.imageGen.byModel).toEqual({
+      'gemini-3.1-flash-image': { thinking: 'minimal', size: '512' },
+      'gemini-nano-banana-3': { thinking: 'minimal', size: '2K' },
+    })
   })
 
   it('teto de receita inválido (negativo) bloqueia no CLIENTE: mostra erro e NÃO faz PUT', async () => {
