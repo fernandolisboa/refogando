@@ -67,6 +67,7 @@ describe('capFromConfig — eixo plan (#466, scaffold flag-off)', () => {
 describe('isImageGenModel — allowlist', () => {
   it('aceita o default; rejeita desconhecido/não-string', () => {
     expect(isImageGenModel(DEFAULT_IMAGE_MODEL)).toBe(true)
+    expect(isImageGenModel('gemini-nano-banana-3')).toBe(true) // ADR-0063
     expect(isImageGenModel('gpt-image-1')).toBe(false)
     expect(isImageGenModel(123)).toBe(false)
     expect(isImageGenModel(null)).toBe(false)

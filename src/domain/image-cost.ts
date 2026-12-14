@@ -34,18 +34,29 @@ export type ImageModelRates = {
 }
 
 /**
- * Tabela de preço EM CÓDIGO (modelo → taxas/1M de tokens), em USD. **SNAPSHOT de 2026-06-23** — os
- * preços do provedor mudam; por isso GRAVAMOS o `cost_usd` derivado na linha (não recomputamos depois).
+ * Tabela de preço EM CÓDIGO (modelo → taxas/1M de tokens), em USD. **SNAPSHOT de 2026-12-14** (página de
+ * preços da Gemini API, tier Standard) — os preços do provedor mudam; por isso GRAVAMOS o `cost_usd`
+ * derivado na linha (não recomputamos depois). Linhas antigas guardam o custo da tabela da época.
  *
- * `gemini-3.1-flash-image` (Nano Banana 2, ADR-0017): a âncora do ADR é que uma imagem ≈ 1290 tokens
- * de output ⇒ ≈ $0.077, logo `outputPer1M ≈ $60/1M` (1290 × 60 / 1e6 = $0.0774). Input de texto é
- * barato (~$0.30/1M). Thinking tokens CONTAM (cobrados como output neste modelo de imagem).
+ * `candidatesTokenCount` soma a imagem e o pouco texto que vem junto; cobramos tudo na taxa de IMAGEM
+ * (o texto é mais barato, então o erro é para cima e pequeno). Thinking é cobrado na taxa de texto.
+ *
+ * - `gemini-3.1-flash-image` (Nano Banana 2, ADR-0017): input $0.50, imagem $60, texto/thinking $3.
+ *   Imagem 1K = 1120 tokens ⇒ ≈ $0.067. (O snapshot de 2026-06-23 cobrava thinking a $60 e input a $0.30.)
+ * - `gemini-nano-banana-3` (Nano Banana 3, ADR-0063): input $1.50, imagem $30, texto/thinking $7.50.
+ *   Imagem 1K = 1120 tokens ⇒ ≈ $0.034, metade do Nano Banana 2. O thinking é sempre ligado (nível
+ *   médio por padrão) e as "imagens de rascunho" do raciocínio não são cobradas.
  */
 export const IMAGE_PRICE_TABLE: Record<string, ImageModelRates> = {
   'gemini-3.1-flash-image': {
-    inputPer1M: 0.3,
+    inputPer1M: 0.5,
     outputPer1M: 60,
-    thinkingPer1M: 60,
+    thinkingPer1M: 3,
+  },
+  'gemini-nano-banana-3': {
+    inputPer1M: 1.5,
+    outputPer1M: 30,
+    thinkingPer1M: 7.5,
   },
 }
 

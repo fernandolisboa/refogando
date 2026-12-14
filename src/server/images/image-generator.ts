@@ -4,7 +4,8 @@
  * Throwing, resolvidos por DI em `@/server/deps`. O resultado (bytes) vai pro `ImageStore` e vira
  * uma linha `recipe_image` com `provenance = ai_generated`.
  *
- * Real = **Nano Banana 2** (`gemini-3.1-flash-image`, Google) via **REST PURO, sem SDK** — `fetch`
+ * Real = **Nano Banana** (`gemini-3.1-flash-image` = NB2, default; `gemini-nano-banana-3` = NB3, ADR-0063;
+ * o admin escolhe na aba IA) via **REST PURO, sem SDK** — `fetch`
  * direto no endpoint `:generateContent` com a API key. Driblar o SDK mata o problema crônico de
  * cutoff de npm (ADR-0017) e deixa o provedor trocável. O modelo DEVOLVE OS BYTES (base64
  * `inlineData`) → vão direto pro blob, sem 2º fetch nem corrida de URL expirável.
@@ -75,7 +76,7 @@ export class ImageProviderUnavailableError extends Error {
  * usageMetadata de tokens). TODOS os campos opcionais — o caminho Real mapeia defensivamente. */
 type GeminiResponse = {
   candidates?: Array<{
-    content?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> }
+    content?: { parts?: Array<{ thought?: boolean; inlineData?: { mimeType?: string; data?: string } }> }
   }>
   usageMetadata?: {
     promptTokenCount?: number
@@ -143,7 +144,9 @@ export class RealGeminiImageGenerator implements ImageGenerator {
       res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ contents: [{ parts }] }),
+        // ADR-0063: `responseModalities` explícito (a forma documentada para todos os Nano Banana). Nada de
+        // temperature/topP/topK/seed: o Nano Banana 3 responde 400 a qualquer um deles.
+        body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }),
       })
     } catch (err) {
       if (isConnectPhaseFailure(err)) {
@@ -158,7 +161,9 @@ export class RealGeminiImageGenerator implements ImageGenerator {
       throw new ImageProviderUnavailableError(`geração de imagem falhou: HTTP ${res.status} ${detail.slice(0, 500)}`)
     }
     const body = (await res.json()) as GeminiResponse
-    const part = body.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)
+    // ADR-0063: o Nano Banana 3 pensa com "imagens de rascunho"; se alguma vier (`thought: true`, só com
+    // `includeThoughts`, que não pedimos), ela não é a resposta. Pega a 1ª imagem que não é pensamento.
+    const part = body.candidates?.[0]?.content?.parts?.find((p) => p.thought !== true && p.inlineData?.data)
     const b64 = part?.inlineData?.data
     if (!b64) {
       throw new Error('resposta da geração de imagem sem bytes (inlineData ausente)')

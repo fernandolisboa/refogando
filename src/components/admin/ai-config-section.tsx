@@ -24,6 +24,7 @@ import { ROLES, type Role } from '@/domain/user'
 import {
   IMAGE_GEN_MODELS,
   DEFAULT_IMAGE_MODEL,
+  NANO_BANANA_3_MODEL,
   type ImageGenConfig,
   type ImageGenCapByRole,
 } from '@/domain/image-gen-config'
@@ -265,7 +266,11 @@ export function AiConfigSection() {
               >
                 {IMAGE_GEN_MODELS.map((value) => (
                   <option key={value} value={value}>
-                    {value === DEFAULT_IMAGE_MODEL ? m.aiModeloNanoBanana : value}
+                    {value === DEFAULT_IMAGE_MODEL
+                      ? m.aiModeloNanoBanana
+                      : value === NANO_BANANA_3_MODEL
+                        ? m.aiModeloNanoBanana3
+                        : value}
                   </option>
                 ))}
               </select>

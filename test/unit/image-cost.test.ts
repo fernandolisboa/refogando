@@ -71,3 +71,16 @@ describe('computeImageCost — derivação do custo (snapshot)', () => {
     expect(cost).toBe(0.00006)
   })
 })
+
+describe('computeImageCost — Nano Banana 3 (ADR-0063)', () => {
+  it('imagem 1K (1120 tokens) ⇒ ≈ $0.0336, metade do Nano Banana 2', () => {
+    const nb3 = computeImageCost(usage({ outputTokens: 1120 }), 'gemini-nano-banana-3')!
+    const nb2 = computeImageCost(usage({ outputTokens: 1120 }), 'gemini-3.1-flash-image')!
+    expect(nb3).toBeCloseTo(0.0336, 6)
+    expect(nb2).toBeCloseTo(0.0672, 6)
+  })
+
+  it('thinking cobrado na taxa de texto ($7.50/1M), não na de imagem', () => {
+    expect(computeImageCost(usage({ thinkingTokens: 1000 }), 'gemini-nano-banana-3')).toBe(0.0075)
+  })
+})

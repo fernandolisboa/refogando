@@ -1610,6 +1610,7 @@ export const enUS: Messages = {
       'Before each image, a short AI call reads the recipe and picks the photo scene (home table, fine dining, street food…). When off, the scene comes from simple rules by category and cuisine. The model is set in the "Image scene" task.',
     aiModeloLabel: 'Model',
     aiModeloNanoBanana: 'Nano Banana 2 (Gemini)',
+    aiModeloNanoBanana3: 'Nano Banana 3 (Gemini)',
     aiTetosLabel: 'Image caps per role (24h window)',
     // #167: per-role recipe generation cap (separate axis from the image cap).
     aiTetoReceitaLabel: 'Recipe generation caps per role (24h window)',
