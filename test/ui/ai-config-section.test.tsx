@@ -145,11 +145,8 @@ describe('AiConfigSection (#134 + #167)', () => {
       imageGen: {
         enabled: false,
         model: DEFAULT_IMAGE_MODEL,
-        // ADR-0064: sem nada salvo, vão os defaults de cada modelo.
-        byModel: {
-          'gemini-3.1-flash-image': { thinking: 'minimal', size: '1K' },
-          'gemini-nano-banana-3': { thinking: 'medium', size: '1K' },
-        },
+        // ADR-0064: só vai o que difere do default de cada modelo (nada editado ⇒ vazio).
+        byModel: {},
         dailyCapByRole: { usuario: 2, curador: 5, admin: null },
         sceneDirector: false,
       },

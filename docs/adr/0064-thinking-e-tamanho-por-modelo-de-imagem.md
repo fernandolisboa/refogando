@@ -36,9 +36,14 @@ Nenhum dos dois desliga o thinking. `imageConfig.imageSize` aceita `512`, `1K`, 
 4. **PUT estrito, leitura tolerante.** O PUT do admin recusa (400 `config_invalida`) modelo fora da allowlist, nível
    ou tamanho que o modelo não aceita e chave estranha. A leitura do banco descarta só o que não vale mais (modelo
    que saiu da allowlist, nível que o modelo deixou de aceitar); o resto segue.
-5. **O pedido** leva `imageConfig.imageSize` (o escolhido, 1K se ausente) e `thinkingConfig { thinkingLevel
-   (maiúsculo), includeThoughts: false }` quando o nível vem resolvido. `includeThoughts: false` evita que o NB2 no
-   nível alto devolva imagens de rascunho; o filtro de `thought: true` da ADR-0063 continua como rede.
+5. **O pedido** leva sempre `imageConfig.imageSize` e `thinkingConfig { thinkingLevel (maiúsculo), includeThoughts:
+   false }`: a geração resolve o nível de toda chamada (o do admin ou o default do modelo), então o pedido do NB2
+   passa a levar `MINIMAL` explícito, que é o default dele. Só a bancada `compare.ts` não manda nível.
+   `includeThoughts: false` evita que o NB2 no nível alto devolva imagens de rascunho; o filtro de `thought: true` da
+   ADR-0063 continua como rede.
+8. **A UI grava só o que difere do default** do modelo: modelo sem entrada segue o default em código, e um default
+   que mude depois vale para quem nunca mexeu (como o `byModel` das tarefas de texto, que grava só o modelo
+   editado).
 6. **Sem chamada de teste ao salvar** (diferente das tarefas de texto, ADR-0034): uma chamada de teste de imagem é
    paga (~US$ 0,04) e as combinações já se limitam ao que as docs garantem. Se o Google recusar, a geração responde
    503 e o log mostra `geração de imagem falhou: HTTP 400 …`; o admin volta o ajuste.

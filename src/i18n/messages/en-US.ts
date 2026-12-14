@@ -1621,7 +1621,7 @@ export const enUS: Messages = {
     aiImagemTamanho2K: '2K (2048 px)',
     aiImagemPadrao: '(default)',
     aiImagemAjustesAjuda:
-      'Each model keeps its own thinking and size. Higher thinking and larger images cost more per image (thinking is billed separately; 2K costs about 50% more than 1K).',
+      'Thinking and size apply only to the selected model. Higher thinking and larger images make each image cost more: thinking is billed separately, and a 2K image costs about 50% more than 1K.',
     aiTetosLabel: 'Image caps per role (24h window)',
     // #167: per-role recipe generation cap (separate axis from the image cap).
     aiTetoReceitaLabel: 'Recipe generation caps per role (24h window)',

@@ -151,12 +151,12 @@ export class RealGeminiImageGenerator implements ImageGenerator {
       res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        // ADR-0063: `responseModalities` explícito (a forma documentada para todos os Nano Banana) e tamanho
-        // fixo (1K se o admin não escolheu outro, ADR-0064): fixar impede que uma mudança no default do Google suba
-        // o custo. Nada de temperature/topP/topK/seed: o Nano Banana 3 responde 400 a eles.
-        // ADR-0064: `thinkingLevel` só quando escolhido (o Google rejeita nível que o modelo não aceita; a allowlist
-        // de níveis por modelo fica em `IMAGE_MODEL_CAPABILITIES`), sempre com `includeThoughts: false` (o NB2
-        // devolve imagens de rascunho por padrão no nível alto; não precisamos delas).
+        // ADR-0063: `responseModalities` explícito (a forma documentada para todos os Nano Banana) e tamanho sempre
+        // explícito (o do admin, ADR-0064; 1K quando o chamador não passa): assim uma mudança no default do Google
+        // não sobe o custo. Nada de temperature/topP/topK/seed: o Nano Banana 3 responde 400 a eles.
+        // ADR-0064: `thinkingConfig` vai sempre que o chamador passa um nível (a geração de receita sempre passa: o
+        // do admin ou o default do modelo; só a bancada `compare.ts` não passa). Níveis aceitos por modelo em
+        // `IMAGE_MODEL_CAPABILITIES`. `includeThoughts: false`: o NB2 no nível alto devolveria imagens de rascunho.
         body: JSON.stringify({
           contents: [{ parts }],
           generationConfig: {

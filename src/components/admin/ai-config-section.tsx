@@ -71,6 +71,19 @@ function settingsForAll(saved: ImageGenByModel | undefined): Record<ImageGenMode
   return out
 }
 
+/**
+ * ADR-0064: o que vai no PUT. Só os ajustes que diferem do default do modelo: modelo sem entrada segue o default em
+ * código, e um default que mudar depois vale para quem nunca mexeu.
+ */
+function byModelToSave(all: Record<ImageGenModel, ImageModelSettings>): ImageGenByModel {
+  const out: ImageGenByModel = {}
+  for (const mdl of IMAGE_GEN_MODELS) {
+    const d = IMAGE_MODEL_CAPABILITIES[mdl].defaults
+    if (all[mdl].thinking !== d.thinking || all[mdl].size !== d.size) out[mdl] = all[mdl]
+  }
+  return out
+}
+
 /** config → form: `null` (ilimitado) vira string vazia; número vira sua string. */
 function capsToForm(caps: ImageGenCapByRole | RecipeGenCapByRole): CapsForm {
   const out = {} as CapsForm
@@ -202,7 +215,7 @@ export function AiConfigSection() {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          imageGen: { enabled, model, byModel, dailyCapByRole, sceneDirector },
+          imageGen: { enabled, model, byModel: byModelToSave(byModel), dailyCapByRole, sceneDirector },
           recipeGenCapByRole,
           recipeVariant: {
             enabled: variant.enabled,
@@ -294,7 +307,7 @@ export function AiConfigSection() {
             {/* Modelo + ajustes do modelo (ADR-0064), na mesma linha das tarefas de texto. */}
             <div className="flex flex-col gap-2">
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-                <label className="flex min-w-48 flex-col gap-1 text-sm font-medium text-fg">
+                <label className="flex flex-col gap-1 text-sm font-medium text-fg">
                   {m.aiModeloLabel}
                   <select
                     value={model}
@@ -313,7 +326,7 @@ export function AiConfigSection() {
                 </label>
                 {isImageGenModel(model) && (
                   <>
-                    <label className="flex min-w-40 flex-col gap-1 text-sm font-medium text-fg">
+                    <label className="flex flex-col gap-1 text-sm font-medium text-fg">
                       {m.aiImagemThinkingLabel}
                       <select
                         value={byModel[model].thinking}
@@ -332,7 +345,7 @@ export function AiConfigSection() {
                         ))}
                       </select>
                     </label>
-                    <label className="flex min-w-40 flex-col gap-1 text-sm font-medium text-fg">
+                    <label className="flex flex-col gap-1 text-sm font-medium text-fg">
                       {m.aiImagemTamanhoLabel}
                       <select
                         value={byModel[model].size}

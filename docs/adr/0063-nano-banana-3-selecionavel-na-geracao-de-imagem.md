@@ -56,9 +56,10 @@ descritos (política item 5, ROPA linha "Google LLC (Gemini API)" e operação 4
 ## Consequências
 
 - O admin compara os dois modelos trocando o seletor; o custo por imagem aparece no relatório de custo de IA.
-- Recursos exclusivos do NB3 (fundo transparente, camadas, 2K/4K/8K) ficam de fora: o app usa só a imagem 1K.
+- Recursos exclusivos do NB3 (fundo transparente, camadas, 2K/4K/8K) ficam de fora: o app usa só a imagem 1K
+  (2K virou opção do admin no ADR-0064).
   Usá-los é outra decisão (tamanho e custo do blob, derivados WebP).
-- Ajustes por modelo (nível de thinking do NB3, tamanho da imagem), se um dia entrarem, vão para o admin por
+- Ajustes por modelo (nível de thinking do NB3, tamanho da imagem; entraram no ADR-0064) vão para o admin por
   modelo com default (como o `byModel` das tarefas de texto, ADR-0034), nunca fixos no código.
 - O banco de comparação de geração (`src/server/generation/compare.ts`) segue no `DEFAULT_IMAGE_MODEL`, de
   propósito; não acompanha o seletor.

@@ -1750,7 +1750,7 @@ export const ptBR = {
     aiImagemTamanho2K: '2K (2048 px)',
     aiImagemPadrao: '(padrão)',
     aiImagemAjustesAjuda:
-      'Cada modelo guarda o próprio thinking e tamanho. Thinking mais alto e imagem maior custam mais por imagem (o thinking é cobrado à parte; 2K custa cerca de 50% a mais que 1K).',
+      'Thinking e tamanho valem só para o modelo escolhido. Thinking mais alto e imagem maior encarecem cada imagem: o thinking é cobrado à parte, e a imagem em 2K sai cerca de 50% mais cara que em 1K.',
     aiTetosLabel: 'Tetos de imagem por papel (janela de 24h)',
     // #167: teto de geração de RECEITA por papel (eixo separado do teto de imagem).
     aiTetoReceitaLabel: 'Tetos de geração de receita por papel (janela de 24h)',

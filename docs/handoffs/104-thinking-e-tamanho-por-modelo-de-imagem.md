@@ -40,3 +40,8 @@
 
 - 4K/8K: o derivado WebP lê o blob com teto de 25 MB; liberar exige rever `GET_MAX_BYTES` e o custo.
 - O NB2 devolve rascunhos por padrão no nível alto; o pedido manda `includeThoughts: false`. Não remover.
+- O `fetch` ao Gemini não tem timeout próprio (anterior a este PR); as rotas têm `maxDuration = 60`. Thinking alto
+  com 2K deixa a chamada mais lenta: se a função estourar, o Gemini cobra e não há imagem. Se aparecer, pôr um
+  `AbortSignal.timeout` abaixo de 60 s.
+- Depois do merge, o pedido do NB2 passa a levar `thinkingLevel: MINIMAL` explícito (antes ia sem); se o Google o
+  recusar, o log mostra `HTTP 400` na primeira geração com o NB2.

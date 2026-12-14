@@ -5,13 +5,15 @@
  * (singleton `app_config`) e passa os valores no lugar dos fixos. `decideImageQuota` já recebe o
  * `cap` por parâmetro — aqui só resolvemos o cap A PARTIR da config.
  *
- * Forma `imageGen { enabled, model, dailyCapByRole, sceneDirector }`:
+ * Forma `imageGen { enabled, model, byModel, dailyCapByRole, sceneDirector }`:
  *  - `enabled`: liga/desliga a geração (desligada ⇒ a rota bloqueia, a UI esconde a ação).
  *  - `model`: modelo do gerador (allowlist EM CÓDIGO — muda mais rápido que migração; estática de
  *    propósito, ao contrário da lista viva do `default_model`, ADR-0033). Repassado ao seam `ImageGenerator`.
  *  - `dailyCapByRole`: teto diário por papel na janela 24h. `null` = ILIMITADO (admin ∞) — JSON não
  *    tem `Infinity`, então persistimos `null` no jsonb e mapeamos `null → Infinity` em `capFromConfig`.
  *  - `sceneDirector` (ADR-0044): liga/desliga o diretor de arte que escolhe o cenário de cada imagem.
+ *  - `byModel` (ADR-0064): thinking e tamanho salvos por modelo; modelo sem entrada usa os defaults de
+ *    `IMAGE_MODEL_CAPABILITIES` (a UI só grava o que difere do default, para um default novo valer).
  */
 
 import { ROLES, type Role } from '@/domain/user'
