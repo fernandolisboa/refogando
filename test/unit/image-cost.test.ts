@@ -22,7 +22,7 @@ function usage(parts: Partial<ImageUsage>): ImageUsage {
 }
 
 describe('computeImageCost — derivação do custo (snapshot)', () => {
-  it('âncora do ADR: ~1290 tokens de output ⇒ ≈ $0.077', () => {
+  it('âncora antiga do ADR-0017 (1290 tokens de output ⇒ ≈ $0.077) segue valendo: a taxa de imagem do NB2 é $60/1M', () => {
     const cost = computeImageCost(usage({ outputTokens: 1290 }), DEFAULT_IMAGE_MODEL)
     expect(cost).not.toBeNull()
     expect(cost!).toBeCloseTo(0.077, 3) // dentro de uma tolerância (~$0.0774)
@@ -69,5 +69,18 @@ describe('computeImageCost — derivação do custo (snapshot)', () => {
     const cost = computeImageCost(usage({ outputTokens: 1 }), DEFAULT_IMAGE_MODEL)!
     // 1 * 60 / 1e6 = 0.00006 — exatamente 6 casas, sem cauda de ponto flutuante.
     expect(cost).toBe(0.00006)
+  })
+})
+
+describe('computeImageCost — Nano Banana 3 (ADR-0063)', () => {
+  it('imagem 1K (1120 tokens) ⇒ ≈ $0.0336, metade do Nano Banana 2', () => {
+    const nb3 = computeImageCost(usage({ outputTokens: 1120 }), 'gemini-nano-banana-3')!
+    const nb2 = computeImageCost(usage({ outputTokens: 1120 }), 'gemini-3.1-flash-image')!
+    expect(nb3).toBeCloseTo(0.0336, 6)
+    expect(nb2).toBeCloseTo(0.0672, 6)
+  })
+
+  it('thinking cobrado na taxa de texto ($7.50/1M), não na de imagem', () => {
+    expect(computeImageCost(usage({ thinkingTokens: 1000 }), 'gemini-nano-banana-3')).toBe(0.0075)
   })
 })

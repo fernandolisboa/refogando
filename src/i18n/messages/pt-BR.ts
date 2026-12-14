@@ -1739,6 +1739,7 @@ export const ptBR = {
       'Antes de cada imagem, uma chamada curta à IA lê a receita e escolhe o cenário da foto (mesa de casa, restaurante refinado, comida de rua…). Desligado, o cenário sai de regras simples por categoria e cozinha. O modelo fica na tarefa "Cenário da imagem".',
     aiModeloLabel: 'Modelo',
     aiModeloNanoBanana: 'Nano Banana 2 (Gemini)',
+    aiModeloNanoBanana3: 'Nano Banana 3 (Gemini)',
     aiTetosLabel: 'Tetos de imagem por papel (janela de 24h)',
     // #167: teto de geração de RECEITA por papel (eixo separado do teto de imagem).
     aiTetoReceitaLabel: 'Tetos de geração de receita por papel (janela de 24h)',

@@ -179,6 +179,25 @@ describe('AiConfigSection (#134 + #167)', () => {
     expect(JSON.parse(String(put.body)).recipeGenCapByRole.usuario).toBeNull()
   })
 
+  it('o Nano Banana 3 aparece no seletor de modelo de imagem e vai no PUT (ADR-0063)', async () => {
+    const { calls } = mockFetch({
+      'GET /api/admin/config': { ok: true, status: 200, body: configBody() },
+      'PUT /api/admin/config': { ok: true, status: 200, body: configBody() },
+    })
+    const user = userEvent.setup()
+    renderSection()
+
+    await screen.findByLabelText(A.aiHabilitadaLabel) // espera a carga (sai do "Carregando…")
+    const nb3 = screen.getByRole('option', { name: A.aiModeloNanoBanana3 }) as HTMLOptionElement
+    expect(screen.getByRole('option', { name: A.aiModeloNanoBanana })).toBeInTheDocument()
+    await user.selectOptions(nb3.closest('select')!, nb3)
+    await user.click(screen.getByRole('button', { name: A.salvar }))
+
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    const put = calls.find((c) => c.method === 'PUT')!
+    expect(JSON.parse(String(put.body)).imageGen.model).toBe('gemini-nano-banana-3')
+  })
+
   it('teto de receita inválido (negativo) bloqueia no CLIENTE: mostra erro e NÃO faz PUT', async () => {
     const { calls } = mockFetch({
       'GET /api/admin/config': { ok: true, status: 200, body: configBody() },

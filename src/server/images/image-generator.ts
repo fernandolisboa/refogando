@@ -4,15 +4,17 @@
  * Throwing, resolvidos por DI em `@/server/deps`. O resultado (bytes) vai pro `ImageStore` e vira
  * uma linha `recipe_image` com `provenance = ai_generated`.
  *
- * Real = **Nano Banana 2** (`gemini-3.1-flash-image`, Google) via **REST PURO, sem SDK** — `fetch`
+ * Real = **Nano Banana** (`gemini-3.1-flash-image` = NB2, default; `gemini-nano-banana-3` = NB3, ADR-0063;
+ * o admin escolhe na aba IA) via **REST PURO, sem SDK** — `fetch`
  * direto no endpoint `:generateContent` com a API key. Driblar o SDK mata o problema crônico de
  * cutoff de npm (ADR-0017) e deixa o provedor trocável. O modelo DEVOLVE OS BYTES (base64
  * `inlineData`) → vão direto pro blob, sem 2º fetch nem corrida de URL expirável.
  *
  * Como o `ImageStore` real, a API key é lida PREGUIÇOSAMENTE no uso (não no import): build/typecheck
  * e os testes (que injetam `FakeImageGenerator`) nunca a exigem. O wire-format do `generateContent`
- * (contents→parts→inlineData) é estável entre os modelos de imagem do Gemini; este caminho NÃO é
- * exercitado por teste (Fake) e só roda ao vivo quando a key estiver no ambiente (gate humano).
+ * (contents→parts→inlineData) é estável entre os modelos de imagem do Gemini. Os testes de rota usam o Fake; o
+ * pedido e a leitura da resposta do Real são testados com `fetch` dublado (`image-generator-request.test.ts`),
+ * e a chamada de verdade só roda ao vivo quando a key estiver no ambiente (gate humano).
  */
 
 // Modelo default (Nano Banana 2) — fonte ÚNICA no DOMÍNIO (`image-gen-config.ts`), de onde o teto/
@@ -75,7 +77,7 @@ export class ImageProviderUnavailableError extends Error {
  * usageMetadata de tokens). TODOS os campos opcionais — o caminho Real mapeia defensivamente. */
 type GeminiResponse = {
   candidates?: Array<{
-    content?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> }
+    content?: { parts?: Array<{ thought?: boolean; inlineData?: { mimeType?: string; data?: string } }> }
   }>
   usageMetadata?: {
     promptTokenCount?: number
@@ -103,7 +105,7 @@ function mapGeminiUsage(raw: GeminiResponse['usageMetadata']): ImageUsage | unde
 
 /**
  * Impl REAL — Gemini REST sem SDK. POST em `:generateContent` com a API key; lê a 1ª part com
- * `inlineData` (base64) → Buffer. Key exigida no USO (lazy): sem ela, lança ANTES de qualquer rede —
+ * `inlineData` (base64) que não é pensamento (`thought: true`, ADR-0063) → Buffer. Key exigida no USO (lazy): sem ela, lança ANTES de qualquer rede —
  * `ImageProviderUnavailableError` (ADR-0055: nada saiu, a reserva de cota volta).
  */
 export class RealGeminiImageGenerator implements ImageGenerator {
@@ -143,7 +145,13 @@ export class RealGeminiImageGenerator implements ImageGenerator {
       res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ contents: [{ parts }] }),
+        // ADR-0063: `responseModalities` explícito (a forma documentada para todos os Nano Banana) e tamanho
+        // fixo em 1K: o app só usa 1K, e fixar impede que uma mudança no default do Google suba o custo (o NB3
+        // cobra até $0.34 em 8K). Nada de temperature/topP/topK/seed: o Nano Banana 3 responde 400 a eles.
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { imageSize: '1K' } },
+        }),
       })
     } catch (err) {
       if (isConnectPhaseFailure(err)) {
@@ -158,7 +166,9 @@ export class RealGeminiImageGenerator implements ImageGenerator {
       throw new ImageProviderUnavailableError(`geração de imagem falhou: HTTP ${res.status} ${detail.slice(0, 500)}`)
     }
     const body = (await res.json()) as GeminiResponse
-    const part = body.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)
+    // ADR-0063: o Nano Banana 3 pensa com "imagens de rascunho"; se alguma vier (`thought: true`, só com
+    // `includeThoughts`, que não pedimos), ela não é a resposta. Pega a 1ª imagem que não é pensamento.
+    const part = body.candidates?.[0]?.content?.parts?.find((p) => p.thought !== true && p.inlineData?.data)
     const b64 = part?.inlineData?.data
     if (!b64) {
       throw new Error('resposta da geração de imagem sem bytes (inlineData ausente)')

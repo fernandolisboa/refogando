@@ -23,11 +23,16 @@ import { DEFAULT_PLAN, type Plan } from '@/domain/plan'
  */
 export const DEFAULT_IMAGE_MODEL = 'gemini-3.1-flash-image'
 
+/** Nano Banana 3 (Google, dez/2026, ADR-0063): mesmo provedor, mesma chave e mesmo `:generateContent`. */
+export const NANO_BANANA_3_MODEL = 'gemini-nano-banana-3'
+
 /**
  * Allowlist de modelos de imagem (EM CÓDIGO, não enum de banco; o `default_model` de texto usa a lista
- * viva da Anthropic, ADR-0033). Hoje só o Nano Banana 2; novos modelos entram aqui sem migração.
+ * viva da Anthropic, ADR-0033). Novos modelos entram aqui sem migração; o admin escolhe na aba IA. O
+ * default segue o Nano Banana 2 (ADR-0063): ele é também o default da coluna `image_gen_model`, e trocar
+ * o modelo de produção é uma escolha do admin, não do deploy.
  */
-export const IMAGE_GEN_MODELS = [DEFAULT_IMAGE_MODEL] as const
+export const IMAGE_GEN_MODELS = [DEFAULT_IMAGE_MODEL, NANO_BANANA_3_MODEL] as const
 export type ImageGenModel = (typeof IMAGE_GEN_MODELS)[number]
 
 export function isImageGenModel(v: unknown): v is ImageGenModel {
