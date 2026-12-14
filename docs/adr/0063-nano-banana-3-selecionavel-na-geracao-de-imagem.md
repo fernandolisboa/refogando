@@ -2,6 +2,9 @@
 
 Status: aceito (2026-12-14)
 
+> **Nota (ADR-0064, 2026-12-14):** o tamanho deixou de ser fixo em 1K e o thinking passou a ser escolhido por modelo
+> no admin (1K e o thinking padrão do Google seguem como defaults).
+
 Relaciona: ADR-0017 (contrato da geração de imagem, Gemini por REST sem SDK), ADR-0022 dec. 4 (custo gravado como
 snapshot), ADR-0044 (diretor de arte do cenário), ADR-0055 (reserva de cota antes da chamada paga).
 

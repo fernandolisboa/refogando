@@ -25,6 +25,13 @@ import {
   IMAGE_GEN_MODELS,
   DEFAULT_IMAGE_MODEL,
   NANO_BANANA_3_MODEL,
+  IMAGE_MODEL_CAPABILITIES,
+  isImageGenModel,
+  resolveImageModelSettings,
+  type ImageGenByModel,
+  type ImageModelSettings,
+  type ImageSize,
+  type ImageThinkingLevel,
   type ImageGenModel,
   type ImageGenConfig,
   type ImageGenCapByRole,
@@ -44,6 +51,25 @@ const IMAGE_MODEL_LABEL_KEY = {
   [DEFAULT_IMAGE_MODEL]: 'aiModeloNanoBanana',
   [NANO_BANANA_3_MODEL]: 'aiModeloNanoBanana3',
 } as const satisfies Record<ImageGenModel, string>
+
+const THINKING_LABEL_KEY = {
+  minimal: 'aiImagemThinkingMinimo',
+  medium: 'aiImagemThinkingMedio',
+  high: 'aiImagemThinkingAlto',
+} as const satisfies Record<ImageThinkingLevel, string>
+
+const SIZE_LABEL_KEY = {
+  '512': 'aiImagemTamanho512',
+  '1K': 'aiImagemTamanho1K',
+  '2K': 'aiImagemTamanho2K',
+} as const satisfies Record<ImageSize, string>
+
+/** ADR-0064: ajustes efetivos de TODOS os modelos (salvos ou defaults); a UI troca de modelo sem perder os de cada um. */
+function settingsForAll(saved: ImageGenByModel | undefined): Record<ImageGenModel, ImageModelSettings> {
+  const out = {} as Record<ImageGenModel, ImageModelSettings>
+  for (const mdl of IMAGE_GEN_MODELS) out[mdl] = resolveImageModelSettings(mdl, saved)
+  return out
+}
 
 /** config → form: `null` (ilimitado) vira string vazia; número vira sua string. */
 function capsToForm(caps: ImageGenCapByRole | RecipeGenCapByRole): CapsForm {
@@ -75,6 +101,8 @@ export function AiConfigSection() {
 
   const [enabled, setEnabled] = useState(true)
   const [model, setModel] = useState<string>(DEFAULT_IMAGE_MODEL)
+  // ADR-0064: thinking e tamanho por modelo (cada modelo guarda os seus).
+  const [byModel, setByModel] = useState<Record<ImageGenModel, ImageModelSettings>>(() => settingsForAll(undefined))
   // ADR-0044: diretor de arte do cenário (a tarefa `imageScene` define o modelo, no bloco de tarefas).
   const [sceneDirector, setSceneDirector] = useState(true)
   const [caps, setCaps] = useState<CapsForm>(() => capsToForm({ usuario: 3, curador: 5, admin: null }))
@@ -104,6 +132,7 @@ export function AiConfigSection() {
     setEnabled(cfg.imageGen.enabled)
     setSceneDirector(cfg.imageGen.sceneDirector)
     setModel(cfg.imageGen.model)
+    setByModel(settingsForAll(cfg.imageGen.byModel))
     setCaps(capsToForm(cfg.imageGen.dailyCapByRole))
     setRecipeCaps(capsToForm(cfg.recipeGenCapByRole))
     // Defensivo: uma resposta sem `recipeVariant` (legada) cai no DEFAULT, nunca deixa o estado undefined.
@@ -129,6 +158,7 @@ export function AiConfigSection() {
       setEnabled(body.imageGen.enabled)
       setSceneDirector(body.imageGen.sceneDirector)
       setModel(body.imageGen.model)
+      setByModel(settingsForAll(body.imageGen.byModel))
       setCaps(capsToForm(body.imageGen.dailyCapByRole))
       setRecipeCaps(capsToForm(body.recipeGenCapByRole))
       setVariant(body.recipeVariant ?? DEFAULT_RECIPE_VARIANT_CONFIG)
@@ -172,7 +202,7 @@ export function AiConfigSection() {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          imageGen: { enabled, model, dailyCapByRole, sceneDirector },
+          imageGen: { enabled, model, byModel, dailyCapByRole, sceneDirector },
           recipeGenCapByRole,
           recipeVariant: {
             enabled: variant.enabled,
@@ -261,24 +291,71 @@ export function AiConfigSection() {
               <p className="max-w-[60ch] text-sm text-muted">{m.aiCenarioDiretorAjuda}</p>
             </div>
 
-            {/* Modelo */}
-            <label className="flex max-w-xs flex-col gap-1 text-sm font-medium text-fg">
-              {m.aiModeloLabel}
-              <select
-                value={model}
-                onChange={(e) => {
-                  setModel(e.target.value)
-                  setStatus('idle')
-                }}
-                className={fieldClassName}
-              >
-                {IMAGE_GEN_MODELS.map((value) => (
-                  <option key={value} value={value}>
-                    {m[IMAGE_MODEL_LABEL_KEY[value]]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {/* Modelo + ajustes do modelo (ADR-0064), na mesma linha das tarefas de texto. */}
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+                <label className="flex min-w-48 flex-col gap-1 text-sm font-medium text-fg">
+                  {m.aiModeloLabel}
+                  <select
+                    value={model}
+                    onChange={(e) => {
+                      setModel(e.target.value)
+                      setStatus('idle')
+                    }}
+                    className={fieldClassName}
+                  >
+                    {IMAGE_GEN_MODELS.map((value) => (
+                      <option key={value} value={value}>
+                        {m[IMAGE_MODEL_LABEL_KEY[value]]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {isImageGenModel(model) && (
+                  <>
+                    <label className="flex min-w-40 flex-col gap-1 text-sm font-medium text-fg">
+                      {m.aiImagemThinkingLabel}
+                      <select
+                        value={byModel[model].thinking}
+                        onChange={(e) => {
+                          const thinking = e.target.value as ImageThinkingLevel
+                          setByModel((prev) => ({ ...prev, [model]: { ...prev[model], thinking } }))
+                          setStatus('idle')
+                        }}
+                        className={fieldClassName}
+                      >
+                        {IMAGE_MODEL_CAPABILITIES[model].thinking.map((level) => (
+                          <option key={level} value={level}>
+                            {m[THINKING_LABEL_KEY[level]]}
+                            {level === IMAGE_MODEL_CAPABILITIES[model].defaults.thinking ? ` ${m.aiImagemPadrao}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex min-w-40 flex-col gap-1 text-sm font-medium text-fg">
+                      {m.aiImagemTamanhoLabel}
+                      <select
+                        value={byModel[model].size}
+                        onChange={(e) => {
+                          const size = e.target.value as ImageSize
+                          setByModel((prev) => ({ ...prev, [model]: { ...prev[model], size } }))
+                          setStatus('idle')
+                        }}
+                        className={fieldClassName}
+                      >
+                        {IMAGE_MODEL_CAPABILITIES[model].sizes.map((size) => (
+                          <option key={size} value={size}>
+                            {m[SIZE_LABEL_KEY[size]]}
+                            {size === IMAGE_MODEL_CAPABILITIES[model].defaults.size ? ` ${m.aiImagemPadrao}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                )}
+              </div>
+              <p className="max-w-[60ch] text-xs text-muted">{m.aiImagemAjustesAjuda}</p>
+            </div>
 
             {/* Tetos de IMAGEM por papel */}
             <fieldset className="flex flex-col gap-2">

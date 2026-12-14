@@ -39,6 +39,90 @@ export function isImageGenModel(v: unknown): v is ImageGenModel {
   return typeof v === 'string' && (IMAGE_GEN_MODELS as readonly string[]).includes(v)
 }
 
+/**
+ * Ajustes por modelo de imagem (ADR-0064): nível de raciocínio (thinking) e tamanho da imagem. Cada modelo
+ * aceita um conjunto próprio (Google, 2026-12-14): o Nano Banana 2 só MINIMAL/HIGH (default MINIMAL); o Nano
+ * Banana 3 MINIMAL/MEDIUM/HIGH (default MEDIUM; não desliga). Tamanhos ficam em 512/1K/2K: 4K e 8K passam do
+ * teto de 25 MB de leitura do blob (derivados WebP) e custam 2 a 10 vezes mais.
+ */
+export const IMAGE_THINKING_LEVELS = ['minimal', 'medium', 'high'] as const
+export type ImageThinkingLevel = (typeof IMAGE_THINKING_LEVELS)[number]
+
+export const IMAGE_SIZES = ['512', '1K', '2K'] as const
+export type ImageSize = (typeof IMAGE_SIZES)[number]
+
+export type ImageModelSettings = { thinking: ImageThinkingLevel; size: ImageSize }
+
+export type ImageModelCapabilities = {
+  thinking: readonly ImageThinkingLevel[]
+  sizes: readonly ImageSize[]
+  defaults: ImageModelSettings
+}
+
+/** O que cada modelo aceita e o default (o do próprio Google para o thinking; 1K para o tamanho). */
+export const IMAGE_MODEL_CAPABILITIES: Record<ImageGenModel, ImageModelCapabilities> = {
+  [DEFAULT_IMAGE_MODEL]: {
+    thinking: ['minimal', 'high'],
+    sizes: ['512', '1K', '2K'],
+    defaults: { thinking: 'minimal', size: '1K' },
+  },
+  [NANO_BANANA_3_MODEL]: {
+    thinking: ['minimal', 'medium', 'high'],
+    sizes: ['1K', '2K'],
+    defaults: { thinking: 'medium', size: '1K' },
+  },
+}
+
+/** Ajustes salvos por modelo. Modelo sem entrada usa os defaults dele. */
+export type ImageGenByModel = Partial<Record<ImageGenModel, ImageModelSettings>>
+
+/** Os ajustes de um modelo cabem no que ele aceita? */
+function settingsFit(model: ImageGenModel, v: unknown): v is ImageModelSettings {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
+  const o = v as Record<string, unknown>
+  if (Object.keys(o).some((k) => k !== 'thinking' && k !== 'size')) return false
+  const caps = IMAGE_MODEL_CAPABILITIES[model]
+  return (
+    typeof o.thinking === 'string' &&
+    (caps.thinking as readonly string[]).includes(o.thinking) &&
+    typeof o.size === 'string' &&
+    (caps.sizes as readonly string[]).includes(o.size)
+  )
+}
+
+/** Ajustes efetivos do modelo: os salvos, se ainda cabem no que ele aceita; senão os defaults. PURO. */
+export function resolveImageModelSettings(model: ImageGenModel, byModel: ImageGenByModel | undefined): ImageModelSettings {
+  const saved = byModel?.[model]
+  return settingsFit(model, saved) ? { thinking: saved.thinking, size: saved.size } : { ...IMAGE_MODEL_CAPABILITIES[model].defaults }
+}
+
+/**
+ * Valida o `byModel` cru (PUT do admin). Contrato fechado: cada chave é um modelo da allowlist e cada valor cabe
+ * no que o modelo aceita. Qualquer desvio ⇒ `null` (400).
+ */
+export function parseImageGenByModel(raw: unknown): ImageGenByModel | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+  const out: ImageGenByModel = {}
+  for (const [key, value] of Object.entries(raw)) {
+    if (!isImageGenModel(key) || !settingsFit(key, value)) return null
+    out[key] = { thinking: value.thinking, size: value.size }
+  }
+  return out
+}
+
+/**
+ * Leitura TOLERANTE do jsonb salvo (o banco pode guardar um modelo que saiu da allowlist ou um valor que o modelo
+ * deixou de aceitar): fica só o que ainda vale; o resto cai no default na hora de usar. Nunca lança.
+ */
+export function readImageGenByModel(raw: unknown): ImageGenByModel {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {}
+  const out: ImageGenByModel = {}
+  for (const [key, value] of Object.entries(raw)) {
+    if (isImageGenModel(key) && settingsFit(key, value)) out[key] = { thinking: value.thinking, size: value.size }
+  }
+  return out
+}
+
 /** Teto diário por papel. `null` = ilimitado (mapeado a `Infinity` em `capFromConfig`). */
 export type ImageGenCapByRole = Record<Role, number | null>
 
@@ -52,6 +136,8 @@ export const DEFAULT_IMAGE_GEN_CAP_BY_ROLE: ImageGenCapByRole = {
 export type ImageGenConfig = {
   enabled: boolean
   model: ImageGenModel
+  /** ADR-0064: thinking e tamanho salvos por modelo (cada modelo guarda os seus). */
+  byModel: ImageGenByModel
   dailyCapByRole: ImageGenCapByRole
   /**
    * ADR-0044: o diretor de arte (tarefa `imageScene`) escolhe o cenário de cada imagem. Desligado ⇒ só
@@ -64,6 +150,7 @@ export type ImageGenConfig = {
 export const DEFAULT_IMAGE_GEN_CONFIG: ImageGenConfig = {
   enabled: true,
   model: DEFAULT_IMAGE_MODEL,
+  byModel: {},
   dailyCapByRole: DEFAULT_IMAGE_GEN_CAP_BY_ROLE,
   sceneDirector: true,
 }
@@ -118,8 +205,11 @@ export function parseImageGenCapByRole(raw: unknown): ImageGenCapByRole | null {
   return out
 }
 
-/** Valor do PUT: os 3 campos de sempre + `sceneDirector` OPCIONAL (ausente ⇒ a coluna não muda). */
-export type ImageGenConfigUpdate = Omit<ImageGenConfig, 'sceneDirector'> & { sceneDirector?: boolean }
+/** Valor do PUT: os 3 campos de sempre + `sceneDirector` e `byModel` OPCIONAIS (ausente ⇒ a coluna não muda). */
+export type ImageGenConfigUpdate = Omit<ImageGenConfig, 'sceneDirector' | 'byModel'> & {
+  sceneDirector?: boolean
+  byModel?: ImageGenByModel
+}
 
 export type ImageGenConfigParse =
   | { ok: true; value: ImageGenConfigUpdate }
@@ -132,12 +222,20 @@ export type ImageGenConfigParse =
  */
 export function parseImageGenConfig(raw: unknown): ImageGenConfigParse {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { ok: false }
-  const obj = raw as { enabled?: unknown; model?: unknown; dailyCapByRole?: unknown; sceneDirector?: unknown }
+  const obj = raw as {
+    enabled?: unknown
+    model?: unknown
+    dailyCapByRole?: unknown
+    sceneDirector?: unknown
+    byModel?: unknown
+  }
   if (typeof obj.enabled !== 'boolean') return { ok: false }
   if (!isImageGenModel(obj.model)) return { ok: false }
   const caps = parseImageGenCapByRole(obj.dailyCapByRole)
   if (caps === null) return { ok: false }
   if (obj.sceneDirector !== undefined && typeof obj.sceneDirector !== 'boolean') return { ok: false }
+  const byModel = obj.byModel === undefined ? undefined : parseImageGenByModel(obj.byModel)
+  if (byModel === null) return { ok: false }
   return {
     ok: true,
     value: {
@@ -145,6 +243,7 @@ export function parseImageGenConfig(raw: unknown): ImageGenConfigParse {
       model: obj.model,
       dailyCapByRole: caps,
       ...(obj.sceneDirector !== undefined ? { sceneDirector: obj.sceneDirector } : {}),
+      ...(byModel !== undefined ? { byModel } : {}),
     },
   }
 }

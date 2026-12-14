@@ -115,6 +115,7 @@ describe('/api/admin/config — imageGen (#134, admin-only)', () => {
   const okImageGen: ImageGenConfig = {
     enabled: false,
     model: DEFAULT_IMAGE_MODEL,
+    byModel: {},
     dailyCapByRole: { usuario: 1, curador: 2, admin: null },
     sceneDirector: true,
   }
@@ -125,6 +126,7 @@ describe('/api/admin/config — imageGen (#134, admin-only)', () => {
     expect(body.imageGen).toEqual({
       enabled: true,
       model: DEFAULT_IMAGE_MODEL,
+      byModel: {},
       dailyCapByRole: { usuario: 3, curador: 5, admin: null },
       sceneDirector: true,
     })
@@ -184,6 +186,34 @@ describe('/api/admin/config — imageGen (#134, admin-only)', () => {
   it('PUT corpo vazio (nenhum eixo) → 400', async () => {
     const { headers } = await seedSessionHeaders({ email: 'ig-empty@cfg.test', role: 'admin' })
     expect((await put({}, headers)).status).toBe(400)
+  })
+
+  it('ADR-0064: byModel (thinking/tamanho por modelo) persiste; PUT sem o campo não o apaga; fora do que o modelo aceita → 400', async () => {
+    const { headers } = await seedSessionHeaders({ email: 'ig-bymodel@cfg.test', role: 'admin' })
+    const byModel = {
+      'gemini-nano-banana-3': { thinking: 'minimal', size: '2K' },
+      [DEFAULT_IMAGE_MODEL]: { thinking: 'high', size: '512' },
+    }
+    const res = await put({ imageGen: { ...okImageGen, byModel } }, headers)
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { imageGen: ImageGenConfig }).imageGen.byModel).toEqual(byModel)
+
+    const { byModel: _omit, ...semCampo } = okImageGen
+    void _omit
+    expect((await put({ imageGen: semCampo }, headers)).status).toBe(200)
+    const body = (await (await get(headers)).json()) as { imageGen: ImageGenConfig }
+    expect(body.imageGen.byModel).toEqual(byModel)
+
+    // NB2 não aceita `medium`; NB3 não aceita 512; modelo fora da allowlist; tamanho 4K fora da lista.
+    for (const bad of [
+      { [DEFAULT_IMAGE_MODEL]: { thinking: 'medium', size: '1K' } },
+      { 'gemini-nano-banana-3': { thinking: 'medium', size: '512' } },
+      { 'gpt-image-1': { thinking: 'high', size: '1K' } },
+      { 'gemini-nano-banana-3': { thinking: 'high', size: '4K' } },
+      { 'gemini-nano-banana-3': { thinking: 'high', size: '1K', extra: 1 } },
+    ]) {
+      expect((await put({ imageGen: { ...okImageGen, byModel: bad } }, headers)).status).toBe(400)
+    }
   })
 
   it('imageGen PUT é admin-only: Curador → 403', async () => {

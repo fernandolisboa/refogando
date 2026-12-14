@@ -10,7 +10,7 @@ import type { ImageProvenance } from '@/domain/recipe'
 import type { Role } from '@/domain/user'
 import { DEFAULT_PLAN, type Plan } from '@/domain/plan'
 import { decideImageQuota, IMAGE_GEN_WINDOW_MS } from '@/domain/image-quota'
-import { capFromConfig } from '@/domain/image-gen-config'
+import { capFromConfig, isImageGenModel, resolveImageModelSettings } from '@/domain/image-gen-config'
 import { buildDishImagePrompt, composeImagePrompt, composeEditImagePrompt } from '@/domain/image-prompt'
 import { pgCode } from '@/server/recipe/visibility' // #285: lê o SQLSTATE p/ tratar o FK da imagem-base (23503)
 import { loadRecipeRows } from '@/server/recipe/load'
@@ -416,7 +416,14 @@ export async function generateAndStoreGalleryImage(input: {
 
   let generated
   try {
-    generated = await generator.generateDishImage({ prompt, model, source })
+    // ADR-0064: thinking e tamanho escolhidos no admin para ESTE modelo (ou os defaults dele).
+    const settings = isImageGenModel(model) ? resolveImageModelSettings(model, input.appCfg.imageGen.byModel) : null
+    generated = await generator.generateDishImage({
+      prompt,
+      model,
+      source,
+      ...(settings ? { thinkingLevel: settings.thinking, imageSize: settings.size } : {}),
+    })
   } catch (err) {
     // ADR-0055: só o Gemini fora do ar (HTTP de erro, falha na fase de conexão ou sem chave; sem cobrança) devolve
     // a reserva. Outras falhas do gerador (ECONNRESET, 200 sem bytes, corpo ilegível) podem vir depois de uma

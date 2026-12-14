@@ -1611,6 +1611,17 @@ export const enUS: Messages = {
     aiModeloLabel: 'Model',
     aiModeloNanoBanana: 'Nano Banana 2 (Gemini)',
     aiModeloNanoBanana3: 'Nano Banana 3 (Gemini)',
+    aiImagemThinkingLabel: 'Thinking',
+    aiImagemThinkingMinimo: 'Minimal',
+    aiImagemThinkingMedio: 'Medium',
+    aiImagemThinkingAlto: 'High',
+    aiImagemTamanhoLabel: 'Size',
+    aiImagemTamanho512: '512 px',
+    aiImagemTamanho1K: '1K (1024 px)',
+    aiImagemTamanho2K: '2K (2048 px)',
+    aiImagemPadrao: '(default)',
+    aiImagemAjustesAjuda:
+      'Each model keeps its own thinking and size. Higher thinking and larger images cost more per image (thinking is billed separately; 2K costs about 50% more than 1K).',
     aiTetosLabel: 'Image caps per role (24h window)',
     // #167: per-role recipe generation cap (separate axis from the image cap).
     aiTetoReceitaLabel: 'Recipe generation caps per role (24h window)',

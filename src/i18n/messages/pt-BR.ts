@@ -1740,6 +1740,17 @@ export const ptBR = {
     aiModeloLabel: 'Modelo',
     aiModeloNanoBanana: 'Nano Banana 2 (Gemini)',
     aiModeloNanoBanana3: 'Nano Banana 3 (Gemini)',
+    aiImagemThinkingLabel: 'Thinking',
+    aiImagemThinkingMinimo: 'Mínimo',
+    aiImagemThinkingMedio: 'Médio',
+    aiImagemThinkingAlto: 'Alto',
+    aiImagemTamanhoLabel: 'Tamanho',
+    aiImagemTamanho512: '512 px',
+    aiImagemTamanho1K: '1K (1024 px)',
+    aiImagemTamanho2K: '2K (2048 px)',
+    aiImagemPadrao: '(padrão)',
+    aiImagemAjustesAjuda:
+      'Cada modelo guarda o próprio thinking e tamanho. Thinking mais alto e imagem maior custam mais por imagem (o thinking é cobrado à parte; 2K custa cerca de 50% a mais que 1K).',
     aiTetosLabel: 'Tetos de imagem por papel (janela de 24h)',
     // #167: teto de geração de RECEITA por papel (eixo separado do teto de imagem).
     aiTetoReceitaLabel: 'Tetos de geração de receita por papel (janela de 24h)',
