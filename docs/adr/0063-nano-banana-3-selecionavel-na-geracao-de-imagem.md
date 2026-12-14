@@ -32,8 +32,9 @@ amostragem, e a config do admin já tem um seletor de modelo de imagem com allow
    Quando o NB3 estiver provado em produção, um PR à parte pode mudar o default (código + migração do default).
 3. **Pedido explícito `generationConfig.responseModalities: ['TEXT', 'IMAGE']` e `imageConfig.imageSize: '1K'`**
    para todos os modelos (a forma documentada para a família; o app só usa 1K, e fixar o tamanho impede que uma
-   mudança no default do Google suba o custo por imagem; na edição, o default seguia o tamanho da foto-base, que
-   podia sair acima de 1K), e nenhum parâmetro de amostragem. A proporção continua livre (na edição, segue a base).
+   mudança no default do Google suba o custo por imagem; a referência da API diz que o default é 1K, mas o guia
+   de imagem diz que a saída acompanha o tamanho da imagem de entrada, o que numa edição poderia passar de 1K), e
+   nenhum parâmetro de amostragem. A proporção continua livre.
 4. **A resposta ignora partes `thought: true`**: se uma imagem de rascunho vier (só viria com `includeThoughts`,
    que não pedimos), ela nunca vira a imagem da receita.
 5. **Tabela de preço com snapshot novo (2026-12-14)**: NB3 (1.50 / 30 / 7.50) e o NB2 corrigido para os preços
