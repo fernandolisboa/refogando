@@ -17,7 +17,7 @@
  * e a chamada de verdade só roda ao vivo quando a key estiver no ambiente (gate humano).
  */
 
-// Modelo default (Nano Banana 2) — fonte ÚNICA no DOMÍNIO (`image-gen-config.ts`), de onde o teto/
+// Modelo default (Nano Banana 3) — fonte ÚNICA no DOMÍNIO (`image-gen-config.ts`), de onde o teto/
 // allowlist/config também saem (direção de camada: server depende de domínio). Re-exportado pra
 // conveniência dos consumidores históricos do seam.
 import { DEFAULT_IMAGE_MODEL, type ImageSize, type ImageThinkingLevel } from '@/domain/image-gen-config'
@@ -29,7 +29,7 @@ export type { ImageUsage }
 /** Entrada da geração: o prompt já montado (de `buildDishImagePrompt` ou editado pelo usuário). */
 export type GenerateImageInput = {
   prompt: string
-  /** Modelo a usar (default Nano Banana 2). #134 passa o modelo da config; #132 usa o default. */
+  /** Modelo a usar (default Nano Banana 3). #134 passa o modelo da config; #132 usa o default. */
   model?: string
   /**
    * #285 (image-to-image): imagem-base OPCIONAL. Quando presente, vira uma part `inlineData` ao lado do

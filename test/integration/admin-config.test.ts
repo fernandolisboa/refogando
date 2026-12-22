@@ -9,7 +9,7 @@ import { loadAppConfig } from '@/server/app-config'
 import { appConfig } from '@/db/schema'
 import { seedSessionHeaders, seedUser } from '../helpers/users'
 import { seedRecipe, seedTranslation } from '../helpers/recipes'
-import { DEFAULT_IMAGE_MODEL, type ImageGenConfig } from '@/domain/image-gen-config'
+import { DEFAULT_IMAGE_MODEL, NANO_BANANA_2_MODEL, type ImageGenConfig } from '@/domain/image-gen-config'
 import { type RecipeGenCapByRole } from '@/domain/recipe-gen-config'
 import { type ExtractionCapByRole } from '@/domain/extraction-cap-config'
 import { type ProCaps } from '@/domain/pro-caps'
@@ -39,9 +39,9 @@ function put(body: unknown, headers?: Headers): Promise<Response> {
 // antigas de cada família + Fable (fora da lista desde 2026-10-16). Nenhum teste toca a rede.
 const LIVE_MODELS: CatalogModel[] = [
   { id: 'claude-haiku-5-5', displayName: 'Claude Haiku 5.5', createdAt: '2026-10-01T00:00:00Z' },
-  { id: 'claude-sonnet-5-5', displayName: 'Claude Sonnet 5.5', createdAt: '2026-09-20T00:00:00Z' },
+  { id: 'claude-sonnet-5-6', displayName: 'Claude Sonnet 5.6', createdAt: '2026-09-20T00:00:00Z' },
   { id: 'claude-fable-5-1', displayName: 'Claude Fable 5.1', createdAt: '2026-08-20T00:00:00Z' },
-  { id: 'claude-opus-5-5', displayName: 'Claude Opus 5.5', createdAt: '2026-08-10T00:00:00Z' },
+  { id: 'claude-opus-5-6', displayName: 'Claude Opus 5.6', createdAt: '2026-08-10T00:00:00Z' },
   { id: 'claude-opus-5', displayName: 'Claude Opus 5', createdAt: '2026-06-01T00:00:00Z' },
   { id: 'claude-sonnet-5', displayName: 'Claude Sonnet 5', createdAt: '2026-05-01T00:00:00Z' },
   { id: 'claude-opus-4-8', displayName: 'Claude Opus 4.8', createdAt: '2026-04-01T00:00:00Z' },
@@ -61,13 +61,13 @@ describe('/api/admin/config — modelo default (admin-only)', () => {
   it('Usuário → 403 em GET e PUT', async () => {
     const { headers } = await seedSessionHeaders({ email: 'user@cfg.test', role: 'usuario' })
     expect((await get(headers)).status).toBe(403)
-    expect((await put({ defaultModel: 'claude-sonnet-5-5' }, headers)).status).toBe(403)
+    expect((await put({ defaultModel: 'claude-sonnet-5-6' }, headers)).status).toBe(403)
   })
 
   it('Curador → 403 em GET e PUT', async () => {
     const { headers } = await seedSessionHeaders({ email: 'cur@cfg.test', role: 'curador' })
     expect((await get(headers)).status).toBe(403)
-    expect((await put({ defaultModel: 'claude-sonnet-5-5' }, headers)).status).toBe(403)
+    expect((await put({ defaultModel: 'claude-sonnet-5-6' }, headers)).status).toBe(403)
   })
 
   it('sem sessão → 401 em GET', async () => {
@@ -80,7 +80,7 @@ describe('/api/admin/config — modelo default (admin-only)', () => {
     const { headers } = await seedSessionHeaders({ email: 'admin@cfg.test', role: 'admin' })
     const res = await get(headers)
     expect(res.status).toBe(200)
-    await expect(res.json()).resolves.toMatchObject({ defaultModel: 'claude-opus-5-5' })
+    await expect(res.json()).resolves.toMatchObject({ defaultModel: 'claude-opus-5-6' })
   })
 
   it('Admin PUT fora da allowlist → 400 modelo_invalido', async () => {
@@ -99,14 +99,14 @@ describe('/api/admin/config — modelo default (admin-only)', () => {
   it('Admin PUT válido persiste e um GET subsequente relê o novo valor', async () => {
     const { headers } = await seedSessionHeaders({ email: 'admin4@cfg.test', role: 'admin' })
 
-    const putRes = await put({ defaultModel: 'claude-sonnet-5-5' }, headers)
+    const putRes = await put({ defaultModel: 'claude-sonnet-5-6' }, headers)
     expect(putRes.status).toBe(200)
-    await expect(putRes.json()).resolves.toMatchObject({ defaultModel: 'claude-sonnet-5-5' })
+    await expect(putRes.json()).resolves.toMatchObject({ defaultModel: 'claude-sonnet-5-6' })
 
     // Round-trip: nova Request de GET relê o singleton persistido.
     const getRes = await get(headers)
     expect(getRes.status).toBe(200)
-    await expect(getRes.json()).resolves.toMatchObject({ defaultModel: 'claude-sonnet-5-5' })
+    await expect(getRes.json()).resolves.toMatchObject({ defaultModel: 'claude-sonnet-5-6' })
   })
 })
 
@@ -155,7 +155,7 @@ describe('/api/admin/config — imageGen (#134, admin-only)', () => {
     expect(putRes.status).toBe(200)
     const putBody = (await putRes.json()) as { defaultModel: string; imageGen: ImageGenConfig }
     expect(putBody.imageGen).toEqual(okImageGen)
-    expect(putBody.defaultModel).toBe('claude-opus-5-5') // eixo de chat preservado (default)
+    expect(putBody.defaultModel).toBe('claude-opus-5-6') // eixo de chat preservado (default)
 
     const getBody = (await (await get(headers)).json()) as { imageGen: ImageGenConfig }
     expect(getBody.imageGen).toEqual(okImageGen)
@@ -164,11 +164,11 @@ describe('/api/admin/config — imageGen (#134, admin-only)', () => {
   it('PUT atualiza os DOIS eixos em separado sem um zerar o outro', async () => {
     const { headers } = await seedSessionHeaders({ email: 'ig-both@cfg.test', role: 'admin' })
     // 1º grava só o defaultModel.
-    expect((await put({ defaultModel: 'claude-sonnet-5-5' }, headers)).status).toBe(200)
+    expect((await put({ defaultModel: 'claude-sonnet-5-6' }, headers)).status).toBe(200)
     // 2º grava só o imageGen — NÃO pode reverter o defaultModel ao default.
     expect((await put({ imageGen: okImageGen }, headers)).status).toBe(200)
     const body = (await (await get(headers)).json()) as { defaultModel: string; imageGen: ImageGenConfig }
-    expect(body.defaultModel).toBe('claude-sonnet-5-5')
+    expect(body.defaultModel).toBe('claude-sonnet-5-6')
     expect(body.imageGen).toEqual(okImageGen)
   })
 
@@ -192,7 +192,7 @@ describe('/api/admin/config — imageGen (#134, admin-only)', () => {
     const { headers } = await seedSessionHeaders({ email: 'ig-bymodel@cfg.test', role: 'admin' })
     const byModel = {
       'gemini-nano-banana-3': { thinking: 'minimal', size: '2K' },
-      [DEFAULT_IMAGE_MODEL]: { thinking: 'high', size: '512' },
+      [NANO_BANANA_2_MODEL]: { thinking: 'high', size: '512' },
     }
     const res = await put({ imageGen: { ...okImageGen, byModel } }, headers)
     expect(res.status).toBe(200)
@@ -206,7 +206,7 @@ describe('/api/admin/config — imageGen (#134, admin-only)', () => {
 
     // NB2 não aceita `medium`; NB3 não aceita 512; modelo fora da allowlist; tamanho 4K fora da lista.
     for (const bad of [
-      { [DEFAULT_IMAGE_MODEL]: { thinking: 'medium', size: '1K' } },
+      { [NANO_BANANA_2_MODEL]: { thinking: 'medium', size: '1K' } },
       { 'gemini-nano-banana-3': { thinking: 'medium', size: '512' } },
       { 'gpt-image-1': { thinking: 'high', size: '1K' } },
       { 'gemini-nano-banana-3': { thinking: 'high', size: '4K' } },
@@ -246,13 +246,13 @@ describe('/api/admin/config — recipeGenCapByRole (#167, admin-only)', () => {
   it('PUT recipeGenCapByRole NÃO zera os outros eixos (defaultModel/imageGen preservados)', async () => {
     const { headers } = await seedSessionHeaders({ email: 'rg-iso@cfg.test', role: 'admin' })
     // 1º grava o defaultModel; 2º grava só o teto de receita — o modelo de chat não pode reverter.
-    expect((await put({ defaultModel: 'claude-sonnet-5-5' }, headers)).status).toBe(200)
+    expect((await put({ defaultModel: 'claude-sonnet-5-6' }, headers)).status).toBe(200)
     expect((await put({ recipeGenCapByRole: okCaps }, headers)).status).toBe(200)
     const body = (await (await get(headers)).json()) as {
       defaultModel: string
       recipeGenCapByRole: RecipeGenCapByRole
     }
-    expect(body.defaultModel).toBe('claude-sonnet-5-5')
+    expect(body.defaultModel).toBe('claude-sonnet-5-6')
     expect(body.recipeGenCapByRole).toEqual(okCaps)
   })
 
@@ -293,14 +293,14 @@ describe('/api/admin/config — extractionCapByRole (#447, admin-only)', () => {
 
   it('PUT extractionCapByRole válido persiste e GET relê (round-trip); NÃO zera os outros eixos', async () => {
     const { headers } = await seedSessionHeaders({ email: 'ex-put@cfg.test', role: 'admin' })
-    expect((await put({ defaultModel: 'claude-sonnet-5-5' }, headers)).status).toBe(200)
+    expect((await put({ defaultModel: 'claude-sonnet-5-6' }, headers)).status).toBe(200)
     const putRes = await put({ extractionCapByRole: okCaps }, headers)
     expect(putRes.status).toBe(200)
     const body = (await (await get(headers)).json()) as {
       defaultModel: string
       extractionCapByRole: ExtractionCapByRole
     }
-    expect(body.defaultModel).toBe('claude-sonnet-5-5') // outro eixo preservado
+    expect(body.defaultModel).toBe('claude-sonnet-5-6') // outro eixo preservado
     expect(body.extractionCapByRole).toEqual(okCaps)
   })
 
@@ -334,11 +334,11 @@ describe('/api/admin/config — proCaps (Fase 2 #466, admin-only)', () => {
 
   it('PUT proCaps válido persiste e GET relê (round-trip); NÃO zera os outros eixos', async () => {
     const { headers } = await seedSessionHeaders({ email: 'pc-put@cfg.test', role: 'admin' })
-    expect((await put({ defaultModel: 'claude-sonnet-5-5' }, headers)).status).toBe(200)
+    expect((await put({ defaultModel: 'claude-sonnet-5-6' }, headers)).status).toBe(200)
     const putRes = await put({ proCaps: okProCaps }, headers)
     expect(putRes.status).toBe(200)
     const body = (await (await get(headers)).json()) as { defaultModel: string; proCaps: ProCaps | null }
-    expect(body.defaultModel).toBe('claude-sonnet-5-5') // outro eixo preservado
+    expect(body.defaultModel).toBe('claude-sonnet-5-6') // outro eixo preservado
     expect(body.proCaps).toEqual(okProCaps)
   })
 
@@ -434,13 +434,13 @@ describe('/api/admin/config — webSearch (#164, admin-only)', () => {
 
   it('PUT webSearch NÃO zera os outros eixos (defaultModel preservado)', async () => {
     const { headers } = await seedSessionHeaders({ email: 'ws-iso@cfg.test', role: 'admin' })
-    expect((await put({ defaultModel: 'claude-sonnet-5-5' }, headers)).status).toBe(200)
+    expect((await put({ defaultModel: 'claude-sonnet-5-6' }, headers)).status).toBe(200)
     expect((await put({ webSearch: { enabled: true, allowlist: ['a.com'] } }, headers)).status).toBe(200)
     const body = (await (await get(headers)).json()) as {
       defaultModel: string
       webSearch: { enabled: boolean; allowlist: string[] }
     }
-    expect(body.defaultModel).toBe('claude-sonnet-5-5')
+    expect(body.defaultModel).toBe('claude-sonnet-5-6')
     expect(body.webSearch).toEqual({ enabled: true, allowlist: ['a.com'] })
   })
 
@@ -514,7 +514,7 @@ describe('/api/admin/config — catalogDisclosure (#237, admin-only)', () => {
 
   it('PUT catalogDisclosure NÃO zera os outros eixos (defaultModel preservado)', async () => {
     const { headers } = await seedSessionHeaders({ email: 'cd-iso@cfg.test', role: 'admin' })
-    expect((await put({ defaultModel: 'claude-sonnet-5-5' }, headers)).status).toBe(200)
+    expect((await put({ defaultModel: 'claude-sonnet-5-6' }, headers)).status).toBe(200)
     expect(
       (await put({ catalogDisclosure: { enabled: true, text: 'Curadoria + IA.' } }, headers)).status,
     ).toBe(200)
@@ -522,7 +522,7 @@ describe('/api/admin/config — catalogDisclosure (#237, admin-only)', () => {
       defaultModel: string
       catalogDisclosure: { enabled: boolean; text: string }
     }
-    expect(body.defaultModel).toBe('claude-sonnet-5-5')
+    expect(body.defaultModel).toBe('claude-sonnet-5-6')
     expect(body.catalogDisclosure).toEqual({ enabled: true, text: 'Curadoria + IA.' })
   })
 
@@ -558,20 +558,20 @@ describe('/api/admin/config — popularity (#368, admin-only)', () => {
     expect(putRes.status).toBe(200)
     const putBody = (await putRes.json()) as { defaultModel: string; popularity: PopularityConfig }
     expect(putBody.popularity).toEqual(okPopularity)
-    expect(putBody.defaultModel).toBe('claude-opus-5-5') // eixo de chat preservado (default)
+    expect(putBody.defaultModel).toBe('claude-opus-5-6') // eixo de chat preservado (default)
     const getBody = (await (await get(headers)).json()) as { popularity: PopularityConfig }
     expect(getBody.popularity).toEqual(okPopularity)
   })
 
   it('PUT popularity NÃO zera os outros eixos (defaultModel preservado)', async () => {
     const { headers } = await seedSessionHeaders({ email: 'pop-iso@cfg.test', role: 'admin' })
-    expect((await put({ defaultModel: 'claude-sonnet-5-5' }, headers)).status).toBe(200)
+    expect((await put({ defaultModel: 'claude-sonnet-5-6' }, headers)).status).toBe(200)
     expect((await put({ popularity: okPopularity }, headers)).status).toBe(200)
     const body = (await (await get(headers)).json()) as {
       defaultModel: string
       popularity: PopularityConfig
     }
-    expect(body.defaultModel).toBe('claude-sonnet-5-5')
+    expect(body.defaultModel).toBe('claude-sonnet-5-6')
     expect(body.popularity).toEqual(okPopularity)
   })
 
@@ -642,13 +642,13 @@ describe('/api/admin/config — socialLinks (#451, admin-only)', () => {
 
   it('PUT socialLinks NÃO zera os outros eixos (defaultModel preservado)', async () => {
     const { headers } = await seedSessionHeaders({ email: 'sl-iso@cfg.test', role: 'admin' })
-    expect((await put({ defaultModel: 'claude-sonnet-5-5' }, headers)).status).toBe(200)
+    expect((await put({ defaultModel: 'claude-sonnet-5-6' }, headers)).status).toBe(200)
     expect(
       (await put({ socialLinks: [{ platform: 'x', url: 'https://x.com/r', enabled: true }] }, headers))
         .status,
     ).toBe(200)
     const body = (await (await get(headers)).json()) as { defaultModel: string; socialLinks: unknown[] }
-    expect(body.defaultModel).toBe('claude-sonnet-5-5')
+    expect(body.defaultModel).toBe('claude-sonnet-5-6')
     expect(body.socialLinks).toEqual([{ platform: 'x', url: 'https://x.com/r', enabled: true }])
   })
 
@@ -714,13 +714,13 @@ describe('/api/admin/config — recipeOfWeek (#457, admin-only)', () => {
     const { headers } = await seedSessionHeaders({ email: 'row-iso@cfg.test', role: 'admin' })
     const recipeId = await seedRecipe({ origin: 'catalog', originalLocale: 'pt-BR', ownerId: null })
     await seedTranslation({ recipeId, locale: 'pt-BR', titulo: 'Torta de limão', provenance: 'escrita_por_pessoa' })
-    expect((await put({ defaultModel: 'claude-sonnet-5-5' }, headers)).status).toBe(200)
+    expect((await put({ defaultModel: 'claude-sonnet-5-6' }, headers)).status).toBe(200)
     expect((await put({ recipeOfWeek: { recipeId } }, headers)).status).toBe(200)
     const body = (await (await get(headers)).json()) as {
       defaultModel: string
       recipeOfWeek: { recipeId: string | null }
     }
-    expect(body.defaultModel).toBe('claude-sonnet-5-5')
+    expect(body.defaultModel).toBe('claude-sonnet-5-6')
     expect(body.recipeOfWeek).toEqual({ recipeId })
   })
 
@@ -788,7 +788,7 @@ describe('modelos selecionáveis — lista viva da Anthropic + fallback pinado',
     const res = await models(headers)
     expect(res.status).toBe(200)
     const body = (await res.json()) as { models: { id: string }[] }
-    expect(body.models.map((m) => m.id)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'])
+    expect(body.models.map((m) => m.id)).toEqual(['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'])
   })
 
   it('PUT rejeita Fable, o Haiku 4.5 e versões antigas quando há uma mais nova da família', async () => {
@@ -811,7 +811,7 @@ describe('modelos selecionáveis — lista viva da Anthropic + fallback pinado',
     const body = (await (await models(headers)).json()) as { models: { id: string }[] }
     expect(body.models[0].id).toBe('claude-opus-6')
     expect((await put({ defaultModel: 'claude-opus-6' }, headers)).status).toBe(200)
-    expect((await put({ defaultModel: 'claude-opus-5-5' }, headers)).status).toBe(400)
+    expect((await put({ defaultModel: 'claude-opus-5-6' }, headers)).status).toBe(400)
   })
 
   it('Models API fora do ar ⇒ lista pinada (Haiku 5.5 aceito), nunca vazia', async () => {
@@ -822,7 +822,7 @@ describe('modelos selecionáveis — lista viva da Anthropic + fallback pinado',
     )
     const { headers } = await seedSessionHeaders({ email: 'admin-down@cfg.test', role: 'admin' })
     const body = (await (await models(headers)).json()) as { models: { id: string }[] }
-    expect(body.models.map((m) => m.id)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'])
+    expect(body.models.map((m) => m.id)).toEqual(['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'])
     expect((await put({ defaultModel: 'claude-haiku-5-5' }, headers)).status).toBe(200)
   })
 
@@ -863,35 +863,35 @@ describe('/api/admin/config — aiTasks: modelo + ajuste por tarefa (ADR-0034)',
   it('GET sem linha: modelos e ajustes default de cada tarefa', async () => {
     const body = await (await get(await admin())).json()
     expect(body.aiTasks).toEqual({
-      generation: { model: 'claude-opus-5-5', byModel: {}, auto: true },
-      translation: { model: 'claude-sonnet-5-5', byModel: {}, auto: true },
-      extraction: { model: 'claude-sonnet-5-5', byModel: {}, auto: true },
-      menu: { model: 'claude-sonnet-5-5', byModel: {}, auto: true },
-      imageScene: { model: 'claude-sonnet-5-5', byModel: {}, auto: true },
+      generation: { model: 'claude-opus-5-6', byModel: {}, auto: true },
+      translation: { model: 'claude-sonnet-5-6', byModel: {}, auto: true },
+      extraction: { model: 'claude-sonnet-5-6', byModel: {}, auto: true },
+      menu: { model: 'claude-sonnet-5-6', byModel: {}, auto: true },
+      imageScene: { model: 'claude-sonnet-5-6', byModel: {}, auto: true },
     })
   })
 
   it('Curador → 403', async () => {
     const { headers } = await seedSessionHeaders({ email: 'cur-ia@cfg.test', role: 'curador' })
-    expect((await put({ aiTasks: { extraction: { model: 'claude-opus-5-5', settings: OFF } } }, headers)).status).toBe(403)
+    expect((await put({ aiTasks: { extraction: { model: 'claude-opus-5-6', settings: OFF } } }, headers)).status).toBe(403)
   })
 
   it('salva o ajuste POR MODELO; trocar de modelo e voltar recupera o ajuste anterior', async () => {
     const headers = await admin()
     expect(
-      (await put({ aiTasks: { translation: { model: 'claude-sonnet-5-5', settings: { effort: 'low', thinking: 'off' } } } }, headers)).status,
+      (await put({ aiTasks: { translation: { model: 'claude-sonnet-5-6', settings: { effort: 'low', thinking: 'off' } } } }, headers)).status,
     ).toBe(200)
-    const res = await put({ aiTasks: { translation: { model: 'claude-opus-5-5', settings: HIGH } } }, headers)
+    const res = await put({ aiTasks: { translation: { model: 'claude-opus-5-6', settings: HIGH } } }, headers)
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.aiTasks.translation).toEqual({
-      model: 'claude-opus-5-5',
-      byModel: { 'claude-sonnet-5-5': { effort: 'low', thinking: 'off' }, 'claude-opus-5-5': HIGH },
+      model: 'claude-opus-5-6',
+      byModel: { 'claude-sonnet-5-6': { effort: 'low', thinking: 'off' }, 'claude-opus-5-6': HIGH },
       auto: true,
     })
     // Outros eixos e tarefas intactos.
-    expect(body.aiTasks.extraction.model).toBe('claude-sonnet-5-5')
-    expect(body.defaultModel).toBe('claude-opus-5-5')
+    expect(body.aiTasks.extraction.model).toBe('claude-sonnet-5-6')
+    expect(body.defaultModel).toBe('claude-opus-5-6')
   })
 
   it('Geração grava o modelo em default_model (a coluna que as rotas leem)', async () => {
@@ -908,12 +908,12 @@ describe('/api/admin/config — aiTasks: modelo + ajuste por tarefa (ADR-0034)',
 
   it('"Atualizar sozinho" desligado fica gravado; salvar sem `auto` não religa', async () => {
     const headers = await admin()
-    const off = await put({ aiTasks: { menu: { model: 'claude-sonnet-5-5', settings: OFF, auto: false } } }, headers)
+    const off = await put({ aiTasks: { menu: { model: 'claude-sonnet-5-6', settings: OFF, auto: false } } }, headers)
     expect(off.status).toBe(200)
     expect((await off.json()).aiTasks.menu.auto).toBe(false)
-    expect((await put({ aiTasks: { menu: { model: 'claude-opus-5-5', settings: HIGH } } }, headers)).status).toBe(200)
-    expect((await loadAppConfig(getDb())).aiTasks.menu).toMatchObject({ model: 'claude-opus-5-5', auto: false })
-    const bad = await put({ aiTasks: { menu: { model: 'claude-opus-5-5', settings: HIGH, auto: 'sim' } } }, headers)
+    expect((await put({ aiTasks: { menu: { model: 'claude-opus-5-6', settings: HIGH } } }, headers)).status).toBe(200)
+    expect((await loadAppConfig(getDb())).aiTasks.menu).toMatchObject({ model: 'claude-opus-5-6', auto: false })
+    const bad = await put({ aiTasks: { menu: { model: 'claude-opus-5-6', settings: HIGH, auto: 'sim' } } }, headers)
     expect(bad.status).toBe(400)
   })
 
@@ -925,22 +925,22 @@ describe('/api/admin/config — aiTasks: modelo + ajuste por tarefa (ADR-0034)',
         return { kind: 'rejected', message: 'thinking.type.disabled is not supported on this model' }
       },
     })
-    const res = await put({ aiTasks: { extraction: { model: 'claude-opus-5-5', settings: OFF } } }, await admin())
+    const res = await put({ aiTasks: { extraction: { model: 'claude-opus-5-6', settings: OFF } } }, await admin())
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({
       error: 'ajuste_recusado',
       task: 'extraction',
       message: 'thinking.type.disabled is not supported on this model',
     })
-    expect(calls).toEqual([{ model: 'claude-opus-5-5', settings: OFF }])
-    expect((await loadAppConfig(getDb())).aiTasks.extraction.model).toBe('claude-sonnet-5-5')
+    expect(calls).toEqual([{ model: 'claude-opus-5-6', settings: OFF }])
+    expect((await loadAppConfig(getDb())).aiTasks.extraction.model).toBe('claude-sonnet-5-6')
   })
 
   it('ajuste fora das capacidades da Models API ⇒ 400 ajuste_nao_suportado, sem chamada de teste', async () => {
     setModelCatalog(
       catalogOf(async () => [
         {
-          id: 'claude-sonnet-5-5',
+          id: 'claude-sonnet-5-6',
           displayName: 'Claude Sonnet 5',
           createdAt: '2026-05-01T00:00:00Z',
           capabilities: { effort: ['low', 'medium', 'high'], adaptiveThinking: true },
@@ -955,7 +955,7 @@ describe('/api/admin/config — aiTasks: modelo + ajuste por tarefa (ADR-0034)',
       },
     })
     const res = await put(
-      { aiTasks: { translation: { model: 'claude-sonnet-5-5', settings: { effort: 'max', thinking: 'off' } } } },
+      { aiTasks: { translation: { model: 'claude-sonnet-5-6', settings: { effort: 'max', thinking: 'off' } } } },
       await admin(),
     )
     expect(res.status).toBe(400)
@@ -968,18 +968,18 @@ describe('/api/admin/config — aiTasks: modelo + ajuste por tarefa (ADR-0034)',
     setModelProbe({ probe: () => new Promise((r) => setTimeout(() => r({ kind: 'ok' }), 50)) })
     const headers = await admin()
     const [a, b] = await Promise.all([
-      put({ aiTasks: { translation: { model: 'claude-opus-5-5', settings: HIGH } } }, headers),
+      put({ aiTasks: { translation: { model: 'claude-opus-5-6', settings: HIGH } } }, headers),
       put({ aiTasks: { extraction: { model: 'claude-haiku-5-5', settings: HIGH } } }, headers),
     ])
     expect([a.status, b.status]).toEqual([200, 200])
     const cfg = await loadAppConfig(getDb())
-    expect(cfg.aiTasks.translation.model).toBe('claude-opus-5-5')
+    expect(cfg.aiTasks.translation.model).toBe('claude-opus-5-6')
     expect(cfg.aiTasks.extraction.model).toBe('claude-haiku-5-5')
   })
 
   it('`defaultModel` legado passa pelos mesmos portões: chamada de teste com o ajuste salvo do modelo', async () => {
     const headers = await admin()
-    await put({ aiTasks: { generation: { model: 'claude-sonnet-5-5', settings: OFF } } }, headers)
+    await put({ aiTasks: { generation: { model: 'claude-sonnet-5-6', settings: OFF } } }, headers)
     const calls: unknown[] = []
     setModelProbe({
       probe: async (model, settings) => {
@@ -987,10 +987,10 @@ describe('/api/admin/config — aiTasks: modelo + ajuste por tarefa (ADR-0034)',
         return { kind: 'rejected', message: 'nope' }
       },
     })
-    const res = await put({ defaultModel: 'claude-sonnet-5-5' }, headers)
+    const res = await put({ defaultModel: 'claude-sonnet-5-6' }, headers)
     expect(res.status).toBe(400)
     expect(await res.json()).toMatchObject({ error: 'ajuste_recusado', task: 'generation' })
-    expect(calls).toEqual([{ model: 'claude-sonnet-5-5', settings: OFF }])
+    expect(calls).toEqual([{ model: 'claude-sonnet-5-6', settings: OFF }])
   })
 
   it('`defaultModel` legado num modelo que não aceita effort (Haiku 4.5 legado) testa SEM effort, como em runtime', async () => {
@@ -1015,19 +1015,19 @@ describe('/api/admin/config — aiTasks: modelo + ajuste por tarefa (ADR-0034)',
       },
     })
     const headers = await admin()
-    const bad = await put({ aiTasks: { extraction: { model: 'claude-opus-5-5', settings: OFF } }, imageGen: 'x' }, headers)
+    const bad = await put({ aiTasks: { extraction: { model: 'claude-opus-5-6', settings: OFF } }, imageGen: 'x' }, headers)
     expect(bad.status).toBe(400)
     expect(probed).toBe(false)
-    const nullSettings = await put({ aiTasks: { generation: { model: 'claude-sonnet-5-5', settings: null } } }, headers)
+    const nullSettings = await put({ aiTasks: { generation: { model: 'claude-sonnet-5-6', settings: null } } }, headers)
     expect((await nullSettings.json()).error).toBe('config_invalida')
   })
 
   it('tarefa desconhecida, corpo vazio ou modelo fora da lista ⇒ 400', async () => {
     const headers = await admin()
     const cases: Array<[unknown, string]> = [
-      [{ aiTasks: { resumo: { model: 'claude-opus-5-5', settings: OFF } } }, 'config_invalida'],
+      [{ aiTasks: { resumo: { model: 'claude-opus-5-6', settings: OFF } } }, 'config_invalida'],
       [{ aiTasks: {} }, 'config_invalida'],
-      [{ aiTasks: { extraction: { model: 'claude-opus-5-5', settings: { thinking: 'talvez' } } } }, 'config_invalida'],
+      [{ aiTasks: { extraction: { model: 'claude-opus-5-6', settings: { thinking: 'talvez' } } } }, 'config_invalida'],
       [{ aiTasks: { extraction: { model: 'claude-haiku-4-5-20251001', settings: OFF } } }, 'modelo_invalido'],
     ]
     for (const [body, error] of cases) {

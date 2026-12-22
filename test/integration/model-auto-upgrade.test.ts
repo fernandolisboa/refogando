@@ -17,10 +17,10 @@ import { GET as cronGet } from '@/app/api/cron/ai-models/route'
 const ALL = { effort: [...EFFORT_LEVELS], adaptiveThinking: true }
 const model = (id: string, createdAt: string): CatalogModel => ({ id, displayName: id, createdAt, capabilities: ALL })
 
-// Hoje: Opus 5.5, Sonnet 5.5 e Haiku 5.5; "amanhã" sai um Sonnet 6.
+// Hoje: Opus 5.6, Sonnet 5.6 e Haiku 5.5; "amanhã" sai um Sonnet 6.
 const TODAY = [
-  model('claude-opus-5-5', '2026-08-10T00:00:00Z'),
-  model('claude-sonnet-5-5', '2026-09-20T00:00:00Z'),
+  model('claude-opus-5-6', '2026-08-10T00:00:00Z'),
+  model('claude-sonnet-5-6', '2026-09-20T00:00:00Z'),
   model('claude-haiku-5-5', '2026-10-01T00:00:00Z'),
   model('claude-sonnet-5', '2026-05-01T00:00:00Z'),
 ]
@@ -71,7 +71,7 @@ describe('autoUpgradeModels', () => {
       .values({
         id: true,
         aiTasks: {
-          translation: { model: 'claude-sonnet-5-5', byModel: { 'claude-sonnet-5-5': { effort: null, thinking: 'off' } } },
+          translation: { model: 'claude-sonnet-5-6', byModel: { 'claude-sonnet-5-6': { effort: null, thinking: 'off' } } },
         },
       })
     const { p, calls } = probe()
@@ -86,11 +86,11 @@ describe('autoUpgradeModels', () => {
     expect(cfg.aiTasks.translation.model).toBe('claude-sonnet-6')
     expect(cfg.aiTasks.translation.byModel['claude-sonnet-6']).toEqual({ effort: null, thinking: 'betweenTools' })
     // O ajuste do modelo anterior continua guardado (voltar a ele recupera o ajuste).
-    expect(cfg.aiTasks.translation.byModel['claude-sonnet-5-5']).toEqual({ effort: null, thinking: 'off' })
+    expect(cfg.aiTasks.translation.byModel['claude-sonnet-5-6']).toEqual({ effort: null, thinking: 'off' })
     // As outras tarefas no Sonnet (default) também sobem; a Geração (Opus) não muda de família.
     expect(cfg.aiTasks.extraction.model).toBe('claude-sonnet-6')
     expect(cfg.aiTasks.menu.model).toBe('claude-sonnet-6')
-    expect(cfg.defaultModel).toBe('claude-opus-5-5')
+    expect(cfg.defaultModel).toBe('claude-opus-5-6')
     expect(out.kind === 'ok' && out.outcomes.find((o) => o.task === 'generation')?.kind).toBe('atual')
     // Sonnet 6 não está na tabela de preço: avisa no log.
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('claude-sonnet-6 sem preço'))
@@ -103,8 +103,8 @@ describe('autoUpgradeModels', () => {
     const { p } = probe()
     await autoUpgradeModels(getDb(), { catalog: catalogOf(TODAY), probe: p })
     const cfg = await loadAppConfig(getDb())
-    expect(cfg.defaultModel).toBe('claude-sonnet-5-5')
-    expect(cfg.aiTasks.generation.byModel['claude-sonnet-5-5']).toEqual({ effort: 'medium', thinking: 'default' })
+    expect(cfg.defaultModel).toBe('claude-sonnet-5-6')
+    expect(cfg.aiTasks.generation.byModel['claude-sonnet-5-6']).toEqual({ effort: 'medium', thinking: 'default' })
   })
 
   it('interruptor desligado ⇒ fica onde está, sem chamada de teste', async () => {
@@ -115,7 +115,7 @@ describe('autoUpgradeModels', () => {
     const out = await autoUpgradeModels(getDb(), { catalog: catalogOf(WITH_SONNET_6), probe: p })
     expect(calls).toEqual([])
     expect(out.kind === 'ok' && out.outcomes.every((o) => o.kind === 'fixo')).toBe(true)
-    expect((await loadAppConfig(getDb())).aiTasks.translation.model).toBe('claude-sonnet-5-5')
+    expect((await loadAppConfig(getDb())).aiTasks.translation.model).toBe('claude-sonnet-5-6')
   })
 
   it('todos os ajustes recusados ⇒ fica no atual e loga', async () => {
@@ -123,7 +123,7 @@ describe('autoUpgradeModels', () => {
     const { p } = probe(() => ({ kind: 'rejected', message: 'não' }))
     const out = await autoUpgradeModels(getDb(), { catalog: catalogOf(WITH_SONNET_6), probe: p })
     expect(out.kind === 'ok' && out.outcomes.find((o) => o.task === 'translation')?.kind).toBe('recusado')
-    expect((await loadAppConfig(getDb())).aiTasks.translation.model).toBe('claude-sonnet-5-5')
+    expect((await loadAppConfig(getDb())).aiTasks.translation.model).toBe('claude-sonnet-5-6')
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('recusou todos os ajustes'))
   })
 
@@ -135,7 +135,7 @@ describe('autoUpgradeModels', () => {
     // O primeiro "indisponível" para a passada inteira (a API provavelmente está fora).
     expect(calls).toHaveLength(1)
     expect(out.kind === 'ok' && out.outcomes.filter((o) => o.kind === 'semTeste')).toHaveLength(4)
-    expect((await loadAppConfig(getDb())).aiTasks.menu.model).toBe('claude-sonnet-5-5')
+    expect((await loadAppConfig(getDb())).aiTasks.menu.model).toBe('claude-sonnet-5-6')
   })
 
   it('Models API fora ⇒ nada muda (nunca troca pela lista pinada)', async () => {
@@ -156,14 +156,14 @@ describe('autoUpgradeModels', () => {
       probe: async (m, s) => {
         await getDb()
           .insert(appConfig)
-          .values({ id: true, aiTasks: { translation: { model: 'claude-opus-5-5' } } })
+          .values({ id: true, aiTasks: { translation: { model: 'claude-opus-5-6' } } })
           .onConflictDoNothing()
         return p.probe(m, s)
       },
     }
     const out = await autoUpgradeModels(getDb(), { catalog: catalogOf(WITH_SONNET_6), probe: racing })
     expect(out.kind === 'ok' && out.outcomes.find((o) => o.task === 'translation')?.kind).toBe('mudouNoMeio')
-    expect((await loadAppConfig(getDb())).aiTasks.translation.model).toBe('claude-opus-5-5')
+    expect((await loadAppConfig(getDb())).aiTasks.translation.model).toBe('claude-opus-5-6')
   })
 
   it('nunca rebaixa: em uso fora da lista e "mais novo" listado mais antigo ⇒ fica', async () => {
@@ -184,7 +184,7 @@ describe('autoUpgradeModels', () => {
       .values({ id: true, aiTasks: { translation: { model: 'claude-sonnet-4-6' } } })
     const { p } = probe()
     await autoUpgradeModels(getDb(), { catalog: catalogOf(TODAY), probe: p })
-    expect((await loadAppConfig(getDb())).aiTasks.translation.model).toBe('claude-sonnet-5-5')
+    expect((await loadAppConfig(getDb())).aiTasks.translation.model).toBe('claude-sonnet-5-6')
   })
 
   it('tarefas que sobem para o mesmo modelo dividem o resultado do teste', async () => {
@@ -200,6 +200,9 @@ describe('autoUpgradeModels', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     vi.spyOn(console, 'info').mockImplementation(() => undefined)
     let clock = 0
+    // Cardápio e Cenário com ajuste próprio: não podem reaproveitar o teste da Tradução.
+    const own = (effort: 'medium' | 'high') => ({ byModel: { 'claude-sonnet-5-6': { effort, thinking: 'default' as const } } })
+    await getDb().insert(appConfig).values({ id: true, aiTasks: { menu: own('medium'), imageScene: own('high') } })
     const { p, calls } = probe()
     const slow: ModelProbe = {
       probe: async (m, s) => {

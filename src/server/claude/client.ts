@@ -29,6 +29,7 @@ import type { GenerationOutput } from '@/domain/generation'
 import type { TextUsage } from '@/domain/text-cost'
 import type { TranscriptMessage } from '@/domain/transcript'
 import type { PromptAxes } from '@/domain/briefing'
+import { parseStructured } from '@/server/claude/structured'
 import { isConnectPhaseFailure } from '@/server/http/connect-phase'
 import {
   buildRecipeGenSchema,
@@ -141,7 +142,7 @@ function mapTextUsage(usage: { input_tokens?: number; output_tokens?: number } |
 }
 
 // Teto de tokens da geração. É TETO, não custo (cobra-se o que sai). Largo porque o thinking entra na
-// conta: Opus 5.5 roda com thinking SEMPRE ligado (não dá p/ desligar), e 4096 truncava a
+// conta: Opus 5.5+ e Sonnet 5.6 rodam com thinking SEMPRE ligado (não dá p/ desligar), e 4096 truncava a
 // Receita no meio → stop_reason 'max_tokens'. Estourar → 'max_tokens'.
 const MAX_TOKENS = 12_000
 
@@ -377,7 +378,7 @@ export class RealClaudeClient implements ClaudeClient {
         messages: [{ role: 'user' as const, content: input.userPrompt }],
         // Esforço/thinking do admin (ADR-0034). SEM prefill, SEM temperature custom: os modelos 4.7+
         // os rejeitam (landmine §11). Thinking `default` ⇒ o parâmetro não vai e cada modelo roda no
-        // seu default (Opus 5.5: adaptive, sempre ligado).
+        // seu default (Opus/Sonnet 5.6: adaptive, sempre ligado).
         ...structuredTuning(zodOutputFormat(schema), generationSettings(input)),
       }
 
@@ -385,7 +386,7 @@ export class RealClaudeClient implements ClaudeClient {
       // já foi abortada, a chamada estoura e cai no catch (parse_failed) sem queimar quota.
       // Um prazo só p/ chamada + reparo (`generationSignal`).
       const signal = generationSignal(input.signal)
-      let message = await client.messages.parse(params, { signal })
+      let message = await parseStructured(client, params, { signal })
       returned++
 
       // Branch por stop_reason (NÃO stop_details — esse é só metadado de categoria).
@@ -395,11 +396,11 @@ export class RealClaudeClient implements ClaudeClient {
       // SEM truncamento do structured output.
       if (message.stop_reason === 'max_tokens') return { kind: 'max_tokens' }
 
-      // Repair mínimo: se o parser não produziu saída, re-chama UMA vez com a mesma
-      // entrada. Ainda null → parse_failed.
+      // Repair mínimo: se o parser não produziu saída (inclusive `schema_enforcement_failed` da 5.6,
+      // ver `parseStructured`), re-chama UMA vez com a mesma entrada. Ainda null → parse_failed.
       if (message.parsed_output === null) {
         descartes.length = 0 // só os da tentativa que vale
-        message = await client.messages.parse(params, { signal })
+        message = await parseStructured(client, params, { signal })
         returned++
         if (message.stop_reason === 'refusal') return { kind: 'refusal' }
         if (message.stop_reason === 'max_tokens') return { kind: 'max_tokens' }
@@ -456,7 +457,7 @@ export class RealClaudeClient implements ClaudeClient {
       }
 
       const signal = generationSignal(input.signal)
-      let message = await client.messages.parse(params, { signal })
+      let message = await parseStructured(client, params, { signal })
       returned++
       if (message.stop_reason === 'refusal') return [{ kind: 'refusal' }]
       // Saída structured TRUNCADA lança dentro de messages.parse (→ catch, parse_failed do lote); este
@@ -465,7 +466,7 @@ export class RealClaudeClient implements ClaudeClient {
 
       if (message.parsed_output === null) {
         descartes.length = 0 // só os da tentativa que vale
-        message = await client.messages.parse(params, { signal })
+        message = await parseStructured(client, params, { signal })
         returned++
         if (message.stop_reason === 'refusal') return [{ kind: 'refusal' }]
         if (message.stop_reason === 'max_tokens') return [{ kind: 'max_tokens' }]
@@ -534,12 +535,12 @@ export class RealClaudeClient implements ClaudeClient {
       // Mesmo prazo da Geração: com o modelo/thinking do admin a chamada pode demorar, e a rota tem
       // `maxDuration = 60` — melhor `parse_failed` limpo que a função morta no meio.
       const signal = generationSignal(input.signal)
-      let message = await client.messages.parse(params, { signal })
+      let message = await parseStructured(client, params, { signal })
 
       // Reparo mínimo: se o parser não produziu saída, re-chama UMA vez. Ainda null →
       // parse_failed.
       if (message.parsed_output === null) {
-        message = await client.messages.parse(params, { signal })
+        message = await parseStructured(client, params, { signal })
         if (message.parsed_output === null) {
           logSeamParseFailed('extractIngredients', 'saída nula após reparo', message)
           return { kind: 'parse_failed' }
@@ -583,7 +584,7 @@ export class RealClaudeClient implements ClaudeClient {
       }
 
       const signal = generationSignal(input.signal)
-      let message = await client.messages.parse(params, { signal })
+      let message = await parseStructured(client, params, { signal })
       addUsage(message.usage)
       if (message.stop_reason === 'refusal') {
         logSeamParseFailed('suggestMenu', 'recusa', message)
@@ -591,7 +592,7 @@ export class RealClaudeClient implements ClaudeClient {
       }
 
       if (message.parsed_output === null) {
-        message = await client.messages.parse(params, { signal })
+        message = await parseStructured(client, params, { signal })
         addUsage(message.usage)
         if (message.stop_reason === 'refusal') {
           logSeamParseFailed('suggestMenu', 'recusa', message)
@@ -618,7 +619,8 @@ export class RealClaudeClient implements ClaudeClient {
     try {
       const client = new Anthropic()
       const settings = withoutUnsupportedEffort(input.model, input.settings ?? defaultSettings('imageScene', input.model))
-      const message = await client.messages.parse(
+      const message = await parseStructured(
+        client,
         {
           model: input.model,
           max_tokens: maxTokensFor(IMAGE_SCENE_DIRECTOR_MAX_TOKENS, settings),

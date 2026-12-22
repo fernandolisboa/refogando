@@ -313,7 +313,7 @@ describe('Sugestão de cardápio — a prévia', () => {
     expect(await getDb().select().from(mealPlanEntry)).toHaveLength(0)
 
     const [event] = await ledger(me.userId)
-    expect(event).toMatchObject({ model: 'claude-sonnet-5-5', inputTokens: 1000, outputTokens: 200 })
+    expect(event).toMatchObject({ model: 'claude-sonnet-5-6', inputTokens: 1000, outputTokens: 200 })
     expect(Number(event.costUsd)).toBeCloseTo((1000 * 2 + 200 * 10) / 1e6, 6)
   })
 

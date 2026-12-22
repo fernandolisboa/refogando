@@ -174,14 +174,17 @@ describe('defaultSettings', () => {
     // Sonnet 5.5 recusa `disabled`: o mínimo é `between_tools`.
     expect(defaultSettings('translation', 'claude-sonnet-5-5')).toEqual({ effort: null, thinking: 'betweenTools' })
     expect(defaultSettings('imageScene', 'claude-sonnet-5-5')).toEqual({ effort: 'low', thinking: 'betweenTools' })
-    // Opus 5.5 não desliga: fica no default do modelo.
-    expect(defaultSettings('extraction', 'claude-opus-5-5')).toEqual({ effort: null, thinking: 'default' })
+    // Sonnet 5.6 e Opus 5.5+ não desligam (nem `between_tools`, ADR-0065): default do modelo no esforço `low`.
+    expect(defaultSettings('translation', 'claude-sonnet-5-6')).toEqual({ effort: 'low', thinking: 'default' })
+    expect(defaultSettings('imageScene', 'claude-sonnet-5-6')).toEqual({ effort: 'low', thinking: 'default' })
+    expect(defaultSettings('extraction', 'claude-opus-5-5')).toEqual({ effort: 'low', thinking: 'default' })
+    expect(defaultSettings('extraction', 'claude-opus-5-6')).toEqual({ effort: 'low', thinking: 'default' })
     // Haiku 5.5 aceita `disabled` (com esforço ≤ high).
     expect(defaultSettings('extraction', 'claude-haiku-5-5')).toEqual(TASK_DEFAULT_SETTINGS.extraction)
     // Versão seguinte herda o default da família; versão anterior fica na base.
-    expect(defaultSettings('translation', 'claude-sonnet-6')).toEqual({ effort: null, thinking: 'betweenTools' })
+    expect(defaultSettings('translation', 'claude-sonnet-6')).toEqual({ effort: 'low', thinking: 'default' })
     expect(defaultSettings('translation', 'claude-sonnet-5')).toEqual(TASK_DEFAULT_SETTINGS.translation)
-    expect(defaultSettings('translation', 'claude-fable-5-1')).toEqual({ effort: null, thinking: 'default' })
+    expect(defaultSettings('translation', 'claude-fable-5-1')).toEqual({ effort: 'low', thinking: 'default' })
   })
 
   it('tarefas com thinking no default do modelo não mudam', () => {
@@ -211,7 +214,23 @@ describe('upgradeCandidates', () => {
       id: 'claude-sonnet-5-5',
       effort: [...ALL],
     })
-    expect(out).toEqual([OFF, { effort: null, thinking: 'betweenTools' }, { effort: null, thinking: 'default' }])
+    expect(out).toEqual([OFF, { effort: null, thinking: 'betweenTools' }, { effort: 'low', thinking: 'default' }])
+  })
+
+  it('Sonnet 5.5 → 5.6 (ADR-0065): depois dos jeitos de desligar, cai no thinking do modelo com esforço baixo', () => {
+    const LAST = { effort: 'low', thinking: 'default' }
+    const from = (s: ModelSettings) =>
+      upgradeCandidates('translation', state({ model: 'claude-sonnet-5-5', byModel: { 'claude-sonnet-5-5': s } }), {
+        id: 'claude-sonnet-5-6',
+        effort: [...ALL],
+      })
+    expect(from({ effort: null, thinking: 'betweenTools' }).at(-1)).toEqual(LAST)
+    // Esforço que o admin escolheu é mantido antes do default da tarefa.
+    expect(from({ effort: 'medium', thinking: 'betweenTools' })).toContainEqual({ effort: 'medium', thinking: 'default' })
+    // Modelo que não oferece `low`: sem esforço, em vez de um 400.
+    expect(
+      upgradeCandidates('translation', state({ byModel: { 'claude-sonnet-5': OFF } }), { id: 'claude-sonnet-5-6', effort: ['high'] }).at(-1),
+    ).toEqual({ effort: null, thinking: 'default' })
   })
 
   it('o ajuste já salvo para o modelo novo vem primeiro', () => {

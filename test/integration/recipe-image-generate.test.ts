@@ -11,7 +11,7 @@ import { FakeImageStore, ThrowingImageStore } from '@/server/images/image-store'
 import { FakeImageGenerator, ThrowingImageGenerator, FAKE_IMAGE_USAGE } from '@/server/images/image-generator'
 import { recipe, recipeImage, imageGeneration, appConfig, users } from '@/db/schema'
 import { computeImageCost } from '@/domain/image-cost'
-import { DEFAULT_IMAGE_MODEL, type ImageGenCapByRole } from '@/domain/image-gen-config'
+import { DEFAULT_IMAGE_MODEL, NANO_BANANA_2_MODEL, type ImageGenCapByRole } from '@/domain/image-gen-config'
 import { seedRecipe, seedTranslation, seedRecipeIngredient } from '../helpers/recipes'
 import { seedSessionHeaders, seedUser } from '../helpers/users'
 
@@ -304,7 +304,7 @@ describe('/api/recipes/[id]/image/generate — geração-como-preview (#132/#222
     expect((await POST(genReq(id, headers), ctx(id))).status).toBe(200)
     expect(gen.lastModel).toBe(DEFAULT_IMAGE_MODEL)
     // ADR-0064: sem ajuste salvo, os defaults do modelo.
-    expect(gen.lastThinkingLevel).toBe('minimal')
+    expect(gen.lastThinkingLevel).toBe('medium')
     expect(gen.lastImageSize).toBe('1K')
   })
 
@@ -318,7 +318,7 @@ describe('/api/recipes/[id]/image/generate — geração-como-preview (#132/#222
         imageGenModel: 'gemini-nano-banana-3',
         imageGenByModel: {
           'gemini-nano-banana-3': { thinking: 'minimal', size: '2K' },
-          [DEFAULT_IMAGE_MODEL]: { thinking: 'high', size: '512' },
+          [NANO_BANANA_2_MODEL]: { thinking: 'high', size: '512' },
         },
       })
       .onConflictDoUpdate({
@@ -327,7 +327,7 @@ describe('/api/recipes/[id]/image/generate — geração-como-preview (#132/#222
           imageGenModel: 'gemini-nano-banana-3',
           imageGenByModel: {
             'gemini-nano-banana-3': { thinking: 'minimal', size: '2K' },
-            [DEFAULT_IMAGE_MODEL]: { thinking: 'high', size: '512' },
+            [NANO_BANANA_2_MODEL]: { thinking: 'high', size: '512' },
           },
         },
       })
@@ -624,8 +624,8 @@ describe('/api/recipes/[id]/image/generate — cenário (ADR-0044)', () => {
     // O diretor recebeu a receita delimitada e o modelo/ajuste da tarefa `imageScene` (defaults).
     expect(claude.sceneCalls).toBe(1)
     expect(claude.lastSceneInput?.userPrompt).toContain('Título: Tacos al pastor')
-    expect(claude.lastSceneInput?.model).toBe('claude-sonnet-5-5')
-    expect(claude.lastSceneInput?.settings).toEqual({ effort: 'low', thinking: 'betweenTools' })
+    expect(claude.lastSceneInput?.model).toBe('claude-sonnet-5-6')
+    expect(claude.lastSceneInput?.settings).toEqual({ effort: 'low', thinking: 'default' })
   })
 
   it('diretor falha ⇒ regras (brasileira ⇒ caseiro) e a imagem sai normalmente', async () => {

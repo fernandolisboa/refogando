@@ -24,6 +24,7 @@ import { ROLES, type Role } from '@/domain/user'
 import {
   IMAGE_GEN_MODELS,
   DEFAULT_IMAGE_MODEL,
+  NANO_BANANA_2_MODEL,
   NANO_BANANA_3_MODEL,
   IMAGE_MODEL_CAPABILITIES,
   isImageGenModel,
@@ -48,7 +49,7 @@ type CapsForm = Record<Role, string>
 /** Rótulo de cada modelo de imagem no seletor (ADR-0063). `Record` fechado: modelo novo na allowlist sem
  * rótulo aqui não compila. */
 const IMAGE_MODEL_LABEL_KEY = {
-  [DEFAULT_IMAGE_MODEL]: 'aiModeloNanoBanana',
+  [NANO_BANANA_2_MODEL]: 'aiModeloNanoBanana',
   [NANO_BANANA_3_MODEL]: 'aiModeloNanoBanana3',
 } as const satisfies Record<ImageGenModel, string>
 

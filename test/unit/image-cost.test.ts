@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeImageCost, IMAGE_PRICE_TABLE, type ImageUsage } from '@/domain/image-cost'
-import { DEFAULT_IMAGE_MODEL } from '@/domain/image-gen-config'
+import { DEFAULT_IMAGE_MODEL, NANO_BANANA_2_MODEL } from '@/domain/image-gen-config'
 
 /**
  * Custo da geração de imagem (#224, ADR-0022 dec.4) — PURO/determinístico. Deriva `cost_usd` de
@@ -23,7 +23,7 @@ function usage(parts: Partial<ImageUsage>): ImageUsage {
 
 describe('computeImageCost — derivação do custo (snapshot)', () => {
   it('âncora antiga do ADR-0017 (1290 tokens de output ⇒ ≈ $0.077) segue valendo: a taxa de imagem do NB2 é $60/1M', () => {
-    const cost = computeImageCost(usage({ outputTokens: 1290 }), DEFAULT_IMAGE_MODEL)
+    const cost = computeImageCost(usage({ outputTokens: 1290 }), NANO_BANANA_2_MODEL)
     expect(cost).not.toBeNull()
     expect(cost!).toBeCloseTo(0.077, 3) // dentro de uma tolerância (~$0.0774)
   })
@@ -66,7 +66,7 @@ describe('computeImageCost — derivação do custo (snapshot)', () => {
   })
 
   it('arredonda a 6 casas decimais', () => {
-    const cost = computeImageCost(usage({ outputTokens: 1 }), DEFAULT_IMAGE_MODEL)!
+    const cost = computeImageCost(usage({ outputTokens: 1 }), NANO_BANANA_2_MODEL)!
     // 1 * 60 / 1e6 = 0.00006 — exatamente 6 casas, sem cauda de ponto flutuante.
     expect(cost).toBe(0.00006)
   })
