@@ -13,7 +13,7 @@
 import { defaultSettings, maxTokensFor, tuningParams, type ModelSettings } from '@/domain/ai-task-config'
 import Anthropic from '@anthropic-ai/sdk'
 import { TASK_FALLBACK_MODELS } from '@/server/app-config'
-import { parseStructured } from '@/server/claude/structured'
+import { parseStructured, structuredDeadline } from '@/server/claude/structured'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import {
   TranslationSchema,
@@ -163,16 +163,22 @@ export class RealTranslator implements Translator {
 
     // Prazo da chamada + reparo, abaixo do `maxDuration = 60` da rota: com o modelo/thinking do admin
     // (ADR-0034) a tradução pode demorar; estourar vira erro limpo (a Receita cai no original) em vez de 504.
-    const signal = AbortSignal.timeout(TRANSLATION_DEADLINE_MS)
+    const { signal, canRetry } = structuredDeadline(TRANSLATION_DEADLINE_MS)
     let message = await parseTranslation(() => parseStructured(client, params, { signal }))
     assertUsableStop(message.stop_reason)
 
-    // Reparo mínimo: parser sem saída ⇒ re-chama UMA vez. Ainda null ⇒ lança.
-    if (message.parsed_output === null) {
-      message = await parseTranslation(() => parseStructured(client, params, { signal }))
+    // Reparo mínimo: parser sem saída ⇒ re-chama UMA vez, se sobra tempo. Ainda null ⇒ lança. O prazo que
+    // estoura na nova tentativa também é falha DA LINHA: a 1ª resposta veio, foi paga e não serviu.
+    if (message.parsed_output === null && canRetry()) {
+      try {
+        message = await parseTranslation(() => parseStructured(client, params, { signal }))
+      } catch (err) {
+        if (!signal.aborted) throw err
+        throw new UnusableTranslationError('tradução sem saída estruturada (prazo na nova tentativa)', { cause: err })
+      }
       assertUsableStop(message.stop_reason)
-      if (message.parsed_output === null) throw new UnusableTranslationError('tradução sem saída estruturada')
     }
+    if (message.parsed_output === null) throw new UnusableTranslationError('tradução sem saída estruturada')
 
     const parsed = message.parsed_output
     const result: TranslateOutput = {

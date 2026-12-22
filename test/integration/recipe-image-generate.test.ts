@@ -315,7 +315,7 @@ describe('/api/recipes/[id]/image/generate — geração-como-preview (#132/#222
       .insert(appConfig)
       .values({
         id: true,
-        imageGenModel: 'gemini-nano-banana-3',
+        imageGenModel: NANO_BANANA_2_MODEL, // de propósito, um que NÃO é o default
         imageGenByModel: {
           'gemini-nano-banana-3': { thinking: 'minimal', size: '2K' },
           [NANO_BANANA_2_MODEL]: { thinking: 'high', size: '512' },
@@ -324,7 +324,7 @@ describe('/api/recipes/[id]/image/generate — geração-como-preview (#132/#222
       .onConflictDoUpdate({
         target: appConfig.id,
         set: {
-          imageGenModel: 'gemini-nano-banana-3',
+          imageGenModel: NANO_BANANA_2_MODEL,
           imageGenByModel: {
             'gemini-nano-banana-3': { thinking: 'minimal', size: '2K' },
             [NANO_BANANA_2_MODEL]: { thinking: 'high', size: '512' },
@@ -332,9 +332,9 @@ describe('/api/recipes/[id]/image/generate — geração-como-preview (#132/#222
         },
       })
     expect((await POST(genReq(id, headers), ctx(id))).status).toBe(200)
-    expect(gen.lastModel).toBe('gemini-nano-banana-3')
-    expect(gen.lastThinkingLevel).toBe('minimal')
-    expect(gen.lastImageSize).toBe('2K')
+    expect(gen.lastModel).toBe(NANO_BANANA_2_MODEL)
+    expect(gen.lastThinkingLevel).toBe('high')
+    expect(gen.lastImageSize).toBe('512')
   })
 
   // ── #224: cost-tracking — a linha do ledger grava tokens + modelo + cost_usd snapshot ─────────

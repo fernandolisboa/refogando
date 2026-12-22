@@ -99,4 +99,42 @@ describe('chamadores tratam schema_enforcement_failed com UMA nova tentativa', (
     ).rejects.toBeInstanceOf(UnusableTranslationError)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
+
+  const receita = { titulo: 'Bolo' }
+  const ok = () => reply('end_turn', text(JSON.stringify({ kind: 'impossible', receita: null, advisory: null })))
+
+  it('custo: o uso da tentativa descartada soma com o da que valeu (as duas são cobradas)', async () => {
+    fetchMock.mockImplementationOnce(failed)
+    fetchMock.mockResolvedValueOnce(ok())
+    await expect(new RealClaudeClient().generateRecipe(input)).resolves.toMatchObject({
+      kind: 'object',
+      usage: { inputTokens: 20, outputTokens: 10 },
+    })
+  })
+
+  it('sem tempo na rota (conversa: o stream já gastou os 60 s) não paga nova tentativa', async () => {
+    fetchMock.mockImplementation(failed)
+    const routeStartedAt = Date.now() - 45_000 // restam 10 s dos 55
+    await expect(new RealClaudeClient().generateRecipe({ ...input, routeStartedAt })).resolves.toEqual({ kind: 'parse_failed' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('tradução: erro HTTP na nova tentativa segue infraestrutura; prazo estourado é falha da linha', async () => {
+    const translate = () =>
+      new RealTranslator(async () => ({ model: 'claude-sonnet-5-6', settings: { effort: 'low', thinking: 'default' } })).translate({
+        sourceLocale: 'pt-BR', targetLocale: 'en-US', fields: receita,
+      })
+    fetchMock.mockImplementationOnce(failed)
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 401 }))
+    await expect(translate()).rejects.toBeInstanceOf(Anthropic.APIError)
+
+    const deadline = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    fetchMock.mockImplementationOnce(failed)
+    fetchMock.mockImplementationOnce(async () => {
+      deadline.abort()
+      throw new DOMException('aborted', 'AbortError')
+    })
+    await expect(translate()).rejects.toBeInstanceOf(UnusableTranslationError)
+  })
 })

@@ -2,6 +2,8 @@
 
 Status: aceito
 
+> **Revisado por ADR-0065 (2026-12-22):** defaults e lista pinada na 5.6 (Haiku segue na 5.5); dec. 5 muda: só o Sonnet 5.5 usa `betweenTools`; Sonnet ≥ 5.6, Opus ≥ 5.5 e Fable usam o default do modelo com esforço `low`.
+
 Revisa ADR-0033 (dec.1 famílias, dec.2 "o modelo em uso não troca sozinho", dec.3 fallback) e ADR-0034 (dec.3 defaults, dec.5 "rejeitado: tabela de quem desliga o thinking"). Afeta os defaults do ADR-0030 (tradução), ADR-0036 (cardápio) e ADR-0044 (cenário).
 
 O dono pediu (2026-10-16) para o app usar só Haiku, Sonnet e Opus, os três na 5.5, e, como a Anthropic lança versão nova com frequência, que a troca de versão fosse automática: "sempre que lançam versão nova tenho que solicitar ajuste no app". Entre "automático com teste" e "só avisar", escolheu o automático com teste.

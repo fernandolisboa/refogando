@@ -4,7 +4,7 @@
  * Throwing, resolvidos por DI em `@/server/deps`. O resultado (bytes) vai pro `ImageStore` e vira
  * uma linha `recipe_image` com `provenance = ai_generated`.
  *
- * Real = **Nano Banana** (`gemini-3.1-flash-image` = NB2, default; `gemini-nano-banana-3` = NB3, ADR-0063;
+ * Real = **Nano Banana** (`gemini-nano-banana-3` = NB3, default desde a ADR-0065; `gemini-3.1-flash-image` = NB2;
  * o admin escolhe na aba IA) via **REST PURO, sem SDK** — `fetch`
  * direto no endpoint `:generateContent` com a API key. Driblar o SDK mata o problema crônico de
  * cutoff de npm (ADR-0017) e deixa o provedor trocável. O modelo DEVOLVE OS BYTES (base64

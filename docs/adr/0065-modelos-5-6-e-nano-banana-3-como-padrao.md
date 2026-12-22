@@ -37,7 +37,10 @@ provedores.
    com `schema_enforcement_failed`, a resposta é descartada e vira `parsed_output: null`, que dispara a nova
    tentativa única que os chamadores já faziam (o Cenário não repete e cai nas regras). Duas falhas ⇒ `parse_failed`,
    ou `UnusableTranslationError` na tradução (falha da linha, conta no circuit-breaker). Os outros erros de parse
-   lançam como antes, sem nova chamada paga. Quota: a 1ª resposta foi cobrada, então a reserva não volta (ADR-0055).
+   lançam como antes, sem nova chamada paga. Quota: a 1ª resposta foi cobrada, então a reserva não volta (ADR-0055), e o
+   custo gravado soma as duas chamadas. A nova tentativa só começa com 15 s ou mais de prazo. Na conversa, o prazo da
+   destilação desconta o tempo do stream (`routeStartedAt`), para a rota responder antes de a Vercel matar a função.
+   Na tradução, estourar o prazo na nova tentativa também é falha da linha.
 4. **Default de imagem = Nano Banana 3.** O NB2 continua selecionável enquanto o Google o mantiver.
 5. **Migração 0089** só troca o DEFAULT das colunas `default_model` e `image_gen_model`. Nenhuma linha muda, e o código
    anterior aceita os dois valores, então pode ir junto com o código (a landmine da ADR-0046 dec. 7 é sobre mover
@@ -55,4 +58,4 @@ Nada muda: mesmos fornecedores (Anthropic e Google) e mesmos dados.
 ## Consequências
 
 - Gerações na 5.6 voltam a ter custo. Entre a troca do cron e o deploy, as linhas gravadas ficam com custo nulo.
-- Uma falha de schema pode custar duas chamadas; as duas cabem no prazo de 50 s que já existia.
+- Uma falha de schema pode custar duas chamadas; as duas dividem o mesmo prazo (50 s, ou o que resta da rota).

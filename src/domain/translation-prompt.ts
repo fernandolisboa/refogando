@@ -18,8 +18,8 @@ import { z } from 'zod'
 import { formatGlossaryForPrompt } from '@/domain/translation-glossary'
 
 // Teto BASE de tokens da tradução. Uma receita completa traduzida é subconjunto de uma geração (que cabe
-// em 4096 com MAIS campos). Vale com o thinking desligado (default da tarefa, ADR-0030 dec.1); se o admin
-// liga o thinking (ADR-0034), `maxTokensFor` soma a folga dos tokens de raciocínio.
+// em 4096 com MAIS campos). Vale com o thinking desligado; quando ele pode rodar (o Sonnet 5.6, default da
+// tarefa, não desliga, ADR-0065; ou o admin liga, ADR-0034), `maxTokensFor` soma a folga dos tokens de raciocínio.
 export const TRANSLATION_MAX_TOKENS = 4096
 
 // Versão do prompt/glossário do tradutor (semver de prompt, análogo a PROMPT_VERSION da geração).
