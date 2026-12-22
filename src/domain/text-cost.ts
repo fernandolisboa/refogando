@@ -40,8 +40,11 @@ export type TextModelRates = {
  * manter). A lista do admin é DINÂMICA: um modelo novo que ainda não está aqui gera com custo `null`
  * (honesto) até alguém adicionar a linha. `claude-sonnet-5` traz o preço padrão (o introdutório
  * expirou em 2026-08-31). Opus 5.5 / Fable: preços de 2026-09-24. Sonnet 5.5 / Haiku 5.5: 2026-10-16.
+ * Opus 5.6 / Sonnet 5.6: 2026-12-22 (mesmos preços da 5.5).
  */
 export const TEXT_PRICE_TABLE: Record<string, TextModelRates> = {
+  'claude-opus-5-6': { inputPer1M: 4, outputPer1M: 20 },
+  'claude-sonnet-5-6': { inputPer1M: 2, outputPer1M: 10 },
   'claude-opus-5-5': { inputPer1M: 4, outputPer1M: 20 },
   'claude-sonnet-5-5': { inputPer1M: 2, outputPer1M: 10 },
   // Haiku 5.5: preço de prompt até 100K tokens (acima, $0,50/$2,50); os prompts do app ficam bem abaixo.

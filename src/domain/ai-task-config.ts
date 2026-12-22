@@ -26,7 +26,7 @@ export type EffortLevel = (typeof EFFORT_LEVELS)[number]
  * `default` = omite o parâmetro; `adaptive` = `{type:'adaptive'}`; `off` = `{type:'disabled'}`;
  * `betweenTools` = `{type:'between_tools'}`, o nível MAIS BAIXO de thinking do Sonnet 5.5 (que recusa
  * `disabled`): sem raciocínio estendido, só notas curtas entre chamadas de ferramenta. Cada modelo aceita
- * um subconjunto (Opus 5.5 não desliga; só o Sonnet 5.5 aceita `between_tools`) — a chamada de teste
+ * um subconjunto (Opus 5.5+ e Sonnet 5.6+ não desligam; só o Sonnet 5.5 aceita `between_tools`) — a chamada de teste
  * ao salvar decide.
  */
 export const THINKING_MODES = ['default', 'adaptive', 'off', 'betweenTools'] as const
@@ -55,8 +55,8 @@ export type StoredAiTasks = Partial<Record<AiTask, StoredAiTaskEntry>>
 
 /**
  * Ajustes BASE por tarefa. O default efetivo de um modelo sem ajuste salvo é `defaultSettings`, que
- * troca o `off` destas bases pelo jeito que o modelo aceita (o Sonnet 5.5, default das tarefas, recusa
- * `disabled`). A chamada de teste cobre qualquer outro modelo no momento de salvar.
+ * troca o `off` destas bases pelo jeito que o modelo aceita (o Sonnet 5.6, default das tarefas, não
+ * desliga o thinking: fica no esforço `low`). A chamada de teste cobre qualquer outro modelo no momento de salvar.
  *  - Geração: esforço medium (as rotas têm teto de 60s); thinking no default do modelo.
  *  - Tradução/Extração: thinking DESLIGADO (ADR-0030 dec.1: tarefa fiel, sem raciocínio; com thinking,
  *    os tokens dele dividem o teto com o JSON e a saída trunca); esforço no default do modelo.
@@ -79,21 +79,32 @@ export const TASK_DEFAULT_SETTINGS: Record<AiTask, ModelSettings> = {
  * Cenário). Só vale para o default: o admin escolhe qualquer modo e a chamada de teste valida (e o cron
  * de versão grava o ajuste que a Anthropic aceitou). Por família + versão mínima, para a versão seguinte
  * já nascer com o default da anterior:
- *  - Sonnet ≥ 5.5: `disabled` dá 400; o mais baixo é `between_tools` (aceito com esforço ≤ high, que é
+ *  - Sonnet 5.5: `disabled` dá 400; o mais baixo é `between_tools` (aceito com esforço ≤ high, que é
  *    o default dele e o `low` do Cenário).
- *  - Opus ≥ 5.5 e Fable: o thinking não desliga (400 com `disabled`); fica no default do modelo.
+ *  - Sonnet ≥ 5.6, Opus ≥ 5.5 e Fable: o thinking não desliga (400 com `disabled` e com `between_tools`,
+ *    ADR-0065); fica no default do modelo, e quem o segura é o esforço (ver `defaultSettings`).
  *  - Haiku (5.5 aceita `disabled` com esforço ≤ high; o default dele é medium) e o resto: a base.
  */
 function thinkingOffFor(model: string): ThinkingMode {
+  if (atLeastVersion(model, 'sonnet', 5, 6)) return 'default'
   if (atLeastVersion(model, 'sonnet', 5, 5)) return 'betweenTools'
   if (atLeastVersion(model, 'opus', 5, 5) || parseModelId(model)?.family === 'fable') return 'default'
   return 'off'
 }
 
+/**
+ * Esforço de uma tarefa que pede thinking desligado num modelo que NÃO desliga: o da tarefa ou `low`, o mais
+ * perto de "sem raciocínio" que ele aceita. Omitir cairia no default do modelo (`medium` na 5.6), e os tokens
+ * de raciocínio dividem teto e prazo com o JSON.
+ */
+const ALWAYS_THINKING_EFFORT: EffortLevel = 'low'
+
 /** Ajuste default de uma tarefa PARA um modelo: o da tarefa, com o "desligado" no jeito que o modelo aceita. */
 export function defaultSettings(task: AiTask, model: string): ModelSettings {
   const base = TASK_DEFAULT_SETTINGS[task]
-  return base.thinking === 'off' ? { ...base, thinking: thinkingOffFor(model) } : base
+  if (base.thinking !== 'off') return base
+  const thinking = thinkingOffFor(model)
+  return { effort: thinking === 'default' ? (base.effort ?? ALWAYS_THINKING_EFFORT) : base.effort, thinking }
 }
 
 const MAX_MODEL_ID = 100
@@ -199,7 +210,7 @@ export function withTaskSettings(
  *  1. o já salvo para o modelo novo (o admin escolheu antes);
  *  2. o ajuste em uso hoje, sem esforço que o modelo novo não oferece;
  *  3. se o thinking de hoje é "desligado" (`off`/`betweenTools`), os outros jeitos de desligar e, por
- *     último, o default do modelo (há modelos em que o thinking não desliga);
+ *     último, o default do modelo com esforço `low` se não havia um (há modelos em que o thinking não desliga);
  *  4. o default da tarefa para o modelo novo.
  * Sem repetições. PURO: quem testa e grava é `server/claude/model-auto-upgrade.ts`.
  */
@@ -216,7 +227,11 @@ export function upgradeCandidates(
     ...(state.byModel[next.id] ? [state.byModel[next.id]] : []),
     current,
     ...(thinkingOff
-      ? (['off', 'betweenTools', 'default'] as const).map((thinking) => ({ ...current, thinking }))
+      ? [
+          { ...current, thinking: 'off' as const },
+          { ...current, thinking: 'betweenTools' as const },
+          fitEffort({ effort: current.effort ?? ALWAYS_THINKING_EFFORT, thinking: 'default' }),
+        ]
       : []),
     fitEffort(defaultSettings(task, next.id)),
   ]

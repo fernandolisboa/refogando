@@ -4,7 +4,7 @@
  * Throwing, resolvidos por DI em `@/server/deps`. O resultado (bytes) vai pro `ImageStore` e vira
  * uma linha `recipe_image` com `provenance = ai_generated`.
  *
- * Real = **Nano Banana** (`gemini-3.1-flash-image` = NB2, default; `gemini-nano-banana-3` = NB3, ADR-0063;
+ * Real = **Nano Banana** (`gemini-nano-banana-3` = NB3, default desde a ADR-0065; `gemini-3.1-flash-image` = NB2;
  * o admin escolhe na aba IA) via **REST PURO, sem SDK** — `fetch`
  * direto no endpoint `:generateContent` com a API key. Driblar o SDK mata o problema crônico de
  * cutoff de npm (ADR-0017) e deixa o provedor trocável. O modelo DEVOLVE OS BYTES (base64
@@ -17,7 +17,7 @@
  * e a chamada de verdade só roda ao vivo quando a key estiver no ambiente (gate humano).
  */
 
-// Modelo default (Nano Banana 2) — fonte ÚNICA no DOMÍNIO (`image-gen-config.ts`), de onde o teto/
+// Modelo default (Nano Banana 3) — fonte ÚNICA no DOMÍNIO (`image-gen-config.ts`), de onde o teto/
 // allowlist/config também saem (direção de camada: server depende de domínio). Re-exportado pra
 // conveniência dos consumidores históricos do seam.
 import { DEFAULT_IMAGE_MODEL, type ImageSize, type ImageThinkingLevel } from '@/domain/image-gen-config'
@@ -29,7 +29,7 @@ export type { ImageUsage }
 /** Entrada da geração: o prompt já montado (de `buildDishImagePrompt` ou editado pelo usuário). */
 export type GenerateImageInput = {
   prompt: string
-  /** Modelo a usar (default Nano Banana 2). #134 passa o modelo da config; #132 usa o default. */
+  /** Modelo a usar (default Nano Banana 3). #134 passa o modelo da config; #132 usa o default. */
   model?: string
   /**
    * #285 (image-to-image): imagem-base OPCIONAL. Quando presente, vira uma part `inlineData` ao lado do

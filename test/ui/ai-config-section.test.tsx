@@ -16,7 +16,7 @@ import '@testing-library/jest-dom/vitest'
 
 import { LocaleProvider } from '@/i18n/provider'
 import { ptBR } from '@/i18n/messages/pt-BR'
-import { DEFAULT_IMAGE_MODEL } from '@/domain/image-gen-config'
+import { NANO_BANANA_2_MODEL } from '@/domain/image-gen-config'
 import { AiConfigSection } from '@/components/admin/ai-config-section'
 
 const A = ptBR.admin
@@ -53,7 +53,7 @@ function configBody(
     defaultModel: 'claude-opus-4-8',
     imageGen: {
       enabled: over.enabled ?? true,
-      model: DEFAULT_IMAGE_MODEL,
+      model: NANO_BANANA_2_MODEL,
       dailyCapByRole: {
         usuario: over.usuario ?? 3,
         curador: over.curador ?? 5,
@@ -144,7 +144,7 @@ describe('AiConfigSection (#134 + #167)', () => {
     expect(JSON.parse(String(put.body))).toEqual({
       imageGen: {
         enabled: false,
-        model: DEFAULT_IMAGE_MODEL,
+        model: NANO_BANANA_2_MODEL,
         // ADR-0064: só vai o que difere do default de cada modelo (nada editado ⇒ vazio).
         byModel: {},
         dailyCapByRole: { usuario: 2, curador: 5, admin: null },
@@ -226,7 +226,7 @@ describe('AiConfigSection (#134 + #167)', () => {
     await user.selectOptions(thinking, 'minimal')
 
     // Troca para o NB2: opções dele (sem "médio", com 512 px) e os defaults dele.
-    await user.selectOptions(screen.getByLabelText(A.aiModeloLabel), DEFAULT_IMAGE_MODEL)
+    await user.selectOptions(screen.getByLabelText(A.aiModeloLabel), NANO_BANANA_2_MODEL)
     const thinking2 = screen.getByLabelText(A.aiImagemThinkingLabel) as HTMLSelectElement
     expect([...thinking2.options].map((o) => o.value)).toEqual(['minimal', 'high'])
     expect((screen.getByLabelText(A.aiImagemTamanhoLabel) as HTMLSelectElement).value).toBe('1K')
@@ -235,7 +235,7 @@ describe('AiConfigSection (#134 + #167)', () => {
 
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
     const sent = JSON.parse(String(calls.find((c) => c.method === 'PUT')!.body))
-    expect(sent.imageGen.model).toBe(DEFAULT_IMAGE_MODEL)
+    expect(sent.imageGen.model).toBe(NANO_BANANA_2_MODEL)
     expect(sent.imageGen.byModel).toEqual({
       'gemini-3.1-flash-image': { thinking: 'minimal', size: '512' },
       'gemini-nano-banana-3': { thinking: 'minimal', size: '2K' },

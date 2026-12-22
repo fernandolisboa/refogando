@@ -29,6 +29,7 @@ import type { GenerationOutput } from '@/domain/generation'
 import type { TextUsage } from '@/domain/text-cost'
 import type { TranscriptMessage } from '@/domain/transcript'
 import type { PromptAxes } from '@/domain/briefing'
+import { parseStructured, structuredDeadline } from '@/server/claude/structured'
 import { isConnectPhaseFailure } from '@/server/http/connect-phase'
 import {
   buildRecipeGenSchema,
@@ -75,6 +76,9 @@ export type GenerationInput = {
   // relê (o systemPrompt já os codifica); a BORDA carimba a versão separadamente via `promptStampFor`
   // no persist. OPCIONAL: ausente ⇒ eixos neutros. O FakeClaudeClient os ignora (devolve canned).
   axes?: PromptAxes
+  // Quando a rota já gastou tempo antes desta chamada (a conversa: o stream vem antes da destilação), o
+  // início dela (`Date.now()`): o prazo da Geração encolhe para caber no `maxDuration = 60`. Ausente ⇒ 50 s.
+  routeStartedAt?: number
   // Ajustes do modelo p/ ESTA tarefa (ADR-0034): esforço e thinking escolhidos no admin. OPCIONAL
   // (back-compat): ausente ⇒ esforço medium nas famílias selecionáveis e thinking no default do modelo.
   settings?: ModelSettings
@@ -141,7 +145,7 @@ function mapTextUsage(usage: { input_tokens?: number; output_tokens?: number } |
 }
 
 // Teto de tokens da geração. É TETO, não custo (cobra-se o que sai). Largo porque o thinking entra na
-// conta: Opus 5.5 roda com thinking SEMPRE ligado (não dá p/ desligar), e 4096 truncava a
+// conta: Opus 5.5+ e Sonnet 5.6 rodam com thinking SEMPRE ligado (não dá p/ desligar), e 4096 truncava a
 // Receita no meio → stop_reason 'max_tokens'. Estourar → 'max_tokens'.
 const MAX_TOKENS = 12_000
 
@@ -151,13 +155,22 @@ const VARIANTS_MAX_TOKENS = 20_000
 
 // Prazo da chamada de Geração (chamada + reparo; o SDK não tenta de novo depois do abort). Limita ESTA
 // chamada, abaixo do `maxDuration = 60` das rotas: estourar vira `parse_failed` controlado em vez de a
-// Vercel matar a função (504). Na conversa, o stream vem ANTES e não entra nesse prazo.
+// Vercel matar a função (504). Na conversa, o stream vem ANTES: `routeStartedAt` desconta o que ele gastou.
 const GENERATION_DEADLINE_MS = 50_000
+// Fim da chamada contado do início da rota: sobra tempo para persistir e fechar a resposta antes dos 60 s.
+const ROUTE_DEADLINE_MS = 55_000
 
-/** Sinal que aborta no abort do cliente HTTP OU no prazo da Geração — o que vier primeiro. */
-function generationSignal(signal?: AbortSignal): AbortSignal {
-  const deadline = AbortSignal.timeout(GENERATION_DEADLINE_MS)
-  return signal ? AbortSignal.any([signal, deadline]) : deadline
+/** Prazo da Geração (chamada + nova tentativa): 50 s, ou o que resta da rota quando ela já gastou tempo. */
+function generationDeadline(input: { signal?: AbortSignal; routeStartedAt?: number }) {
+  const routeLeft =
+    input.routeStartedAt === undefined ? Infinity : ROUTE_DEADLINE_MS - (Date.now() - input.routeStartedAt)
+  return structuredDeadline(Math.min(GENERATION_DEADLINE_MS, routeLeft), input.signal)
+}
+
+/** Soma o uso de duas chamadas (a principal e a nova tentativa): as duas são cobradas. */
+function sumUsage(a: TextUsage | undefined, b: TextUsage | undefined): TextUsage | undefined {
+  if (!a || !b) return a ?? b
+  return { inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens }
 }
 
 /**
@@ -377,15 +390,15 @@ export class RealClaudeClient implements ClaudeClient {
         messages: [{ role: 'user' as const, content: input.userPrompt }],
         // Esforço/thinking do admin (ADR-0034). SEM prefill, SEM temperature custom: os modelos 4.7+
         // os rejeitam (landmine §11). Thinking `default` ⇒ o parâmetro não vai e cada modelo roda no
-        // seu default (Opus 5.5: adaptive, sempre ligado).
+        // seu default (Opus/Sonnet 5.6: adaptive, sempre ligado).
         ...structuredTuning(zodOutputFormat(schema), generationSettings(input)),
       }
 
       // O `signal` (opcional) propaga o abort do cliente HTTP ao SDK: se a requisição
       // já foi abortada, a chamada estoura e cai no catch (parse_failed) sem queimar quota.
-      // Um prazo só p/ chamada + reparo (`generationSignal`).
-      const signal = generationSignal(input.signal)
-      let message = await client.messages.parse(params, { signal })
+      // Um prazo só p/ chamada + reparo (`generationDeadline`).
+      const { signal, canRetry } = generationDeadline(input)
+      let message = await parseStructured(client, params, { signal })
       returned++
 
       // Branch por stop_reason (NÃO stop_details — esse é só metadado de categoria).
@@ -395,18 +408,20 @@ export class RealClaudeClient implements ClaudeClient {
       // SEM truncamento do structured output.
       if (message.stop_reason === 'max_tokens') return { kind: 'max_tokens' }
 
-      // Repair mínimo: se o parser não produziu saída, re-chama UMA vez com a mesma
-      // entrada. Ainda null → parse_failed.
-      if (message.parsed_output === null) {
+      // Repair mínimo: se o parser não produziu saída (inclusive `schema_enforcement_failed` da 5.6,
+      // ver `parseStructured`), re-chama UMA vez com a mesma entrada. Ainda null → parse_failed.
+      let usage = mapTextUsage(message.usage)
+      if (message.parsed_output === null && canRetry()) {
         descartes.length = 0 // só os da tentativa que vale
-        message = await client.messages.parse(params, { signal })
+        message = await parseStructured(client, params, { signal })
         returned++
+        usage = sumUsage(usage, mapTextUsage(message.usage))
         if (message.stop_reason === 'refusal') return { kind: 'refusal' }
         if (message.stop_reason === 'max_tokens') return { kind: 'max_tokens' }
-        if (message.parsed_output === null) {
-          logSeamParseFailed('generateRecipe', 'saída nula após reparo', message)
-          return { kind: 'parse_failed' }
-        }
+      }
+      if (message.parsed_output === null) {
+        logSeamParseFailed('generateRecipe', 'sem saída', message)
+        return { kind: 'parse_failed' }
       }
 
       const parsed = message.parsed_output
@@ -419,7 +434,7 @@ export class RealClaudeClient implements ClaudeClient {
         modelKind: parsed.kind,
         // #463: telemetria de custo da chamada (input/output tokens). A borda a passa ao persist, que
         // deriva o `cost_usd` snapshot. Só o branch 'object' persiste linha de generation ⇒ só ele carrega.
-        usage: mapTextUsage(message.usage),
+        usage,
       }
     } catch (err) {
       // Qualquer erro de rede/SDK/validação → parse_failed. Nunca vaza stack pro cliente;
@@ -455,24 +470,26 @@ export class RealClaudeClient implements ClaudeClient {
         // (o fragmento de eixo `variacaoDivergente` já embutido no systemPrompt).
       }
 
-      const signal = generationSignal(input.signal)
-      let message = await client.messages.parse(params, { signal })
+      const { signal, canRetry } = generationDeadline(input)
+      let message = await parseStructured(client, params, { signal })
       returned++
       if (message.stop_reason === 'refusal') return [{ kind: 'refusal' }]
       // Saída structured TRUNCADA lança dentro de messages.parse (→ catch, parse_failed do lote); este
       // branch só trata o sinal max_tokens SEM truncamento do structured.
       if (message.stop_reason === 'max_tokens') return [{ kind: 'max_tokens' }]
 
-      if (message.parsed_output === null) {
+      let batchUsage = mapTextUsage(message.usage)
+      if (message.parsed_output === null && canRetry()) {
         descartes.length = 0 // só os da tentativa que vale
-        message = await client.messages.parse(params, { signal })
+        message = await parseStructured(client, params, { signal })
         returned++
+        batchUsage = sumUsage(batchUsage, mapTextUsage(message.usage))
         if (message.stop_reason === 'refusal') return [{ kind: 'refusal' }]
         if (message.stop_reason === 'max_tokens') return [{ kind: 'max_tokens' }]
-        if (message.parsed_output === null) {
-          logSeamParseFailed('generateRecipeVariants', 'saída nula após reparo', message)
-          return [{ kind: 'parse_failed' }]
-        }
+      }
+      if (message.parsed_output === null) {
+        logSeamParseFailed('generateRecipeVariants', 'sem saída', message)
+        return [{ kind: 'parse_failed' }]
       }
 
       const variacoes = message.parsed_output.variacoes
@@ -484,10 +501,9 @@ export class RealClaudeClient implements ClaudeClient {
         return [{ kind: 'parse_failed' }]
       }
 
-      // #463: o `message.usage` cobre o LOTE INTEIRO (uma chamada structured produz as 2 receitas).
+      // #463: o `batchUsage` cobre o LOTE INTEIRO (uma chamada structured produz as 2 receitas).
       // Anexamos a telemetria SÓ à 1ª variação — anexar às 2 dobraria o custo na soma do ledger. A 2ª
       // fica sem `usage` ⇒ custo NULL honesto (a linha existe, o custo do lote não é contado 2×).
-      const batchUsage = mapTextUsage(message.usage)
       return variacoes.map((v, i) => ({
         kind: 'object' as const,
         recipe: v.receita,
@@ -523,7 +539,7 @@ export class RealClaudeClient implements ClaudeClient {
     try {
       const params = {
         model: input.model,
-        // Ajuste do admin (ADR-0034); sem ele, o default da tarefa (thinking desligado). Com thinking
+        // Ajuste do admin (ADR-0034); sem ele, o default da tarefa (`defaultSettings`). Com thinking
         // possivelmente ligado, o teto ganha folga (os tokens de raciocínio contam no max_tokens).
         max_tokens: maxTokensFor(EXTRACTION_MAX_TOKENS, extractionSettings),
         system: input.systemPrompt,
@@ -533,17 +549,17 @@ export class RealClaudeClient implements ClaudeClient {
 
       // Mesmo prazo da Geração: com o modelo/thinking do admin a chamada pode demorar, e a rota tem
       // `maxDuration = 60` — melhor `parse_failed` limpo que a função morta no meio.
-      const signal = generationSignal(input.signal)
-      let message = await client.messages.parse(params, { signal })
+      const { signal, canRetry } = generationDeadline(input)
+      let message = await parseStructured(client, params, { signal })
 
       // Reparo mínimo: se o parser não produziu saída, re-chama UMA vez. Ainda null →
       // parse_failed.
+      if (message.parsed_output === null && canRetry()) {
+        message = await parseStructured(client, params, { signal })
+      }
       if (message.parsed_output === null) {
-        message = await client.messages.parse(params, { signal })
-        if (message.parsed_output === null) {
-          logSeamParseFailed('extractIngredients', 'saída nula após reparo', message)
-          return { kind: 'parse_failed' }
-        }
+        logSeamParseFailed('extractIngredients', 'sem saída', message)
+        return { kind: 'parse_failed' }
       }
 
       return { kind: 'ok', items: message.parsed_output.items }
@@ -563,14 +579,6 @@ export class RealClaudeClient implements ClaudeClient {
     // Uso SOMADO das chamadas feitas (a principal + o reparo): toda chamada custa, mesmo a que termina em
     // recusa ou parse_failed — o ledger da cota registra o custo de todos os desfechos.
     let usage: TextUsage | undefined
-    const addUsage = (u: { input_tokens?: number; output_tokens?: number } | null | undefined) => {
-      const mapped = mapTextUsage(u)
-      if (!mapped) return
-      usage = {
-        inputTokens: (usage?.inputTokens ?? 0) + mapped.inputTokens,
-        outputTokens: (usage?.outputTokens ?? 0) + mapped.outputTokens,
-      }
-    }
 
     try {
       const params = {
@@ -582,25 +590,25 @@ export class RealClaudeClient implements ClaudeClient {
         ...structuredTuning(zodOutputFormat(MenuSuggestionSchema), settings),
       }
 
-      const signal = generationSignal(input.signal)
-      let message = await client.messages.parse(params, { signal })
-      addUsage(message.usage)
+      const { signal, canRetry } = generationDeadline(input)
+      let message = await parseStructured(client, params, { signal })
+      usage = sumUsage(usage, mapTextUsage(message.usage))
       if (message.stop_reason === 'refusal') {
         logSeamParseFailed('suggestMenu', 'recusa', message)
         return { kind: 'refusal', usage }
       }
 
-      if (message.parsed_output === null) {
-        message = await client.messages.parse(params, { signal })
-        addUsage(message.usage)
+      if (message.parsed_output === null && canRetry()) {
+        message = await parseStructured(client, params, { signal })
+        usage = sumUsage(usage, mapTextUsage(message.usage))
         if (message.stop_reason === 'refusal') {
           logSeamParseFailed('suggestMenu', 'recusa', message)
           return { kind: 'refusal', usage }
         }
-        if (message.parsed_output === null) {
-          logSeamParseFailed('suggestMenu', 'saída nula após reparo', message)
-          return { kind: 'parse_failed', usage }
-        }
+      }
+      if (message.parsed_output === null) {
+        logSeamParseFailed('suggestMenu', 'sem saída', message)
+        return { kind: 'parse_failed', usage }
       }
 
       return { kind: 'ok', suggestion: message.parsed_output, usage }
@@ -618,7 +626,8 @@ export class RealClaudeClient implements ClaudeClient {
     try {
       const client = new Anthropic()
       const settings = withoutUnsupportedEffort(input.model, input.settings ?? defaultSettings('imageScene', input.model))
-      const message = await client.messages.parse(
+      const message = await parseStructured(
+        client,
         {
           model: input.model,
           max_tokens: maxTokensFor(IMAGE_SCENE_DIRECTOR_MAX_TOKENS, settings),

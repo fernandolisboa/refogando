@@ -180,8 +180,8 @@ describe('POST /api/parse-ingredients — Extração de ingredientes (#112)', ()
     expect((await post({ rawInput: '2 cebolas picadinhas' }, headers)).status).toBe(200)
 
     expect(seen.map((i) => [i.model, i.settings])).toEqual([
-      // Default: Sonnet 5.5, que desliga o thinking com `between_tools` (recusa `disabled`).
-      ['claude-sonnet-5-5', { effort: null, thinking: 'betweenTools' }],
+      // Default: Sonnet 5.6, que não desliga o thinking (ADR-0065): esforço baixo.
+      ['claude-sonnet-5-6', { effort: 'low', thinking: 'default' }],
       ['claude-opus-5-5', settings],
     ])
   })

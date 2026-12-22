@@ -461,12 +461,12 @@ describe('POST /api/generations — taxonomia de resultado', () => {
     expect((await post({ mode: 'structured', briefing: makeBriefing() }, headers)).status).toBe(201)
 
     expect(seen.map((i) => [i?.model, i?.settings])).toEqual([
-      ['claude-opus-5-5', { effort: 'medium', thinking: 'default' }],
+      ['claude-opus-5-6', { effort: 'medium', thinking: 'default' }],
       ['claude-fable-5-1', saved],
     ])
   })
 
-  it('model resolvido de app_config: linha ausente ⇒ default claude-opus-5-5', async () => {
+  it('model resolvido de app_config: linha ausente ⇒ default claude-opus-5-6', async () => {
     // Sem inserir app_config (truncado no beforeEach): cai no default em código.
     const { headers } = await seedSessionHeaders({ email: 'defmodel@gen.test' })
     setClaudeClient(new FakeClaudeClient(undefined, cannedSuccess()))
@@ -476,7 +476,7 @@ describe('POST /api/generations — taxonomia de resultado', () => {
     const { recipeId } = (await res.json()) as { recipeId: string }
 
     const [gen] = await getDb().select().from(generation).where(eq(generation.recipeId, recipeId))
-    expect(gen.model).toBe('claude-opus-5-5')
+    expect(gen.model).toBe('claude-opus-5-6')
   })
 })
 

@@ -624,6 +624,13 @@
       "when": 1797218203282,
       "tag": "0088_image_gen_por_modelo",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797950813782,
+      "tag": "0089_modelos_default_5_6",
+      "breakpoints": true
     }
   ]
 }

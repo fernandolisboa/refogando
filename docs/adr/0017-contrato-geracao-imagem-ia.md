@@ -2,6 +2,8 @@
 
 Status: aceito
 
+> **Revisado por ADR-0065 (2026-12-22):** o default passou a ser o Nano Banana 3; o Nano Banana 2 segue selecionável.
+
 > **Nota (ADR-0063, 2026-12-14):** o Nano Banana 3 (`gemini-nano-banana-3`) entrou na allowlist como opção do
 > admin; o default segue o Nano Banana 2. Os preços desta ADR são de 2026-06; a tabela atual está em
 > `src/domain/image-cost.ts` (snapshot 2026-12-14).

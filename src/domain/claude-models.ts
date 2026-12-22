@@ -7,7 +7,7 @@
  *  - A lista do admin vem da Models API (`GET /v1/models`): quando a Anthropic lança um Opus/Sonnet/Haiku
  *    novo, ele aparece no select sem deploy. Filtramos por FAMÍLIA (allowlist) e ficamos com o MAIS NOVO
  *    de cada uma — Fable e Mythos ficam de fora de propósito (desde 2026-10-16 o app usa só Haiku,
- *    Sonnet e Opus; hoje os três na 5.5).
+ *    Sonnet e Opus; hoje Opus e Sonnet na 5.6, Haiku na 5.5).
  *  - O modelo EM USO só troca depois de uma chamada de teste aceita: quando o admin salva, ou no cron
  *    diário que leva cada tarefa ao mais novo da MESMA família (ADR-0046, `model-auto-upgrade.ts`). Um
  *    modelo novo pode trazer breaking change de API (ex.: Opus 5.5 recusa `thinking: disabled`).
@@ -20,10 +20,10 @@
 import { EFFORT_LEVELS, type EffortLevel } from '@/domain/ai-task-config'
 
 /** Modelo default em código (sem linha em `app_config`) — fonte ÚNICA do default de chat/geração. */
-export const DEFAULT_TEXT_MODEL = 'claude-opus-5-5'
+export const DEFAULT_TEXT_MODEL = 'claude-opus-5-6'
 
 /** Modelo default das tarefas Tradução e Extração (ADR-0034) enquanto o admin não escolhe outro. */
-export const DEFAULT_TASK_MODEL = 'claude-sonnet-5-5'
+export const DEFAULT_TASK_MODEL = 'claude-sonnet-5-6'
 
 /** Famílias que o admin pode escolher, na ordem em que aparecem no select. */
 export const SELECTABLE_FAMILIES = ['opus', 'sonnet', 'haiku'] as const
@@ -61,8 +61,8 @@ export type CatalogModel = {
  */
 const ALL_CAPS: ModelCaps = { effort: [...EFFORT_LEVELS], adaptiveThinking: true }
 export const FALLBACK_SELECTABLE_MODELS: readonly ModelOption[] = [
-  { id: 'claude-opus-5-5', displayName: 'Claude Opus 5.5', family: 'opus', capabilities: ALL_CAPS },
-  { id: 'claude-sonnet-5-5', displayName: 'Claude Sonnet 5.5', family: 'sonnet', capabilities: ALL_CAPS },
+  { id: 'claude-opus-5-6', displayName: 'Claude Opus 5.6', family: 'opus', capabilities: ALL_CAPS },
+  { id: 'claude-sonnet-5-6', displayName: 'Claude Sonnet 5.6', family: 'sonnet', capabilities: ALL_CAPS },
   { id: 'claude-haiku-5-5', displayName: 'Claude Haiku 5.5', family: 'haiku', capabilities: ALL_CAPS },
 ]
 

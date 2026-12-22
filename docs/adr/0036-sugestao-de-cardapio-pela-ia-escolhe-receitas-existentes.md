@@ -2,6 +2,8 @@
 
 Status: aceito
 
+> **Revisado por ADR-0065 (2026-12-22):** o default da tarefa `menu` passou a `claude-sonnet-5-6`.
+
 > **Nota (ADR-0055, 2026-11-02):** geração de receita e de imagem passaram a reservar o slot antes da chamada paga também, mas com outro desenho (reserva em `quota_hold` consumida pelo persist e devolvida quando o provedor provadamente não cobrou). A Sugestão de cardápio fica como está: o ledger reservado nunca devolve o slot.
 
 > **Revisado por ADR-0046 (2026-10-16):** o default da tarefa `menu` passou a `claude-sonnet-5-5`; `effort` vai para Opus, Sonnet e Haiku (menos o Haiku 4.5 legado). A versão troca sozinha dentro da família após chamada de teste.

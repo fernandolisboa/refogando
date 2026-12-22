@@ -39,10 +39,10 @@ describe('acceptsEffort', () => {
 })
 
 describe('FALLBACK_SELECTABLE_MODELS', () => {
-  it('é exatamente Opus, Sonnet e Haiku 5.5', () => {
+  it('é exatamente Opus 5.6, Sonnet 5.6 e Haiku 5.5', () => {
     expect(FALLBACK_SELECTABLE_MODELS.map((o) => o.id)).toEqual([
-      'claude-opus-5-5',
-      'claude-sonnet-5-5',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6',
       'claude-haiku-5-5',
     ])
   })

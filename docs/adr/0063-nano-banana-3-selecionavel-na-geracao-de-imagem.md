@@ -2,6 +2,8 @@
 
 Status: aceito (2026-12-14)
 
+> **Revisado por ADR-0065 (2026-12-22):** dec. 2 revogada: o default passou a ser o Nano Banana 3 (código + migração 0089).
+
 > **Nota (ADR-0064, 2026-12-14):** o tamanho deixou de ser fixo em 1K e o thinking passou a ser escolhido por modelo
 > no admin (1K e o thinking padrão do Google seguem como defaults).
 

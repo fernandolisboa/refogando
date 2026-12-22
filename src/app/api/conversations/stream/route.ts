@@ -188,6 +188,7 @@ async function ensureSessionAndAppendTurn(input: {
 }
 
 export async function POST(req: Request): Promise<Response> {
+  const routeStartedAt = Date.now()
   // 1. AUTH FAIL-CLOSED: 401 JSON ANTES de abrir o stream.
   const g = await requireSession(req)
   if (!g.ok) return g.response
@@ -368,6 +369,8 @@ export async function POST(req: Request): Promise<Response> {
           model,
           settings,
           signal,
+          // O stream já gastou parte dos 60 s da rota: a destilação só usa o que resta (ADR-0065).
+          routeStartedAt,
           cozinhaSlugs,
           // #420 (ADR-0029): eixos que produziram esta destilação (já embutidos no systemPrompt).
           axes,

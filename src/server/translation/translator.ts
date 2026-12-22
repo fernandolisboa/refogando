@@ -13,6 +13,7 @@
 import { defaultSettings, maxTokensFor, tuningParams, type ModelSettings } from '@/domain/ai-task-config'
 import Anthropic from '@anthropic-ai/sdk'
 import { TASK_FALLBACK_MODELS } from '@/server/app-config'
+import { parseStructured, structuredDeadline } from '@/server/claude/structured'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import {
   TranslationSchema,
@@ -60,7 +61,7 @@ export interface Translator {
 
 /**
  * Modelo + ajuste da tradução, lidos A CADA chamada (ADR-0034: escolhidos no admin, tarefa
- * `translation`). Default: Sonnet 5.5 com thinking no mínimo (ADR-0030 dec.1/2), ou a env var legada
+ * `translation`). Default: Sonnet 5.6 com esforço `low` (ADR-0030 dec.1/2, ADR-0065), ou a env var legada
  * `TRANSLATION_MODEL`. `deps.ts` injeta o leitor de `app_config`.
  */
 export type TranslationTaskLoader = () => Promise<{ model: string; settings: ModelSettings }>
@@ -152,9 +153,9 @@ export class RealTranslator implements Translator {
       system: systemPrompt,
       messages: [{ role: 'user' as const, content: userPrompt }],
       output_config: { format: zodOutputFormat(TranslationSchema), ...(effort ? { effort } : {}) },
-      // Thinking do admin (ADR-0034); o default da tarefa DESLIGA o thinking EXPLICITAMENTE (ADR-0030
-      // dec.1), no jeito que o modelo aceita (Sonnet 5.5: `between_tools`; ver `defaultSettings`): por
-      // OMISSÃO ele roda adaptive e os tokens de raciocínio dividiriam o teto com o JSON. Sem
+      // Thinking do admin (ADR-0034); o default da tarefa pede thinking DESLIGADO (ADR-0030 dec.1), no
+      // jeito que o modelo aceita (Sonnet 5.5: `between_tools`; Sonnet 5.6 não desliga e fica no esforço
+      // `low`; ver `defaultSettings`): os tokens de raciocínio dividem o teto com o JSON. Sem
       // temperature/top_p/seed: os modelos atuais os rejeitam (400). `between_tools` ainda não está nos
       // tipos do SDK pinado; a API aceita.
       ...(thinking ? { thinking: thinking as Anthropic.ThinkingConfigParam } : {}),
@@ -162,16 +163,22 @@ export class RealTranslator implements Translator {
 
     // Prazo da chamada + reparo, abaixo do `maxDuration = 60` da rota: com o modelo/thinking do admin
     // (ADR-0034) a tradução pode demorar; estourar vira erro limpo (a Receita cai no original) em vez de 504.
-    const signal = AbortSignal.timeout(TRANSLATION_DEADLINE_MS)
-    let message = await parseTranslation(() => client.messages.parse(params, { signal }))
+    const { signal, canRetry } = structuredDeadline(TRANSLATION_DEADLINE_MS)
+    let message = await parseTranslation(() => parseStructured(client, params, { signal }))
     assertUsableStop(message.stop_reason)
 
-    // Reparo mínimo: parser sem saída ⇒ re-chama UMA vez. Ainda null ⇒ lança.
-    if (message.parsed_output === null) {
-      message = await parseTranslation(() => client.messages.parse(params, { signal }))
+    // Reparo mínimo: parser sem saída ⇒ re-chama UMA vez, se sobra tempo. Ainda null ⇒ lança. O prazo que
+    // estoura na nova tentativa também é falha DA LINHA: a 1ª resposta veio, foi paga e não serviu.
+    if (message.parsed_output === null && canRetry()) {
+      try {
+        message = await parseTranslation(() => parseStructured(client, params, { signal }))
+      } catch (err) {
+        if (!signal.aborted) throw err
+        throw new UnusableTranslationError('tradução sem saída estruturada (prazo na nova tentativa)', { cause: err })
+      }
       assertUsableStop(message.stop_reason)
-      if (message.parsed_output === null) throw new UnusableTranslationError('tradução sem saída estruturada')
     }
+    if (message.parsed_output === null) throw new UnusableTranslationError('tradução sem saída estruturada')
 
     const parsed = message.parsed_output
     const result: TranslateOutput = {

@@ -6,6 +6,7 @@ import {
   DEFAULT_IMAGE_GEN_CONFIG,
   DEFAULT_IMAGE_GEN_CAP_BY_ROLE,
   DEFAULT_IMAGE_MODEL,
+  NANO_BANANA_2_MODEL,
   IMAGE_GEN_MODELS,
   IMAGE_MODEL_CAPABILITIES,
   parseImageGenByModel,
@@ -73,7 +74,8 @@ describe('capFromConfig — eixo plan (#466, scaffold flag-off)', () => {
 describe('isImageGenModel — allowlist', () => {
   it('aceita o default; rejeita desconhecido/não-string', () => {
     expect(isImageGenModel(DEFAULT_IMAGE_MODEL)).toBe(true)
-    expect(isImageGenModel('gemini-nano-banana-3')).toBe(true) // ADR-0063
+    expect(DEFAULT_IMAGE_MODEL).toBe('gemini-nano-banana-3') // ADR-0065
+    expect(isImageGenModel(NANO_BANANA_2_MODEL)).toBe(true) // segue selecionável
     expect(isImageGenModel('gpt-image-1')).toBe(false)
     expect(isImageGenModel(123)).toBe(false)
     expect(isImageGenModel(null)).toBe(false)
@@ -138,38 +140,38 @@ describe('parseImageGenConfig — validação do PUT', () => {
 describe('ADR-0064 — thinking e tamanho por modelo', () => {
   it('resolve: salvo válido vence; sem entrada ou fora do que o modelo aceita ⇒ defaults do modelo', () => {
     expect(resolveImageModelSettings('gemini-nano-banana-3', {})).toEqual({ thinking: 'medium', size: '1K' })
-    expect(resolveImageModelSettings(DEFAULT_IMAGE_MODEL, undefined)).toEqual({ thinking: 'minimal', size: '1K' })
+    expect(resolveImageModelSettings(NANO_BANANA_2_MODEL, undefined)).toEqual({ thinking: 'minimal', size: '1K' })
     expect(
       resolveImageModelSettings('gemini-nano-banana-3', { 'gemini-nano-banana-3': { thinking: 'minimal', size: '2K' } }),
     ).toEqual({ thinking: 'minimal', size: '2K' })
     // NB2 não aceita `medium` (um valor salvo que deixou de valer cai no default).
     expect(
-      resolveImageModelSettings(DEFAULT_IMAGE_MODEL, {
-        [DEFAULT_IMAGE_MODEL]: { thinking: 'medium', size: '1K' },
+      resolveImageModelSettings(NANO_BANANA_2_MODEL, {
+        [NANO_BANANA_2_MODEL]: { thinking: 'medium', size: '1K' },
       } as unknown as ImageGenByModel),
     ).toEqual({ thinking: 'minimal', size: '1K' })
   })
 
   it('parse (PUT) é estrito; read (banco) descarta só o que não vale', () => {
-    const ok = { 'gemini-nano-banana-3': { thinking: 'high', size: '2K' }, [DEFAULT_IMAGE_MODEL]: { thinking: 'high', size: '512' } }
+    const ok = { 'gemini-nano-banana-3': { thinking: 'high', size: '2K' }, [NANO_BANANA_2_MODEL]: { thinking: 'high', size: '512' } }
     expect(parseImageGenByModel(ok)).toEqual(ok)
     expect(parseImageGenByModel({})).toEqual({})
     expect(parseImageGenByModel({ 'gemini-nano-banana-3': { thinking: 'high', size: '512' } })).toBeNull()
     expect(parseImageGenByModel({ 'gpt-image-1': { thinking: 'high', size: '1K' } })).toBeNull()
     expect(parseImageGenByModel([])).toBeNull()
     expect(
-      readImageGenByModel({ ...ok, 'gpt-image-1': { thinking: 'high', size: '1K' }, [DEFAULT_IMAGE_MODEL]: { thinking: 'medium' } }),
+      readImageGenByModel({ ...ok, 'gpt-image-1': { thinking: 'high', size: '1K' }, [NANO_BANANA_2_MODEL]: { thinking: 'medium' } }),
     ).toEqual({ 'gemini-nano-banana-3': { thinking: 'high', size: '2K' } })
     expect(readImageGenByModel(null)).toEqual({})
   })
 
   it('parseImageGenConfig: byModel opcional; inválido ⇒ falha', () => {
-    const base = { enabled: true, model: DEFAULT_IMAGE_MODEL, dailyCapByRole: { usuario: 1, curador: 2, admin: null } }
+    const base = { enabled: true, model: NANO_BANANA_2_MODEL, dailyCapByRole: { usuario: 1, curador: 2, admin: null } }
     const sem = parseImageGenConfig(base)
     expect(sem.ok && 'byModel' in sem.value).toBe(false)
-    const com = parseImageGenConfig({ ...base, byModel: { [DEFAULT_IMAGE_MODEL]: { thinking: 'high', size: '2K' } } })
-    expect(com.ok && com.value.byModel).toEqual({ [DEFAULT_IMAGE_MODEL]: { thinking: 'high', size: '2K' } })
-    expect(parseImageGenConfig({ ...base, byModel: { [DEFAULT_IMAGE_MODEL]: { thinking: 'xhigh', size: '1K' } } }).ok).toBe(false)
+    const com = parseImageGenConfig({ ...base, byModel: { [NANO_BANANA_2_MODEL]: { thinking: 'high', size: '2K' } } })
+    expect(com.ok && com.value.byModel).toEqual({ [NANO_BANANA_2_MODEL]: { thinking: 'high', size: '2K' } })
+    expect(parseImageGenConfig({ ...base, byModel: { [NANO_BANANA_2_MODEL]: { thinking: 'xhigh', size: '1K' } } }).ok).toBe(false)
   })
 
   it('todo modelo da allowlist tem capacidades com defaults dentro delas', () => {
