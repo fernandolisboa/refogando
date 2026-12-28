@@ -9,7 +9,8 @@
 import { Container } from '@/components/container'
 import { AuthForm } from '@/components/auth/auth-form'
 import { isGoogleConfigured } from '@/server/auth/google'
-import { safeInternalPath } from '@/domain/safe-redirect'
+import { postAuthPath } from '@/domain/safe-redirect'
+import { redirectIfSignedIn } from '@/server/auth/redirect-if-signed-in'
 import { publicPageMetadata } from '@/server/http/page-metadata'
 
 // #462: título fino ("Criar conta") — casa o <h1> do AuthForm. Página pública (sem noindex).
@@ -19,15 +20,20 @@ export function generateMetadata({ params }: { params: Promise<{ locale: string 
 
 // `?returnTo=` (#308): propagado pelo link entrar↔criar-conta; sanitizado na borda (anti open-redirect).
 export default async function SignUpPage({
+  params,
   searchParams,
 }: {
-  searchParams: Promise<{ returnTo?: string }>
+  params: Promise<{ locale: string }>
+  searchParams: Promise<{ returnTo?: string | string[] }>
 }) {
-  const { returnTo } = await searchParams
+  const [{ locale }, { returnTo }] = await Promise.all([params, searchParams])
+  const dest = postAuthPath(returnTo)
+  // Quem já entrou não vê o cadastro de novo (review geral N9).
+  await redirectIfSignedIn(locale, dest)
   return (
     <Container as="main" className="py-16">
       <div className="mx-auto w-full max-w-sm">
-        <AuthForm mode="sign-up" googleEnabled={isGoogleConfigured()} returnTo={safeInternalPath(returnTo)} />
+        <AuthForm mode="sign-up" googleEnabled={isGoogleConfigured()} returnTo={dest} />
       </div>
     </Container>
   )

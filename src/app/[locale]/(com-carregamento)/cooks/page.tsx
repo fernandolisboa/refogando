@@ -24,7 +24,7 @@ export async function generateMetadata({
   const { locale: rawLocale } = await params
   const m = MESSAGES[canonicalLocale(rawLocale) ?? DEFAULT_LOCALE]
   return {
-    title: `${m.descobrirCozinheiros.titulo} — ${m.app.name}`,
+    title: m.descobrirCozinheiros.titulo,
     robots: { index: false, follow: false },
   }
 }

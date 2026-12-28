@@ -4,6 +4,12 @@ import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
 
+// O menu do celular e o da conta trocam idioma pelo router (review geral N8).
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}))
+
 /**
  * Botão "Criar" do header → abre o drawer "Nova receita" (#191, ADR-0021) POR CIMA da tela atual,
  * SEM navegar para /create. Seam de FRONTEND (issue #54): mockamos next/link + useSession e

@@ -4,11 +4,11 @@ import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
 
-// Navegação: espiões pra provar push('/') + refresh() pós-sucesso (anti-stale).
-const push = vi.fn()
+// Navegação: espiões pra provar replace('/') + refresh() pós-sucesso (anti-stale).
+const replace = vi.fn()
 const refresh = vi.fn()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, refresh }),
+  useRouter: () => ({ replace, refresh }),
 }))
 
 vi.mock('next/link', () => ({
@@ -69,7 +69,7 @@ const failWith = (fn: ReturnType<typeof vi.fn>, code: string) =>
 
 describe('AuthForm — entrar/criar consumindo /api/auth (#55)', () => {
   beforeEach(() => {
-    push.mockClear()
+    replace.mockClear()
     refresh.mockClear()
     signInEmail.mockReset()
     signInSocial.mockReset()
@@ -84,6 +84,39 @@ describe('AuthForm — entrar/criar consumindo /api/auth (#55)', () => {
     expect(screen.getByLabelText('Senha')).toHaveAttribute('type', 'password')
     // sign-in não tem campo Nome.
     expect(screen.queryByLabelText('Nome')).not.toBeInTheDocument()
+  })
+
+  it('entrar vazio: diz o que falta, foca o 1º campo e não chama o servidor (review geral E7)', async () => {
+    const user = userEvent.setup()
+    renderForm('sign-in')
+    // A região viva já existe, vazia, antes do erro: é o que faz o leitor de tela anunciar o texto que entra.
+    expect(document.getElementById('auth-email-error')).toHaveAttribute('aria-live', 'polite')
+    expect(document.getElementById('auth-email-error')).toBeEmptyDOMElement()
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription(MESSAGES['pt-BR'].auth.faltaEmail)
+    expect(screen.getByLabelText('Senha')).toHaveAccessibleDescription(MESSAGES['pt-BR'].auth.faltaSenha)
+    expect(screen.getByLabelText('Email')).toHaveFocus()
+    expect(signInEmail).not.toHaveBeenCalled()
+
+    // Digitar no campo apaga o erro dele; o outro fica.
+    await user.type(screen.getByLabelText('Email'), 'ana@y.z')
+    expect(screen.queryByText(MESSAGES['pt-BR'].auth.faltaEmail)).not.toBeInTheDocument()
+    expect(screen.getByText(MESSAGES['pt-BR'].auth.faltaSenha)).toBeInTheDocument()
+  })
+
+  it('criar conta: nome, email mal escrito e senha vazia, cada um no seu campo (review geral E7)', async () => {
+    const user = userEvent.setup()
+    renderForm('sign-up')
+    await user.type(screen.getByLabelText('Email'), 'ana@')
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }))
+
+    const m = MESSAGES['pt-BR'].auth
+    expect(screen.getByLabelText('Nome')).toHaveAccessibleDescription(m.faltaNome)
+    expect(screen.getByLabelText('Nome')).toHaveFocus()
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription(m.emailInvalido)
+    expect(screen.getByLabelText('Senha')).toHaveAccessibleDescription(m.faltaSenha)
+    expect(signUpEmail).not.toHaveBeenCalled()
   })
 
   it('entrar: submissão chama signIn.email com as credenciais', async () => {
@@ -108,7 +141,7 @@ describe('AuthForm — entrar/criar consumindo /api/auth (#55)', () => {
     await user.type(screen.getByLabelText('Senha'), 'segredo123')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
-    expect(push).toHaveBeenCalledWith('/pt-BR')
+    expect(replace).toHaveBeenCalledWith('/pt-BR')
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 
@@ -127,7 +160,7 @@ describe('AuthForm — entrar/criar consumindo /api/auth (#55)', () => {
     // (reservado pro Aviso de restrição, ADR-0015).
     expect(alert.className).toMatch(/text-foreground/)
     expect(alert.className).not.toMatch(/aviso/)
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it('criar conta: campo Nome + signUp.email recebe name/email/password', async () => {
@@ -346,7 +379,7 @@ describe('AuthForm — aviso de idade, Termos e Política (ADR-0051; #595)', () 
 
 describe('AuthForm — confirmação de email (#470)', () => {
   beforeEach(() => {
-    push.mockClear()
+    replace.mockClear()
     refresh.mockClear()
     signInEmail.mockReset()
     signUpEmail.mockReset()
@@ -374,7 +407,7 @@ describe('AuthForm — confirmação de email (#470)', () => {
     // Mesma tela exista ou não conta com o email: o lembrete de "já tem conta" sempre aparece.
     expect(screen.getByText(/Se este email já tiver uma conta, você pode entrar ou redefinir a senha/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Esqueceu a senha?' })).toHaveAttribute('href', '/pt-BR/forgot-password')
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
     expect(refresh).not.toHaveBeenCalled()
   })
 
@@ -428,7 +461,7 @@ describe('AuthForm — confirmação de email (#470)', () => {
     expect(screen.getByText(/Acabou de criar a conta\? Confirme seu email/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Reenviar email' }))
     expect(sendVerificationEmail).toHaveBeenCalledWith({ email: 'bia@ex.com', callbackURL: '/pt-BR/u/ana' })
-    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it('login recusado com a confirmação DESLIGADA: só o erro, sem dica nem reenvio', async () => {
@@ -456,7 +489,7 @@ describe('AuthForm — confirmação de email (#470)', () => {
     await user.type(screen.getByLabelText('Senha'), 'segredo123')
     await user.click(screen.getByRole('button', { name: 'Criar conta' }))
 
-    expect(push).toHaveBeenCalledWith('/pt-BR')
+    expect(replace).toHaveBeenCalledWith('/pt-BR')
     expect(refresh).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('heading', { name: 'Confira seu email' })).not.toBeInTheDocument()
   })

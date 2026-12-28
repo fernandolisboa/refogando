@@ -33,7 +33,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale: rawLocale } = await params
   const m = MESSAGES[canonicalLocale(rawLocale) ?? DEFAULT_LOCALE]
-  return { title: m.app.name, description: m.app.descricao }
+  // Um formato só de título de aba (review geral N6): "Página — Refogando". As páginas declaram só o nome.
+  return { title: { default: m.app.name, template: `%s — ${m.app.name}` }, description: m.app.descricao }
 }
 
 // Locale-no-caminho (ADR-0020): o app inteiro vive sob `[locale]`, então este É o root layout
@@ -41,7 +42,8 @@ export async function generateMetadata({
 // pré-renderizadas; um locale fora do conjunto cai em `notFound()`.
 //
 // Rota nova embaixo de `[locale]` entra no grupo `(com-carregamento)/`, que tem o `loading.tsx`. Fora dele
-// fica só o que precisa de status HTTP real (308/404), hoje `recipes/` e `u/` (ver o `loading.tsx` do grupo).
+// fica só o que precisa de status HTTP real (308/404), hoje `recipes/`, `u/` e o catch-all `[...resto]/` (ver o
+// `loading.tsx` do grupo).
 export function generateStaticParams() {
   return SUPPORTED_LOCALES.map((locale) => ({ locale }))
 }
