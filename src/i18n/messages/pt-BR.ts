@@ -372,7 +372,7 @@ export const ptBR = {
     titulo: 'Descobrir cozinheiros',
     subtitulo: 'Encontre cozinheiros para seguir.',
     buscarLabel: 'Buscar cozinheiros',
-    buscarPlaceholder: 'Nome ou @handle',
+    buscarPlaceholder: 'Nome ou @usuário',
     cozinhaLabel: 'Cozinha',
     vazioBusca: 'Nenhum cozinheiro encontrado.',
     vazioLista: 'Ainda não há cozinheiros para mostrar.',
@@ -708,7 +708,7 @@ export const ptBR = {
     descricaoPromptAberto: 'Descreva a receita que você quer e a IA gera para você.',
     modoLegenda: 'Modo de criação',
     modoEstruturado: 'Estruturado',
-    modoPromptAberto: 'Prompt aberto',
+    modoPromptAberto: 'Descrever o prato',
     textareaLabel: 'Sua ideia de receita',
     textareaPlaceholder:
       'Ex.: um curry vegano de grão-de-bico, rápido e sem pimenta, para 4 pessoas.',
@@ -807,24 +807,22 @@ export const ptBR = {
     descricaoAcessivel: 'Crie uma receita com a ajuda da IA.',
     // Título do diálogo por passo (vira o SheetTitle / nome acessível do drawer).
     tituloPicker: 'Como você quer criar?',
-    tituloPrompt: 'Prompt aberto',
+    tituloPrompt: 'Descrever o prato',
     tituloEstruturado: 'Formulário estruturado',
     tituloConversa: 'Conversa',
     // Método-picker (3 cards).
-    pickerIntro:
-      'Como você quer chegar na sua receita? Dá pra montar por campos, descrever de uma vez ou conversar.',
     metodoEstruturadoTitulo: 'Formulário estruturado',
     metodoEstruturadoDesc:
       'Monte por campos — ingredientes, cozinha, restrições. A IA preenche o resto.',
-    metodoPromptTitulo: 'Prompt aberto',
-    metodoPromptDesc: 'Descreva o prato de uma vez e gere na hora. Sem idas e vindas.',
+    metodoPromptTitulo: 'Descrever o prato',
+    metodoPromptDesc: 'Conte com as suas palavras o que quer comer. Sem idas e vindas.',
     metodoConversaTitulo: 'Conversa',
     metodoConversaDesc: 'Converse com a IA até a receita ficar do seu jeito.',
     // Caminho Conversa (#194) — chat multi-turno + "Destilar receita" dentro do drawer. O resto
     // dos rótulos (bolhas, enviar, resultado/erro/queda, Ver receita) REUSA `conversa.*`.
     conversaIntro:
-      'Converse para chegar na receita. Quando quiser, peça para destilar tudo numa receita pronta.',
-    destilarReceita: 'Destilar receita',
+      'Converse para chegar na receita. Quando quiser, peça a receita pronta.',
+    destilarReceita: 'Montar receita',
     // Placeholder do antigo caminho ainda-não-entregue (mantido por compat). O Formulário
     // estruturado já é o wizard real (#193) e a Conversa agora é funcional (#194).
     emBreve: 'Em breve',
@@ -888,7 +886,7 @@ export const ptBR = {
   conversa: {
     titulo: 'Conversar com a IA',
     descricao:
-      'Converse para chegar na receita. Quando quiser, peça para destilar tudo numa receita pronta.',
+      'Converse para chegar na receita. Quando quiser, peça a receita pronta.',
     precisaEntrar: 'Entre na sua conta para conversar e criar receitas.',
     voce: 'Você',
     assistente: 'IA',
@@ -897,21 +895,21 @@ export const ptBR = {
     enviar: 'Enviar',
     enviando: 'Enviando…',
     pensando: 'A IA está respondendo…',
-    destilando: 'Destilando a receita…',
+    destilando: 'Montando a receita…',
     conversaVazia: 'Comece a conversa: descreva o que você quer cozinhar.',
     resultadoSucesso: 'Receita pronta a partir da conversa.',
     resultadoDegradado:
-      'Destilamos a receita, mas não foi possível atender tudo o que a conversa pediu.',
+      'Montamos a receita, mas não foi possível atender tudo o que a conversa pediu.',
     playfulTitulo: 'Essa foi uma brincadeira.',
     playfulNota:
       'A IA respondeu no humor. Fica salva só no seu espaço privado e não pode ser publicada.',
     consultoria: 'A IA comentou',
-    resultadoImpossivel: 'Não deu para destilar uma receita a partir desta conversa.',
+    resultadoImpossivel: 'Não deu para montar uma receita a partir desta conversa.',
     erroCarregarReceita:
       'A receita foi criada e está no seu espaço, mas não conseguimos carregá-la agora. Tente de novo.',
     tentarCarregarNovamente: 'Tentar carregar de novo',
-    erroGeracao: 'Não foi possível destilar a receita agora.',
-    redestilar: 'Destilar de novo',
+    erroGeracao: 'Não foi possível montar a receita agora.',
+    redestilar: 'Montar de novo',
     erroConflito: 'Outra ação concorreu com esta conversa. Tente enviar de novo.',
     erroConexao: 'Não foi possível conectar. Tente de novo.',
     quedaTitulo: 'A conexão caiu antes de terminar.',
@@ -979,7 +977,15 @@ export const ptBR = {
   // Edição IN-PLACE + apagar a PRÓPRIA receita (#21). Confirmar editar a pública (história #277:
   // a mudança fica visível a quem salvou), apagar com aviso de irreversibilidade (#157), e o
   // rótulo de "vínculo perdido" quando a base de uma derivada foi apagada (#289).
+  // Diálogo de "tem certeza?" antes de jogar fora o que a pessoa digitou (ADR-0067).
+  descarte: {
+    titulo: 'Descartar o que você escreveu?',
+    aviso: 'Se sair agora, o que você digitou se perde.',
+    continuar: 'Continuar aqui',
+    descartar: 'Descartar',
+  },
   edicaoPropria: {
+    campoTitulo: 'Título',
     editarPublicaTitulo: 'Editar receita pública',
     editarPublicaAviso:
       'Esta receita é pública. Suas mudanças ficam visíveis para quem já a salvou ou está vendo na comunidade.',
@@ -1069,13 +1075,13 @@ export const ptBR = {
     nome: 'Nome de exibição',
     email: 'Email',
     emailDica: 'Seu email é usado para entrar e não pode ser alterado aqui.',
-    handle: 'Handle',
+    handle: 'Nome de usuário',
     // {handle} interpolado no componente via `.replace` (folhas do tipo são string).
     handleDica: 'O endereço do seu perfil público: /u/{handle}. Trocar quebra os links antigos.',
-    handlePlaceholder: 'seu-handle',
+    handlePlaceholder: 'seu-nome',
     handleInvalido: 'Use 3 a 30 letras minúsculas, números e hífens (sem acento, espaço ou hífen nas bordas).',
-    handleReservado: 'Esse handle é reservado. Escolha outro.',
-    handleEmUso: 'Esse handle já está em uso. Escolha outro.',
+    handleReservado: 'Esse nome de usuário é reservado. Escolha outro.',
+    handleEmUso: 'Esse nome de usuário já está em uso. Escolha outro.',
     bio: 'Bio',
     bioPlaceholder: 'Conte um pouco sobre você e o que você gosta de cozinhar.',
     bioContador: '{n}/280',
@@ -1502,7 +1508,7 @@ export const ptBR = {
     usuariosPresetPro: 'Pro',
     usuariosPresetDesativadas: 'Desativadas',
     usuariosBuscaLabel: 'Buscar usuários',
-    usuariosBuscaPlaceholder: 'Nome, @handle, email ou ID',
+    usuariosBuscaPlaceholder: 'Nome, @usuário, email ou ID',
     usuariosOrdenarLabel: 'Ordenar',
     usuariosOrdemRecentes: 'Mais recentes',
     usuariosOrdemAntigos: 'Mais antigos',
@@ -1609,7 +1615,7 @@ export const ptBR = {
     navUsuarios: 'Usuários',
     abrirSecoes: 'Abrir as seções do Console',
     fechar: 'Fechar',
-    descUsuarios: 'Todas as contas do Refogando. Filtre pelos atalhos, busque por nome, @handle, email ou ID e mude o papel na gaveta de detalhes.',
+    descUsuarios: 'Todas as contas do Refogando. Filtre pelos atalhos, busque por nome, @usuário, email ou ID e mude o papel na gaveta de detalhes.',
     descPlano: 'Tetos do plano Pro e concessão manual do plano a uma conta.',
     descIa: 'Modelos e ajustes de cada tarefa de IA, geração de imagem e custo.',
     descDescoberta: 'Busca na web, embeddings, re-tradução em lote, atribuição e pedidos de remoção.',
@@ -1638,16 +1644,16 @@ export const ptBR = {
     // Parte 2: conceder/reverter o plano de um usuário (concierge manual).
     planoConcederTitulo: 'Conceder plano a um usuário',
     planoConcederDescricao:
-      'Informe o @handle ou o email e escolha o plano. Conceder Pro é uma liberação manual (concierge): não cobra nada — a cobrança automática ainda não está ligada.',
-    planoIdentificadorLabel: 'Usuário (@handle ou email)',
-    planoIdentificadorPlaceholder: '@handle ou email',
+      'Informe o @usuário ou o email e escolha o plano. Conceder Pro é uma liberação manual (concierge): não cobra nada — a cobrança automática ainda não está ligada.',
+    planoIdentificadorLabel: 'Usuário (@usuário ou email)',
+    planoIdentificadorPlaceholder: '@usuário ou email',
     planoBotaoPro: 'Conceder Pro',
     planoBotaoFree: 'Reverter para gratuito',
     planoAplicando: 'Aplicando…',
     planoPlanoFree: 'gratuito',
     planoPlanoPro: 'Pro',
     planoSucesso: '{user} agora está no plano {plano}.',
-    planoErroNaoEncontrado: 'Usuário não encontrado. Confira o @handle ou o email.',
+    planoErroNaoEncontrado: 'Usuário não encontrado. Confira o @usuário ou o email.',
     planoErroPlanoInvalido: 'Plano inválido.',
     navModeracao: 'Moderação',
     navTraducoes: 'Traduções',
@@ -1956,7 +1962,7 @@ export const ptBR = {
     origemCatalog: 'Catálogo',
     origemAiChat: 'Conversa com IA',
     origemAiStructured: 'Briefing estruturado',
-    origemAiFreeText: 'Prompt aberto',
+    origemAiFreeText: 'Descrição do prato',
     origemUserEdited: 'Editada por pessoa',
     origemWebImported: 'Importada da web',
     // Rótulos de VALOR de `resultKind` (3 valores de RESULT_KINDS).
@@ -2950,7 +2956,7 @@ export const ptBR = {
     ],
     criarTitulo: 'Criar uma receita com IA',
     criarItens: [
-      'Toque em “Criar” no topo da tela e escolha o jeito: Formulário estruturado (ingredientes, cozinha, restrições), Prompt aberto (descreva o prato de uma vez) ou Conversa (vá ajustando até ficar do seu jeito e peça para destilar a receita).',
+      'Toque em “Criar” no topo da tela e escolha o jeito: Formulário estruturado (ingredientes, cozinha, restrições), Descrever o prato (conte de uma vez o que quer comer) ou Conversa (vá ajustando até ficar do seu jeito e peça a receita pronta).',
       'Toda receita nasce privada. Quando quiser, publique para a comunidade.',
       'Nas suas receitas você pode editar, pedir uma nova versão à IA e adicionar uma foto (enviada por você ou gerada com IA).',
       'Gostou da receita de outra pessoa mas quer mudar algo? “Criar minha versão” faz uma cópia sua, sem mexer na original.',

@@ -14,6 +14,8 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { parseMealPlanTarget } from '@/domain/meal-plan'
+import { useLocale } from '@/i18n/provider'
+import { Button } from '@/components/ui/button'
 import { MealPlanTargetProvider } from '@/components/meal-plan/meal-plan-target-context'
 import { CreateDrawer } from './create-drawer'
 import { registerCreateDrawer } from './create-drawer-lazy'
@@ -25,6 +27,7 @@ import { registerCreateDrawer } from './create-drawer-lazy'
 registerCreateDrawer(CreateDrawer)
 
 export function CreateShellClient() {
+  const { messages } = useLocale()
   const params = useSearchParams()
   const initialQ = params.get('q') ?? undefined
   const resume = params.get('resume') ?? undefined
@@ -34,12 +37,24 @@ export function CreateShellClient() {
   const planSlot = params.get('planSlot')
   const planTarget = useMemo(() => parseMealPlanTarget(planDay, planSlot), [planDay, planSlot])
 
-  // O drawer abre ao montar a rota /create. Fechá-lo NÃO navega (fica na /create).
+  // O drawer abre ao montar a rota /create. Fechá-lo NÃO navega (fica na /create, com o título da página e
+  // o botão que o reabre; aberto, quem carrega o `<h1>` é o título dele).
   const [open, setOpen] = useState(true)
 
   return (
     <MealPlanTargetProvider value={planTarget}>
+      {!open && (
+        <div className="flex flex-col items-start gap-4">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
+            {messages.criar.titulo}
+          </h1>
+          <Button type="button" onClick={() => setOpen(true)}>
+            {messages.criarDrawer.kicker}
+          </Button>
+        </div>
+      )}
       <CreateDrawer
+        titleAsHeading
         open={open}
         onOpenChange={setOpen}
         initialQ={initialQ}

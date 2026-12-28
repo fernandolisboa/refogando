@@ -1,0 +1,18 @@
+/**
+ * Recarga que NÃO pode ser recusada: a sessão sumiu ou trocou, e a tela não pode ficar com o dado da conta
+ * anterior (ADR-0028). O aviso de "texto não salvo" do `beforeunload` (ADR-0067) consulta esta marca e não
+ * segura uma recarga dessas.
+ */
+let forced = false
+
+export function forceReload(): void {
+  forced = true
+  window.location.reload()
+}
+
+export const isReloadForced = (): boolean => forced
+
+/** Só para testes: o módulo vive entre testes no jsdom. */
+export function resetForcedReloadForTests(): void {
+  forced = false
+}
