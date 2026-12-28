@@ -31,8 +31,10 @@ test('gera pela gaveta (prompt aberto) e abre a Receita criada, sem diálogo sob
   await drawer.getByRole('link', { name: t.criar.verReceita }).click()
 
   await expect(page).toHaveURL(new RegExp(`${recipePath(titulo)}$`))
-  await expect(page.getByRole('heading', { level: 1, name: titulo })).toBeVisible()
+  // A gaveta primeiro: ela fecha com animação, e a prévia dela também tem um h1 com o título. Se a página da
+  // Receita chega antes de a gaveta sair do DOM, procurar o h1 direto acha dois.
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1, name: titulo })).toBeVisible()
 })
 
 /**
