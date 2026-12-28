@@ -401,7 +401,8 @@ async function loadSimilarForDetail(recipeId: string, locale: string): Promise<S
 /**
  * Chrome compartilhada do detalhe — a MESMA tela só-leitura para o caminho público e o do dono. Os
  * controles de gestão (status/imagem) já são gateados por `view.canManage` (presente SÓ pro dono,
- * AUSENTE no caminho público): a vista pública nunca os renderiza. `RecipeEngagementControls`
+ * AUSENTE no caminho público): o HTML público sai sem eles (o dono
+ * os recebe no client, via `RecipeOwnershipProvider`). `RecipeEngagementControls`
  * gateia por `reviews != null` (sinal de pool) OU `view.canManage` (dono monta pra Salvar a própria,
  * inclusive privada); `RecipeDetailActions` (client) resolve a afordância dono/não-dono/visitante
  * pela sessão do cliente.

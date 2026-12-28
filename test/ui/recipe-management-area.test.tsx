@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
 import type { RecipeView } from '@/domain/recipe-read'
@@ -227,6 +227,24 @@ describe('RecipeManagementArea', () => {
 
     rerender(tree(publicView({ name: 'Bolo editado' })))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  })
+
+  it('enquanto a releitura não chega, o "Editar" não abre o form com o conteúdo velho', async () => {
+    mockFetch({ status: 200, body: ownerView() })
+    const { rerender } = renderArea(publicView())
+    const editar = await screen.findByRole('button', { name: M.minhasCriacoes.editar })
+    expect(editar).not.toHaveAttribute('aria-disabled')
+
+    const failed = mockFetch({ status: 503, body: {} })
+    rerender(tree(publicView({ name: 'Bolo editado' })))
+    await waitFor(() => expect(failed).toHaveBeenCalled())
+    expect(editar).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(editar)
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    mockFetch({ status: 200, body: ownerView({ name: 'Bolo editado' }) })
+    rerender(tree(publicView({ name: 'Bolo editado' })))
+    await waitFor(() => expect(editar).not.toHaveAttribute('aria-disabled'))
   })
 
   it('releitura que falha mantém a gestão do dono; 404 na releitura a derruba', async () => {

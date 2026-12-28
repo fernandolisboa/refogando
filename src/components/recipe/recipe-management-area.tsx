@@ -58,7 +58,7 @@ export function RecipeManagementArea({
           aiGenEnabled={ownerView.imageGenEnabled ?? true}
           imageGenBlocked={ownerView.imageGenBlocked ?? false}
         />
-        <RecipeDetailActions view={ownerView} locale={locale} showEdit={false} />
+        <RecipeDetailActions view={ownerView} locale={locale} />
       </>
     )
   }

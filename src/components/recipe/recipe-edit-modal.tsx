@@ -59,12 +59,15 @@ export function RecipeEditModal({
   mode = 'own',
   locale,
   trigger,
+  onSaved,
 }: {
   view: RecipeView
   mode?: 'own' | 'derive'
   locale?: string
   /** Botão que abre o modal, no lugar do padrão (ex.: o "Editar" compacto do topo do detalhe). */
   trigger?: ReactElement
+  /** Chamado quando o form salva (além de o modal fechar). */
+  onSaved?: () => void
 }) {
   const { messages } = useLocale()
   const m = messages.edicaoPropria
@@ -103,7 +106,10 @@ export function RecipeEditModal({
           view={view}
           mode={mode}
           locale={locale}
-          onSaved={() => setOpen(false)}
+          onSaved={() => {
+            setOpen(false)
+            onSaved?.()
+          }}
           onCancel={() => setOpen(false)}
           onConfirmOpenChange={setConfirmOpen}
         />

@@ -161,7 +161,7 @@ export function RecipeDetailView({
   // O que se quer saber antes de cozinhar vai sob o título; cozinha e categoria ficam ao fim.
   const hasKeyFacts =
     view.porcoes != null || view.dificuldade != null || view.tempoTotalMin != null
-  const hasScalars = cozinhaLabel != null || categoriaLabel != null
+  const hasTaxonomy = cozinhaLabel != null || categoriaLabel != null
 
   // Prévia da capa (só com derivados): o thumb de ~30 KB aparece como fundo da própria <img> enquanto a
   // foto de 1280 px (~180 KB) baixa. Vai com um `<link rel="preload">` (o React o leva para o `<head>`):
@@ -179,7 +179,13 @@ export function RecipeDetailView({
       {view.imageUrl != null && (
         <div className="relative">
           {heroPreview != null && (
-            <link rel="preload" as="image" href={heroPreview} fetchPriority="high" />
+            <link
+              rel="preload"
+              as="image"
+              href={heroPreview}
+              fetchPriority="high"
+              referrerPolicy="no-referrer"
+            />
           )}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -341,8 +347,8 @@ export function RecipeDetailView({
       )}
 
       {/* Cozinha e categoria → <dl>. Cada par é omitido quando nulo (tela limpa); o <dl> inteiro some sem nenhum.
-          #161: METADADOS/restrições/tags ficam DEPOIS do conteúdo de leitura (foco na receita). */}
-      {hasScalars && (
+          #161: cozinha/categoria, restrições e tags ficam DEPOIS do conteúdo de leitura (foco na receita). */}
+      {hasTaxonomy && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm sm:grid-cols-[repeat(2,auto_1fr)] sm:gap-x-8">
           {cozinhaLabel != null && (
             <>

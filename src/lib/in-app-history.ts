@@ -27,6 +27,15 @@ function pagePath(url: string | null | undefined): string | null {
 }
 
 /**
+ * Uma entrada nascida de um clique em âncora (`#...`) não tem o estado do router do Next, que ignora o
+ * `popstate` dela: a URL mudaria e a tela não. Recua até a entrada da mesma página que o router criou.
+ */
+function withState(urls: readonly (string | null)[], i: number): number {
+  while (i > 0 && urls[i]?.includes('#') && urls[i - 1]?.split('#')[0] === urls[i]?.split('#')[0]) i--
+  return i
+}
+
+/**
  * Quantas entradas voltar a partir de `index`, ou `null` quando não há tela anterior que sirva. Pula as
  * telas de entrar na conta e as entradas da PRÓPRIA página (âncora de passo, `?original=1`, o mesmo detalhe
  * depois do login).
@@ -37,7 +46,7 @@ export function stepsBackInApp(urls: readonly (string | null)[], index: number):
   for (let i = index - 1; i >= 0; i--) {
     const path = pagePath(urls[i])
     if (path == null) return null
-    if (path !== current && !AUTH_PATHS.has(path)) return index - i
+    if (path !== current && !AUTH_PATHS.has(path)) return index - withState(urls, i)
   }
   return null
 }

@@ -12,7 +12,7 @@
  *  - quando o render do servidor lança antes de enviar qualquer HTML, por exemplo o 404 e o 500 da página
  *    da receita, que fica fora de `loading.tsx` para responder com status de verdade (handoff 71). O Next
  *    manda um shell vazio e o client monta tudo;
- *  - num erro de hidratação sem Suspense acima, em que o React refaz o documento inteiro.
+ *  - num erro de hidratação sem Suspense/Activity acima, em que o React refaz o documento inteiro.
  *
  * `useLayoutEffect`: aplica antes da pintura. O `ThemeToggle` acompanha a troca pelo `MutationObserver`.
  */

@@ -468,7 +468,7 @@ describe('RecipeDetailView (#57)', () => {
     const aumentar = screen.getByRole('button', { name: M.detalhe.porcoesAumentar })
     for (let i = 0; i < 4; i++) await user.click(aumentar)
     // A linha do topo e o contador do escalador mostram o MESMO número.
-    expect(screen.getAllByText('8').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('8')).toHaveLength(2)
     expect(document.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('Porções: 8')
 
     // Nav in-place pra OUTRA receita (id diferente, porcoes=6): sem `key={view.id}` NO PROVIDER
@@ -571,8 +571,22 @@ describe('RecipeDetailView — linha de tempo/porções/dificuldade e capa', () 
     expect(dt.nextElementSibling?.textContent).toBe('5')
   })
 
+  it('rendimento salvo com o provider montado: o ajuste volta ao novo original', async () => {
+    const user = userEvent.setup()
+    const antes = baseView({ porcoes: 4 })
+    const { rerender } = render(withScale(antes, <RecipeDetailView view={antes} m={M} locale="pt-BR" />))
+    await user.click(screen.getByRole('button', { name: M.detalhe.porcoesAumentar }))
+    const depois = baseView({ porcoes: 6 })
+    rerender(withScale(depois, <RecipeDetailView view={depois} m={M} locale="pt-BR" />))
+    expect(document.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('Porções: 6')
+  })
+
   it('capa: prioridade alta e, com derivados, o thumb como prévia', () => {
-    renderView(baseView({ imageUrl: thumb, imageSrcSet: `${thumb} 400w, ${detail} 1280w` }))
+    const original = 'https://blob.example/original.png'
+    renderView(baseView({ imageUrl: original, imageSrcSet: `${thumb} 400w, ${detail} 1280w` }))
+    const preload = document.querySelector('link[rel="preload"][as="image"]')
+    expect(preload?.getAttribute('href')).toBe(thumb)
+    expect(preload?.getAttribute('referrerpolicy')).toBe('no-referrer')
     const img = screen.getByRole('img', { name: baseView().name })
     expect(img.getAttribute('fetchpriority')).toBe('high')
     expect(img.style.backgroundImage).toBe(`url("${thumb}")`)

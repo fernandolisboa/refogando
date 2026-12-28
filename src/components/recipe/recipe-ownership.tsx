@@ -20,8 +20,11 @@
  *  - 'error'     → INDETERMINADO (5xx/401/rede/JSON inválido).
  *
  * A view do dono é buscada de novo quando a página relê a receita (`router.refresh()` depois de salvar:
- * a prop `view` muda), senão o "Editar" reabriria com o conteúdo de antes. Um erro nessa releitura mantém
- * a view que já se tinha; um 404 ou um 200 sem `canManage` derrubam a posse.
+ * a prop `view` muda). Um erro nessa releitura mantém a view que já se tinha; um 404 ou um 200 sem
+ * `canManage` derrubam a posse.
+ *
+ * `stale`: a view do dono é anterior ao último salvar ou à última releitura. Enquanto for, o "Editar" fica
+ * desligado, senão o form abriria com o conteúdo de antes e um novo salvar desfaria o anterior.
  *
  * Monte com `key` de id E locale: o estado não pode passar de uma receita (ou idioma) para outra.
  */
@@ -38,6 +41,10 @@ type Resolution = 'idle' | 'owner' | 'not-owner' | 'error'
 type Ownership = {
   /** A view com `canManage` (do servidor no caminho do dono; buscada no público). `null` = não é dono (ou não se sabe). */
   ownerView: RecipeView | null
+  /** `ownerView` está velha: não abrir o form com ela. */
+  stale: boolean
+  /** O form do dono salvou: a view atual passa a ser velha até a próxima chegar. */
+  markSaved: () => void
   resolution: Resolution
   sessionSettled: boolean
   loggedIn: boolean
@@ -64,7 +71,9 @@ export function RecipeOwnershipProvider({
   const sessionSettled = !session.isPending
   const loggedIn = sessionSettled && !session.error && !!session.data
 
-  const [fetched, setFetched] = useState<RecipeView | null>(null)
+  // `from` = a prop `view` para a qual esta view do dono foi buscada.
+  const [fetched, setFetched] = useState<{ owner: RecipeView; from: RecipeView } | null>(null)
+  const [saved, setSaved] = useState<RecipeView | null>(null)
   const [creditoDoAutor, setCreditoDoAutor] = useState<RecipeView['creditoDoAutor']>(undefined)
   const [resolution, setResolution] = useState<Resolution>('idle')
 
@@ -91,7 +100,7 @@ export function RecipeOwnershipProvider({
           // SÓ confia no `canManage` do SERVIDOR (posse imposta pela sessão).
           if (v?.canManage) {
             setCreditoDoAutor(undefined)
-            setFetched(v)
+            setFetched({ owner: v, from: view })
             setResolution('owner')
           } else {
             notOwner(v?.creditoDoAutor) // pública de outro: 200 sem canManage.
@@ -111,12 +120,16 @@ export function RecipeOwnershipProvider({
   }, [serverManaged, loggedIn, view, locale])
 
   // DONO já resolvido = STICKY: um blip transitório da sessão não o joga de volta pro convite "Entrar".
-  const ownerView = serverManaged ? view : resolution === 'owner' ? fetched : null
+  const ownerView = serverManaged ? view : resolution === 'owner' ? (fetched?.owner ?? null) : null
+  const source = serverManaged ? view : (fetched?.from ?? null)
+  const stale = ownerView != null && (source !== view || source === saved)
 
   return (
     <Ctx.Provider
       value={{
         ownerView,
+        stale,
+        markSaved: () => setSaved(source),
         resolution,
         sessionSettled,
         loggedIn,
@@ -139,14 +152,25 @@ export function useRecipeOwnership(): Ownership {
 /** "Editar" do dono no topo da página, ao lado das ações da receita. Só o ícone no celular. */
 export function RecipeOwnerEditButton() {
   const { messages } = useLocale()
-  const { ownerView } = useRecipeOwnership()
+  const { ownerView, stale, markSaved } = useRecipeOwnership()
   if (ownerView == null) return null
   const label = messages.minhasCriacoes.editar
   return (
     <RecipeEditModal
       view={ownerView}
+      onSaved={markSaved}
       trigger={
-        <Button type="button" variant="outline" className="max-sm:size-9 max-sm:px-0" title={label}>
+        // `aria-disabled`, não `disabled`: um botão desabilitado não recebe o foco de volta quando o modal fecha.
+        <Button
+          type="button"
+          variant="outline"
+          className="max-sm:size-9 max-sm:px-0 aria-disabled:opacity-50"
+          title={label}
+          aria-disabled={stale || undefined}
+          onClick={(e) => {
+            if (stale) e.preventDefault()
+          }}
+        >
           <Pencil aria-hidden />
           <span className="max-sm:sr-only">{label}</span>
         </Button>

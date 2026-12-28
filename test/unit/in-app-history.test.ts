@@ -32,3 +32,16 @@ describe('stepsBackInApp (o "Voltar" das telas de detalhe)', () => {
     expect(stepsBackInApp([], 0)).toBeNull()
   })
 })
+
+describe('stepsBackInApp com âncoras', () => {
+  const at = (path: string) => `https://app.example/pt-BR${path}`
+
+  it('não para numa entrada criada por âncora: recua até a que o router criou', () => {
+    const urls = [at('/u/ana'), at('/u/ana#perfil-receitas'), at('/u/ana#conteudo'), at('/recipes/x')]
+    expect(stepsBackInApp(urls, 3)).toBe(3)
+  })
+
+  it('uma entrada com âncora vinda de outra página é o próprio destino', () => {
+    expect(stepsBackInApp([at('/'), at('/guia#passo'), at('/recipes/x')], 2)).toBe(1)
+  })
+})
