@@ -201,7 +201,9 @@ describe('MyRecipesList (#61)', () => {
     const { container } = renderList()
     expect(await screen.findByText('Com foto')).toBeInTheDocument()
 
-    const img = screen.getByRole('img', { name: 'Com foto' })
+    // A foto é decorativa para o leitor de tela: o nome já está no texto do mesmo link.
+    const img = container.querySelector('img')
+    expect(img).toHaveAttribute('alt', '')
     expect(img).toHaveAttribute('src', 'https://blob.example/foto.jpg')
     expect(img).toHaveAttribute('loading', 'lazy') // #462: lista longa — thumb lazy
 

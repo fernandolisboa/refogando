@@ -1,8 +1,8 @@
 'use client'
 /**
  * "Salvos" (#364) — o cliente que lista os SAVES e as COLEÇÕES do dono. Espelha a disciplina de
- * `MyRecipesList`/`DiscoveryFeed` (guard de sessão no client, estados numa live region, cards FORA
- * dela). Consome os route handlers `/api/me/collections` (lista + CRUD), `/api/me/saved` ("Todos")
+ * `MyRecipesList`/`DiscoveryFeed` (guard de sessão no client, carregamento anunciado numa região viva
+ * própria, cards FORA dela). Consome os route handlers `/api/me/collections` (lista + CRUD), `/api/me/saved` ("Todos")
  * e `/api/me/collections/[id]/items` (itens da coleção). O servidor é a verdade; a UI é afordância.
  *
  * ADR-0015: só tokens brand/neutros — âmbar (`aviso-*`) é exclusivo do Aviso de restrição, e
@@ -13,7 +13,8 @@ import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { Image as ImageIcon } from 'lucide-react'
 import { useLocale } from '@/i18n/provider'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -22,6 +23,9 @@ import { recipeDetailPath } from '@/domain/recipe-detail-route'
 import { imageSrcSetProps } from '@/domain/image-variants'
 import { ShoppingListAddBar } from './shopping-list-add-bar'
 import { RecipeLink } from '@/components/recipe/recipe-link'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirmAction } from '@/components/ui/use-confirm-action'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type Summary = { id: string; name: string; createdAt: string; itemCount: number }
 type Selected = 'all' | string // 'all' = "Todos"; senão um collection id
@@ -31,8 +35,8 @@ export function SavedRecipesView() {
   const { locale, messages } = useLocale()
   const m = messages.colecoes
   const mLista = messages.listaDeCompras
-  const session = useSession()
-  const authed = !session.isPending && !session.error && !!session.data
+  const account = useAccountView()
+  const authed = account.view === 'in'
   const pathname = usePathname()
   const returnTo = pathname ?? '/me/saved'
 
@@ -56,12 +60,23 @@ export function SavedRecipesView() {
 
   const abortRef = useRef<AbortController | null>(null)
 
+  const [collectionsError, setCollectionsError] = useState(false)
+  // "Tentar de novo" das receitas: refaz o efeito sem mudar a seleção.
+  const [reload, setReload] = useState(0)
+  const deletion = useConfirmAction<string>()
+  const chipsRef = useRef<HTMLDivElement>(null)
+
   // Carrega/recarrega as coleções (após mutações). Não depende do `selected`.
   const loadCollections = useCallback(async () => {
-    const res = await fetch('/api/me/collections')
-    if (!res.ok) return
-    const body = (await res.json()) as { collections: Summary[] }
-    setCollections(body.collections)
+    try {
+      const res = await fetch('/api/me/collections')
+      if (!res.ok) return setCollectionsError(true)
+      const body = (await res.json()) as { collections: Summary[] }
+      setCollections(body.collections)
+      setCollectionsError(false)
+    } catch {
+      setCollectionsError(true)
+    }
   }, [])
 
   useEffect(() => {
@@ -93,8 +108,10 @@ export function SavedRecipesView() {
       void (async () => {
         try {
           const res = await fetch(url, { signal: controller.signal })
-          if (res.status === 404) {
+          if (res.status === 404 && selected !== 'all') {
+            // A coleção sumiu (apagada em outra aba): volta a "Todos" e tira o chip dela.
             setSelected('all')
+            void loadCollections()
             return
           }
           if (!res.ok) {
@@ -115,7 +132,7 @@ export function SavedRecipesView() {
       clearTimeout(t)
       controller.abort()
     }
-  }, [authed, selected, locale])
+  }, [authed, selected, locale, reload, loadCollections])
 
   // Trocar de aba ("Todos"/coleção) limpa a seleção em curso (fatia E, #530) — a seleção não
   // sobrevive à troca de view, evita "selecionei aqui, adicionei lá" por engano. Deferido (espelha
@@ -181,22 +198,19 @@ export function SavedRecipesView() {
     }
   }
 
-  async function handleDelete(id: string) {
+  async function remove(id: string): Promise<boolean> {
     const res = await fetch(`/api/me/collections/${id}`, { method: 'DELETE' })
-    if (res.ok) {
-      if (selected === id) setSelected('all')
-      await loadCollections()
-    }
+    // 404: já foi apagada (outra aba). Vale como feito.
+    if (!res.ok && res.status !== 404) return false
+    setCollections((prev) => prev.filter((c) => c.id !== id))
+    if (selected === id) setSelected('all')
+    void loadCollections()
+    return true
   }
 
   // ── Guards de sessão ─────────────────────────────────────────────────────────
-  if (session.isPending) {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
+  if (account.view === 'pending') return <LoadingSkeleton label={messages.system.loading} shape="cards" />
+  if (account.view === 'unknown') return <LoadError message={messages.system.error} onRetry={account.retry} />
   if (!authed) {
     return (
       <div className="flex flex-col items-start gap-4">
@@ -214,7 +228,7 @@ export function SavedRecipesView() {
     <div className="flex flex-col gap-8">
       {/* Trilha de coleções: "Todos" + cada coleção. `radiogroup` semântico (seleção única). */}
       <nav aria-label={m.colecoes} className="flex flex-col gap-3">
-        <div role="radiogroup" aria-label={m.colecoes} className="flex flex-wrap gap-2">
+        <div ref={chipsRef} role="radiogroup" aria-label={m.colecoes} className="flex flex-wrap gap-2">
           <SelectorChip
             label={m.todos}
             selected={selected === 'all'}
@@ -234,6 +248,11 @@ export function SavedRecipesView() {
             />
           ))}
         </div>
+
+        {/* Se as receitas também falharam, a nova tentativa de baixo recarrega os dois. */}
+        {collectionsError && status !== 'error' && (
+          <LoadError message={m.erroCarregarColecoes} onRetry={() => void loadCollections()} />
+        )}
 
         {/* Criar nova coleção. */}
         <form onSubmit={handleCreate} className="flex flex-wrap items-start gap-2">
@@ -270,7 +289,7 @@ export function SavedRecipesView() {
           collection={collections.find((c) => c.id === selected)}
           m={m}
           onRename={handleRename}
-          onDelete={handleDelete}
+          onDelete={deletion.ask}
         />
       )}
 
@@ -307,13 +326,13 @@ export function SavedRecipesView() {
         </p>
       )}
 
-      {/* Cards — FORA da live region. */}
+      {/* Cards — FORA da região viva. */}
       {recipes.length > 0 && (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {recipes.map((item) => (
             <li key={item.id} className="relative">
               <Checkbox
-                aria-label={mLista.selecionarReceita.replace('{nome}', item.name)}
+                aria-label={mLista.selecionarReceita.replace('{nome}', () => item.name)}
                 checked={selectedIds.has(item.id)}
                 onCheckedChange={() => toggleSelected(item.id)}
                 onClick={(e) => e.stopPropagation()}
@@ -329,7 +348,8 @@ export function SavedRecipesView() {
                     <img
                       {...imageSrcSetProps(item.imageSrcSet, 'listCard')}
                       src={item.imageUrl}
-                      alt={item.name}
+                      // O nome já está no texto do mesmo link: repetido no alt, o leitor o diria duas vezes.
+                      alt=""
                       referrerPolicy="no-referrer"
                       loading="lazy" // #462: lista longa de salvos — thumb baixa só ao aproximar da viewport
                       className="aspect-video w-full rounded-lg border border-border object-cover"
@@ -369,15 +389,36 @@ export function SavedRecipesView() {
         <p className="text-muted">{selected === 'all' ? m.vazio : m.vazioColecao}</p>
       )}
 
-      {/* Live region: loading/erro. */}
-      <div aria-live="polite" className="text-sm text-muted">
-        {status === 'loading' && <p>{messages.system.loading}</p>}
-        {status === 'error' && (
-          <p role="alert" className="font-medium text-fg">
-            {m.erroCarregar}
-          </p>
-        )}
-      </div>
+      {/* Região viva que PERSISTE: trocar de coleção volta a anunciar o carregamento. */}
+      <p role="status" className="sr-only">
+        {status === 'loading' ? messages.system.loading : ''}
+      </p>
+      {status === 'loading' && <LoadingSkeleton shape="cards" />}
+      {status === 'error' && (
+        <LoadError
+          message={m.erroCarregar}
+          onRetry={() => {
+            setStatus('loading')
+            setReload((n) => n + 1)
+            void loadCollections()
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={deletion.open}
+        onOpenChange={deletion.onOpenChange}
+        title={m.confirmarApagar}
+        description={m.apagarConsequencia}
+        confirmLabel={deletion.failed ? messages.system.retry : m.apagarConfirmar}
+        cancelLabel={m.cancelar}
+        onConfirm={() => void deletion.run(remove)}
+        destructive
+        pending={deletion.pending}
+        pendingLabel={m.apagando}
+        error={deletion.failed ? m.erroApagar : null}
+        fallbackFocus={() => chipsRef.current?.querySelector<HTMLElement>('[role="radio"]') ?? null}
+      />
     </div>
   )
 }
@@ -519,9 +560,7 @@ function CollectionActions({
       <Button
         type="button"
         variant="ghost"
-        onClick={() => {
-          if (window.confirm(m.confirmarApagar)) onDelete(collection.id)
-        }}
+        onClick={() => onDelete(collection.id)}
       >
         {m.apagar}
       </Button>

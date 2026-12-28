@@ -147,7 +147,8 @@ export function MyRecipesList() {
                       <img
                         {...imageSrcSetProps(item.imageSrcSet, 'listCard')}
                         src={item.imageUrl}
-                        alt={item.name}
+                        // O nome já está no texto do mesmo link: repetido no alt, o leitor o diria duas vezes.
+                        alt=""
                         referrerPolicy="no-referrer"
                         loading="lazy" // #462: feed infinito — thumb abaixo da dobra baixa só ao aproximar
                         className="aspect-video w-full rounded-lg border border-border object-cover"

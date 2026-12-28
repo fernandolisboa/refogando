@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
@@ -244,5 +244,89 @@ describe('SavedRecipesView — selos de IA nos cards (#618)', () => {
     expect(await screen.findByText('Texto da IA')).toBeInTheDocument()
     expect(screen.getAllByText(ptBR.busca.textoSeloIa)).toHaveLength(1)
     expect(screen.getAllByText(ptBR.busca.imagemSeloIa)).toHaveLength(1)
+  })
+})
+
+describe('SavedRecipesView — falhas e confirmação (revisão geral E1, E2, E4, A5)', () => {
+  const C = ptBR.colecoes
+  const COLLECTION = { id: 'c-1', name: 'Doces', createdAt: '2026-06-18T00:00:00.000Z', itemCount: 1 }
+  const json = (status: number, body: unknown = {}) =>
+    ({ ok: status < 300, status, json: async () => body }) as Response
+
+  /** Rotas desta tela; `del`, `collections` e `saved` respondem a fila (a última se repete). */
+  function mockRoutes(queues: { collections?: number[]; saved?: number[]; del?: number[]; items?: number[] } = {}) {
+    const next = (queue: number[] | undefined, fallback = 200) =>
+      !queue ? fallback : queue.length > 1 ? queue.shift()! : queue[0]!
+    let collections = [COLLECTION]
+    const impl = vi.fn(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const url = String(input)
+      const recipes = [item({ name: 'Bolo', imageUrl: 'https://blob.example/b.jpg' })]
+      if (init?.method === 'DELETE') {
+        const status = next(queues.del)
+        if (status === 200) collections = []
+        return json(status)
+      }
+      if (url.includes('/items')) return json(next(queues.items), { recipes })
+      if (url.includes('/api/me/saved')) return json(next(queues.saved), { recipes })
+      return json(next(queues.collections), { collections })
+    })
+    vi.stubGlobal('fetch', impl)
+    sessionState = authed()
+    return impl
+  }
+
+  async function openDelete(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('radio', { name: /Doces/ }))
+    await user.click(await screen.findByRole('button', { name: C.apagar }))
+    return screen.getByRole('alertdialog')
+  }
+
+  it('a foto não repete o nome que o link já diz', async () => {
+    mockRoutes()
+    renderView()
+    expect(await screen.findByRole('link', { name: 'Bolo' })).toBeInTheDocument()
+    expect(document.querySelector('img')).toHaveAttribute('alt', '')
+  })
+
+  it('apagar coleção: confirma, volta a "Todos" e o foco vai para lá', async () => {
+    const user = userEvent.setup()
+    mockRoutes()
+    renderView()
+    const dialog = await openDelete(user)
+    expect(dialog).toHaveTextContent(C.apagarConsequencia)
+    await user.click(within(dialog).getByRole('button', { name: C.apagarConfirmar }))
+    await waitFor(() => expect(screen.queryByRole('radio', { name: /Doces/ })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('radio', { name: C.todos })).toHaveFocus())
+  })
+
+  it('apagar coleção falha: o diálogo diz, e tentar de novo apaga', async () => {
+    const user = userEvent.setup()
+    mockRoutes({ del: [500, 200] })
+    renderView()
+    const dialog = await openDelete(user)
+    await user.click(within(dialog).getByRole('button', { name: C.apagarConfirmar }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(C.erroApagar)
+    await user.click(within(dialog).getByRole('button', { name: ptBR.system.retry }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(screen.queryByRole('radio', { name: /Doces/ })).not.toBeInTheDocument()
+  })
+
+  it('coleções que não carregam: erro visível e tentar de novo', async () => {
+    const user = userEvent.setup()
+    mockRoutes({ collections: [500, 200] })
+    renderView()
+    expect(await screen.findByRole('alert')).toHaveTextContent(C.erroCarregarColecoes)
+    await user.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(await screen.findByRole('radio', { name: /Doces/ })).toBeInTheDocument()
+    expect(screen.queryByText(C.erroCarregarColecoes)).not.toBeInTheDocument()
+  })
+
+  it('receitas que não carregam: tentar de novo refaz a busca', async () => {
+    const user = userEvent.setup()
+    mockRoutes({ saved: [500, 200] })
+    renderView()
+    expect(await screen.findByText(C.erroCarregar)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(await screen.findByRole('link', { name: 'Bolo' })).toBeInTheDocument()
   })
 })
