@@ -42,8 +42,5 @@ osv-scanner 2.7.0, trivy 0.76.1 (todos em `~/.local/bin`, com checksum conferido
 
 ## Riscos aceitos (revisar a cada rodada)
 
-- better-auth 1.6.16: os advisories GHSA-965c, -r4xp, -q84f e -qq9h dependem de plugins que o app não usa. A 1.6.17+
-  traz GHSA-44jh, que afeta o app (rate limit no Postgres), e a 1.7.x exige migrar `session.impersonatedBy`
-  (REPORT L-1).
 - Advisories só de ferramentas de dev (vite, esbuild, source-map-js…) (REPORT L-15). O undici 7 é de produção
   (`src/server/import/web-fetch.ts`), declarado no `package.json`: advisory nele não é risco aceito.

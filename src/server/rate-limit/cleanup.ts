@@ -4,8 +4,8 @@ import { rateLimit } from '@/db/schema'
 
 /**
  * Limpeza da tabela `rate_limit` (#449, hardening pós-merge) — o Better Auth PERSISTE um contador por
- * chave (`storage:'database'`) mas NUNCA o expurga: cada IP/rota vira uma linha permanente, então a tabela
- * cresce de forma ilimitada com o tempo (e cada chave de IP forjável do abuso, antes do fix da fonte de IP,
+ * chave (`storage:'database'`) e só o expurga de carona (a 1.7 apaga as linhas vencidas quando uma janela
+ * reinicia; a 1.6 nunca apagava): sem esta limpeza, nada garante o prazo, e a tabela cresceria com o tempo (e cada chave de IP forjável do abuso, antes do fix da fonte de IP,
  * inchava ainda mais). Uma linha só é SIGNIFICATIVA dentro da sua janela; passada a janela, o Better Auth
  * a trata como zerada de qualquer forma. Este módulo apaga as linhas cuja última requisição é MAIS ANTIGA
  * que a maior janela configurada (com folga), limitando o crescimento sem afetar nenhum contador ativo.

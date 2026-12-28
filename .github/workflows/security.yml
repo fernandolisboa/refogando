@@ -79,7 +79,7 @@ jobs:
 
       - name: osv-scanner (lockfile, report-only)
         # Só o lockfile da raiz. NÃO bloqueia ainda: sobram advisories de ferramentas de dev (vite, esbuild…,
-        # relatório L-15) e os da better-auth 1.6 que dependem de plugins que o app não usa (L-1). Quando a
+        # relatório L-15). Quando a
         # lista zerar (ou ganhar um osv-scanner.toml com cada exceção justificada), tirar o
         # `continue-on-error` e passar a reprovar.
         continue-on-error: true

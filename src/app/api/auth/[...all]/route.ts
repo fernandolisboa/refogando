@@ -2,8 +2,8 @@ import { toNextJsHandler } from 'better-auth/next-js'
 import { getAuth } from '@/lib/auth'
 
 /**
- * Catch-all do Better Auth (issue #5, ADR-0010): sign-up/in/out, sessão, OAuth, e os
- * endpoints do plugin admin. Route handlers, NÃO Server Actions (D2 — sem nextCookies).
+ * Catch-all do Better Auth (issue #5, ADR-0010): sign-up/in/out, sessão e OAuth. Os
+ * endpoints do plugin admin (`/admin/*`) respondem 404 por aqui (hook `before` de `src/lib/auth.ts`). Route handlers, NÃO Server Actions (D2 — sem nextCookies).
  * Node runtime (a lib não roda em edge): NÃO declarar `export const runtime = 'edge'`.
  *
  * CRÍTICO (E1): NÃO montar `toNextJsHandler(getAuth())` no top-level do módulo — isso

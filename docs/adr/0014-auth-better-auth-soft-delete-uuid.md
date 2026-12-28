@@ -22,6 +22,8 @@ A autenticação usa **Better Auth** com adapter Drizzle, route handlers (`toNex
 
 **Versão fixada: `better-auth@1.6.16`** — a estável mais nova **instalável neste ambiente** (o registry tem um corte antes de 2026-06-11). A `1.6.18` (2026-06-12) é **equivalente em API** (mesma superfície de adapter Drizzle, plugin `admin`, `testUtils`, `generateId`) e pode ser bumpada em produção quando disponível. Alinha com a política "última estável disponível" (ADR-0010): pinar a mais nova que de fato instala, não uma defasada. Os dois CVEs de 2026 (plugin `apiKey`; plugin `oauth-provider`) estão em plugins que **não** usamos — a superfície email+senha+sessão+papéis+social é segura. `testUtils` entra só em teste.
 
+> **2026-12-28:** a versão fixada passou a `better-auth@1.7.32`. A 1.7 exige a coluna `session.impersonatedBy` (migração 0090) e confere o schema Drizzle em runtime; os endpoints `/admin/*` do plugin são fechados por HTTP (ADR-0011).
+
 ## Opções consideradas
 
 - **Better Auth (escolhida).** Agnóstico de framework, plugin `admin` pronto para papéis, sem dependência de Server Actions (ADR-0010), peer-compat com a stack.
