@@ -61,6 +61,10 @@ export function buildImageSrcSet(image: {
  * fallback sem derivados). `test/unit/image-variants.test.ts` confere essa regra e o `sizes` de cada slot.
  * Errar o `sizes` para mais só faz o navegador escolher o derivado maior; o layout não muda (é o CSS que
  * manda). Mudou a classe de largura de um card? Ajuste o slot dele aqui.
+ *
+ * Exceção deliberada, a grade das semelhantes: o card vai de ~106 a ~270 px, mas o `sizes` declara 128 px
+ * para pedir sempre o thumb até DPR 3 (o detail custava de 90 a 137 KB por card). A ampliação no pior caso
+ * não aparece numa foto de card.
  */
 export const IMAGE_SLOTS = {
   /** Capa do detalhe: largura toda do contêiner `reading`. */
@@ -71,13 +75,10 @@ export const IMAGE_SLOTS = {
   /** `RecipeResultItem` em lista (feed, Busca, Seguindo, perfil, receita da semana): `w-32 sm:w-36`. */
   resultList: { sizes: '(min-width: 40rem) 9rem, 8rem', thumb: true },
   /**
-   * `RecipeResultItem` em grade (semelhantes: `grid-cols-2 sm:grid-cols-4 gap-4` no `reading`), dentro
-   * do `li` com `p-3` e borda de 1 px (26 px a menos que a célula). Chega a ~270 px num celular deitado.
+   * `RecipeResultItem` em grade (semelhantes: `grid-cols-2 sm:grid-cols-4 gap-4` no `reading`). O `sizes`
+   * é um teto, não a largura real (ver a exceção acima).
    */
-  resultGrid: {
-    sizes: '(min-width: 52rem) 158px, (min-width: 40rem) calc(25vw - 50px), calc(50vw - 50px)',
-    thumb: false,
-  },
+  resultGrid: { sizes: '8rem', thumb: true },
   /** Card de Minhas criações / Salvos: `grid-cols-1 sm:grid-cols-2 gap-4`, card com `p-4` e borda. */
   listCard: {
     sizes: '(min-width: 52rem) 350px, (min-width: 40rem) calc(50vw - 66px), calc(100vw - 66px)',
@@ -110,4 +111,16 @@ export function imageSrcSetProps(
         .filter((c) => !c.endsWith(` ${IMAGE_THUMB_WIDTH}w`))
         .join(', ')
   return candidates ? { srcSet: candidates, sizes } : {}
+}
+
+/**
+ * URL do thumb dentro de um `srcset` de `buildImageSrcSet` (a prévia da capa do detalhe). `undefined` sem
+ * derivados.
+ */
+export function thumbFromSrcSet(srcSet: string | undefined): string | undefined {
+  const suffix = ` ${IMAGE_THUMB_WIDTH}w`
+  return srcSet
+    ?.split(', ')
+    .find((c) => c.endsWith(suffix))
+    ?.slice(0, -suffix.length)
 }

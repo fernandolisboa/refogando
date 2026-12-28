@@ -197,11 +197,13 @@ function CookModeOverlay({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-4">
+      {/* No celular os dois dividem a largura e o rótulo pode quebrar em duas linhas: lado a lado em tamanho
+          fixo eles passavam de 320 px e o "Próximo passo" saía da tela. */}
+      <div className="flex items-stretch justify-between gap-3 sm:gap-4">
         <Button
           type="button"
           variant="outline"
-          className="h-12 px-6 text-base"
+          className="h-auto min-h-12 flex-1 whitespace-normal px-3 py-2 text-base leading-tight sm:flex-none sm:px-6"
           onClick={() => goTo(stepIndex - 1)}
           disabled={stepIndex === 0}
         >
@@ -210,7 +212,7 @@ function CookModeOverlay({
         {/* Checkmark discreto no botão "Próximo" quando o passo corrente já foi marcado feito. */}
         <Button
           type="button"
-          className="h-12 px-6 text-base"
+          className="h-auto min-h-12 flex-1 whitespace-normal px-3 py-2 text-base leading-tight sm:flex-none sm:px-6"
           onClick={() => goTo(stepIndex + 1)}
           disabled={stepIndex >= total - 1}
         >

@@ -140,8 +140,8 @@ export function RecipeResultItem({
       {imageUrl != null ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          // Achado I (0077): `srcSet`/`sizes` dos derivados WebP para o slot do layout (lista: thumb;
-          // grade: só o detail, ver `IMAGE_SLOTS`). Sem derivados ⇒ só o `src` original.
+          // Achado I (0077): `srcSet`/`sizes` dos derivados WebP para o slot do layout (lista: thumb ou detail, pelo
+          // `sizes`; grade: o thumb, ver `IMAGE_SLOTS`). Sem derivados ⇒ só o `src` original.
           {...imageSrcSetProps(imageSrcSet, layout === 'grid' ? 'resultGrid' : 'resultList')}
           src={imageUrl}
           alt={displayedTitle}

@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { IngredientView } from '@/domain/recipe-read'
@@ -42,6 +43,7 @@ export function RecipePortionScaler({
   locale: string
 }) {
   const { porcoes, factor, setPorcoes } = usePortionScale()
+  const labelId = useId()
 
   const lines = [...ingredients]
     .sort((a, b) => a.ordem - b.ordem)
@@ -55,7 +57,12 @@ export function RecipePortionScaler({
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-xl font-semibold text-fg">{m.detalhe.ingredientes}</h2>
-        <div className="flex items-center gap-2 text-sm text-fg">
+        <div role="group" aria-labelledby={labelId} className="flex items-center gap-2 text-sm text-fg">
+          {/* Rótulo visível: só o número entre os botões não dizia o que se ajustava. `aria-hidden` porque
+              ele já nomeia o grupo e o valor anunciado abaixo repete a palavra. */}
+          <span id={labelId} aria-hidden="true" className="font-medium text-muted">
+            {m.detalhe.porcoes}
+          </span>
           <Button
             type="button"
             variant="outline"
@@ -68,7 +75,7 @@ export function RecipePortionScaler({
           </Button>
           {/* `aria-live="polite"` anuncia a MUDANÇA sem reler a lista inteira de ingredientes a
               cada clique. `sr-only` prefixa "Porções" no texto lido (leitor de tela senão só
-              ecoa o número cru, ex. "8", sem contexto) — o rótulo VISÍVEL continua só o número. */}
+              ecoa o número cru, ex. "8", sem contexto) — o rótulo visível fica antes dos botões. */}
           <span aria-live="polite" className="min-w-[3ch] text-center font-medium tabular-nums">
             <span className="sr-only">{m.detalhe.porcoes}: </span>
             {porcoes}

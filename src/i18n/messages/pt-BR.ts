@@ -282,6 +282,8 @@ export const ptBR = {
     // fim dos resultados. Ambos voltam à busca depois do login.
     webEntrarBotao: 'Entrar para buscar',
     webEntrarCta: 'Não achou? Entre para buscar na web',
+    webCriarContaBotao: 'Criar conta para buscar',
+    webManualErro: 'Não deu para buscar na web agora.',
     // Selo de proveniência da receita IMPORTADA da web (#169, ADR-0019) — distinto de Catálogo/
     // Comunidade. Aparece no detalhe da importada (que é privada e creditada à fonte).
     seloImportada: 'Importada da web',

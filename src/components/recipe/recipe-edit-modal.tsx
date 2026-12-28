@@ -31,7 +31,7 @@
  * pedem confirmação antes de descartar. Os diálogos do form (apagar / editar pública) e o de descarte
  * empilham sobre este Sheet: o Escape fecha só o de cima.
  */
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { useDiscardGuard } from '@/components/discard-guard'
 import { Button } from '@/components/ui/button'
@@ -56,10 +56,16 @@ export function RecipeEditModal({
   view,
   mode = 'own',
   locale,
+  trigger,
+  onSaved,
 }: {
   view: RecipeView
   mode?: 'own' | 'derive'
   locale?: string
+  /** Botão que abre o modal, no lugar do padrão (ex.: o "Editar" compacto do topo do detalhe). */
+  trigger?: ReactElement
+  /** Chamado quando o form salva (além de o modal fechar). */
+  onSaved?: () => void
 }) {
   const { messages } = useLocale()
   const m = messages.edicaoPropria
@@ -74,9 +80,11 @@ export function RecipeEditModal({
     <>
       <Sheet open={open} onOpenChange={(next) => (next ? setOpen(true) : fechar())}>
         <SheetTrigger asChild>
-          <Button type="button">
-            {isDerive ? messages.minhasCriacoes.criarMinhaVersao : messages.minhasCriacoes.editar}
-          </Button>
+          {trigger ?? (
+            <Button type="button">
+              {isDerive ? messages.minhasCriacoes.criarMinhaVersao : messages.minhasCriacoes.editar}
+            </Button>
+          )}
         </SheetTrigger>
         <SheetContent side="center" closeLabel={m.modalFechar}>
           <SheetHeader>
@@ -89,7 +97,10 @@ export function RecipeEditModal({
             view={view}
             mode={mode}
             locale={locale}
-            onSaved={() => setOpen(false)}
+            onSaved={() => {
+              setOpen(false)
+              onSaved?.()
+            }}
             onCancel={fechar}
             onDirtyChange={setDirty}
             onBusyChange={setBusy}

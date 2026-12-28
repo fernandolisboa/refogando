@@ -4,10 +4,10 @@
  * rota JÁ resolveu, QUAIS blocos de ação mostrar. Espelha o gate do servidor (NUNCA re-deriva
  * ownership no cliente):
  *
- *  - DONO (`view.canManage`): bloco de gestão = Editar/Apagar (`RecipeEditModal`, #192) + Regenerar
- *    (`LineageVersionControls`, SÓ p/ Receita de IA `ai_*`) + o diff da derivada
- *    (`RecipeDiffView`, quando `view.derivedDiff` chega — owner-gated pelo servidor) com a nota
- *    de vínculo perdido. A Visibilidade (#59) continua na PAGE (irmã desta).
+ *  - DONO (`view.canManage`): bloco de gestão = Regenerar (`LineageVersionControls`, SÓ p/ Receita de
+ *    IA `ai_*`) + o diff da derivada (`RecipeDiffView`, quando `view.derivedDiff` chega — owner-gated
+ *    pelo servidor) com a nota de vínculo perdido. "Editar"/Apagar (#192) ficam no topo da página
+ *    (`RecipeOwnerEditButton`); a Visibilidade (#59) mora na PAGE.
  *  - NÃO-DONO (catálogo / pública de outra pessoa): "Criar minha versão" — #196/ADR-0021 abre o
  *    MESMO modal compartilhado (`RecipeEditModal mode="derive"`), prefilled da base; o Salvar
  *    DERIVA (POST /derive — a base nunca é mutada) e navega pra nova Receita (sua, privada).
@@ -35,10 +35,16 @@ import { RecipeEditModal } from './recipe-edit-modal'
 import { RecipeCloneButton } from './recipe-clone-button'
 import { LineageVersionControls } from './lineage-version-controls'
 import { RecipeDiffView } from './recipe-diff-view'
-import { ClearAttributionButton } from './clear-attribution-button'
+import { ClearAttributionButton, canClearAttribution } from './clear-attribution-button'
 import { RecipeReportButton } from './recipe-report-button'
 
-export function RecipeDetailActions({ view, locale }: { view: RecipeView; locale: string }) {
+export function RecipeDetailActions({
+  view,
+  locale,
+}: {
+  view: RecipeView
+  locale: string
+}) {
   const { messages } = useLocale()
   const session = useSession()
   const authed = !session.isPending && !session.error && !!session.data
@@ -52,17 +58,13 @@ export function RecipeDetailActions({ view, locale }: { view: RecipeView; locale
     // por `classifySection`, que só separa catálogo de comunidade): catalog/user_edited NÃO são
     // regeneráveis (ADR-0013).
     const isAi = isAiOrigin(view.origin)
+    if (!view.derivedDiff && !isAi && !canClearAttribution(view)) return null
     return (
       <div className="flex flex-col gap-6">
         {/* Diff da derivada (owner-gated pelo servidor: derivedDiff só chega pro dono). */}
         {view.derivedDiff && (
           <RecipeDiffView diff={view.derivedDiff} vinculoPerdido={view.vinculoPerdido} />
         )}
-        {/* #192/ADR-0021: editar a própria Receita é IN-PLACE num MODAL centrado (a tela de
-            detalhe é só-leitura), não mais um form inline. O Apagar acompanha dentro do modal. */}
-        <div>
-          <RecipeEditModal view={view} />
-        </div>
         {isAi && <LineageVersionControls recipeId={view.id} />}
         {/* #272 (LGPD): só aparece p/ importada da web com nome de fonte humano (self-gating). */}
         <ClearAttributionButton view={view} />
