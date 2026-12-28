@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach, type MockInstance } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
@@ -164,8 +164,10 @@ describe('SearchExperience como home-Descoberta (#236)', () => {
     historyReplace.mockClear() // a semeadura acima é do teste, não um reflexo da Busca
     renderHome({ initialFeed: [feedItem('r1', 'Feijoada Seeded')], initialNextCursor: null })
 
-    // O termo chega na pílula e a busca roda com ele (sem a pessoa redigitar).
-    expect(await screen.findByRole('searchbox')).toHaveValue('feijoada')
+    // O termo chega na pílula e a busca roda com ele (sem a pessoa redigitar). A semeadura vem um tick
+    // depois da montagem, e a pílula já existe antes dela: espera o VALOR, não o campo.
+    const box = screen.getByRole('searchbox')
+    await waitFor(() => expect(box).toHaveValue('feijoada'))
     await screen.findByText('Resultado')
     const searched = fetchMock.mock.calls.map((c) => String(c[0]))
     expect(searched.some((u) => u.includes('q=feijoada'))).toBe(true)
