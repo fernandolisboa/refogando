@@ -50,6 +50,23 @@ import { Label } from '@/components/ui/label'
 
 type Mode = 'sign-in' | 'sign-up'
 
+type FieldErrors = {
+  name?: 'faltaNome'
+  email?: 'faltaEmail' | 'emailInvalido'
+  password?: 'faltaSenha'
+}
+
+/** Erro de UM campo, ligado ao input por `aria-describedby`; o foco vai ao primeiro campo com erro. */
+function FieldError({ id, errorKey }: { id: string; errorKey?: NonNullable<FieldErrors[keyof FieldErrors]> }) {
+  const { messages } = useLocale()
+  if (!errorKey) return null
+  return (
+    <p id={id} className="text-sm font-medium text-fg">
+      {messages.auth[errorKey]}
+    </p>
+  )
+}
+
 /** Contexto de erro do cliente Better Auth (better-fetch); `status`/`code` vêm do intersect
  * `Record<string, any>`, então são lidos como campos dinâmicos. */
 type AuthErrorCtx = { error: AuthError & Record<string, unknown> }
@@ -76,12 +93,12 @@ export function AuthForm({
   const { locale, messages } = useLocale()
   const router = useRouter()
   const isSignUp = mode === 'sign-up'
-  // Re-sanitiza por garantia (a page já passou pela guarda anti open-redirect). Email → push; Google →
+  // Re-sanitiza por garantia (a page já passou pela guarda anti open-redirect). Email → replace; Google →
   // callbackURL do OAuth. '/' preserva o comportamento anterior quando não há returnTo.
   const dest = safeInternalPath(returnTo)
   // #602: o `callbackURL` que vai ao Better Auth (Google, link de confirmação) sai SEM o `#…`: o originCheck dele
   // recusa um caminho com fragmento (403 INVALID_CALLBACK_URL), e o "entrar de novo para excluir a conta" volta a
-  // `/me/profile#seus-dados`. Só a navegação do login por senha (`router.push(dest)`) leva o fragmento.
+  // `/me/profile#seus-dados`. Só a navegação do login por senha (`router.replace(dest)`) leva o fragmento.
   // ADR-0061: os destinos saem com o locale desta tela (senão o redirect do proxy escolhe o idioma pelo cookie e quem
   // entra pela `/en-US/sign-in` com cookie pt cai em `/pt-BR/...`).
   const callbackDest = localizeHref(locale, dest.split('#')[0] || '/')
@@ -95,6 +112,11 @@ export function AuthForm({
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [errorKey, setErrorKey] = useState<AuthErrorKey | null>(null)
+  // Review geral E7: o que falta, dito campo a campo. O formulário é `noValidate`, então sem isto o envio vazio ia
+  // ao servidor e voltava como "Não foi possível concluir". As regras (ex.: tamanho da senha) seguem no servidor.
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const clearFieldError = (field: keyof FieldErrors) =>
+    setFieldErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev))
   // #470: email para o qual o cadastro "enviou" o link — non-null troca o formulário pela tela "confira seu email".
   const [sentTo, setSentTo] = useState<string | null>(null)
 
@@ -132,7 +154,7 @@ export function AuthForm({
   )
 
   // Entrar como OUTRA conta estando logado troca a sessão: o SessionLossGuard recarregaria a tela de login
-  // por cima do `router.push(dest)`. Segura do envio até sair desta tela (desmontar) ou o pedido não navegar;
+  // por cima do `router.replace(dest)`. Segura do envio até sair desta tela (desmontar) ou o pedido não navegar;
   // ao soltar, uma troca vista no meio recarrega o destino, limpando o estado da conta anterior.
   const releaseRef = useRef<(() => void) | null>(null)
   useEffect(
@@ -145,8 +167,21 @@ export function AuthForm({
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setSubmitting(true)
     setErrorKey(null)
+    const form = e.currentTarget
+    const missing: FieldErrors = {}
+    if (isSignUp && !name.trim()) missing.name = 'faltaNome'
+    const emailInput = form.elements.namedItem('email') as HTMLInputElement
+    if (!email.trim()) missing.email = 'faltaEmail'
+    else if (emailInput.validity.typeMismatch) missing.email = 'emailInvalido'
+    if (!password) missing.password = 'faltaSenha'
+    setFieldErrors(missing)
+    const first = (['name', 'email', 'password'] as const).find((field) => missing[field])
+    if (first) {
+      ;(form.elements.namedItem(first) as HTMLInputElement).focus()
+      return
+    }
+    setSubmitting(true)
     releaseRef.current?.()
     releaseRef.current = holdSessionLossReload()
     let navigating = false
@@ -155,11 +190,12 @@ export function AuthForm({
         setErrorKey(mapAuthError(ctx.error))
       }
       // Navega só no onSuccess (depois do ciclo completo) — evita flash de "Entrar"
-      // pós-login. refresh() revalida a sessão da chrome; push('/') leva pra Busca (home).
+      // pós-login. refresh() revalida a sessão da chrome; replace('/') leva pra Busca (home).
       const enter = () => {
         navigating = true
         router.refresh()
-        router.push(localizeHref(locale, dest))
+        // `replace`: a tela de entrar manda quem já entrou ao destino, então ela não fica no histórico.
+        router.replace(localizeHref(locale, dest))
       }
       if (isSignUp) {
         // #470: com a confirmação de email ligada no servidor (e-mail de conta configurado), o cadastro NÃO
@@ -276,8 +312,14 @@ export function AuthForm({
               autoFocus
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value)
+                clearFieldError('name')
+              }}
+              aria-invalid={fieldErrors.name != null}
+              aria-describedby={fieldErrors.name != null ? 'auth-name-error' : undefined}
             />
+            <FieldError id="auth-name-error" errorKey={fieldErrors.name} />
           </div>
         )}
 
@@ -291,10 +333,16 @@ export function AuthForm({
             autoFocus={!isSignUp}
             required
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            aria-invalid={errorKey != null}
-            aria-describedby={errorKey != null ? 'auth-error' : undefined}
+            onChange={(e) => {
+              setEmail(e.target.value)
+              clearFieldError('email')
+            }}
+            aria-invalid={errorKey != null || fieldErrors.email != null}
+            aria-describedby={
+              fieldErrors.email != null ? 'auth-email-error' : errorKey != null ? 'auth-error' : undefined
+            }
           />
+          <FieldError id="auth-email-error" errorKey={fieldErrors.email} />
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -307,12 +355,22 @@ export function AuthForm({
             required
             minLength={isSignUp ? 8 : undefined}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            aria-invalid={errorKey != null}
+            onChange={(e) => {
+              setPassword(e.target.value)
+              clearFieldError('password')
+            }}
+            aria-invalid={errorKey != null || fieldErrors.password != null}
             aria-describedby={
-              isSignUp ? 'auth-password-hint' : errorKey != null ? 'auth-error' : undefined
+              fieldErrors.password != null
+                ? 'auth-password-error'
+                : isSignUp
+                  ? 'auth-password-hint'
+                  : errorKey != null
+                    ? 'auth-error'
+                    : undefined
             }
           />
+          <FieldError id="auth-password-error" errorKey={fieldErrors.password} />
           {isSignUp && (
             <p id="auth-password-hint" className="text-sm text-muted">
               {messages.auth.senhaDica}

@@ -52,6 +52,7 @@ export const enUS: Messages = {
     editarPerfil: 'Edit profile',
     // Mobile menu (#163): accessible labels for the hamburger trigger and the drawer title.
     abrirMenu: 'Open menu',
+    abrirMenuComAviso: 'Open menu (new notification)',
     fecharMenu: 'Close menu',
     menu: 'Menu',
     menuDescricao: 'Site navigation and account',
@@ -114,6 +115,7 @@ export const enUS: Messages = {
     loading: 'Loading…',
     error: 'Something went wrong.',
     notFound: 'Not found.',
+    paginaNaoEncontrada: 'Page not found',
     retry: 'Try again',
   },
   // Aviso de restrição (#7): mesma substância traduzida (ADR-0001), não byte-idêntica.
@@ -174,7 +176,7 @@ export const enUS: Messages = {
     titulo: 'Discover recipes',
     // #5: sr-only label of the search <input> (the field's purpose, separate from the <h1>/SEO title).
     buscarLabel: 'Search recipes',
-    placeholder: 'Search dishes, ingredients, styles…',
+    placeholder: 'Dish, ingredient or style…',
     buscar: 'Search',
     // #5: sr-only label of the × button that clears the term (the pill hides the native × of search inputs).
     limparBusca: 'Clear search',
@@ -557,6 +559,10 @@ export const enUS: Messages = {
     erroCredencialInvalida: 'Wrong email or password.',
     erroEmailEmUso: 'This email is already registered.',
     erroSenhaCurta: 'Password must be at least 8 characters.',
+    faltaNome: 'Enter your name.',
+    faltaEmail: 'Enter your email.',
+    emailInvalido: 'Enter a valid email, like name@example.com.',
+    faltaSenha: 'Enter your password.',
     erroRede: 'Could not connect. Please try again.',
     erroGenerico: 'Could not complete. Please try again.',
     // Forgot password (#469). The confirmation is NEUTRAL on purpose: it never says whether the email has an account.
@@ -2087,7 +2093,7 @@ export const enUS: Messages = {
   // Changed collected data, purpose, provider, retention or logs? The SAME PR updates this section (new line in
   // `s10Historico` + footer) and `docs/legal/registro-de-operacoes.md` (CLAUDE.md, "Privacidade").
   privacidade: {
-    metaTitulo: 'Privacy Policy — Refogando',
+    metaTitulo: 'Privacy Policy',
     titulo: 'Privacy Policy',
 
     parteATitulo: 'Part (a) — Privacy Policy',
@@ -2368,7 +2374,7 @@ export const enUS: Messages = {
   // "Your rights" page + public intake form (#399, GAP-2; part of #276). PUBLISHED: indexable, linked in
   // the footer and sitemap; the channel (e-mail + form) already exists and is functional.
   seusDireitos: {
-    metaTitulo: 'Your rights / Privacy — Refogando',
+    metaTitulo: 'Your rights / Privacy',
     titulo: 'Your rights',
     intro:
       'You have rights over your personal data (LGPD, Art. 18): confirmation, access, correction, deletion, objection and others. This page explains how to exercise them, and you can open a request via the form below. We respond within 15 days (Art. 19, II).',
@@ -2436,7 +2442,7 @@ export const enUS: Messages = {
   // Terms of Use v1 (ADR-0051). Faithful translation of the pt-BR text, same keys and array lengths. See pt-BR.ts
   // for the full note (bold clauses decided in the component; a relevant change needs a notice 15 days ahead).
   termos: {
-    metaTitulo: 'Terms of Use — Refogando',
+    metaTitulo: 'Terms of Use',
     titulo: 'Refogando Terms of Use',
     nome: 'Terms of Use',
     intro:
@@ -2545,7 +2551,7 @@ export const enUS: Messages = {
   },
   // Placeholder `/plan` page (billing Phase 2, flag-off): "coming soon", no price or date commitment.
   plano: {
-    metaTitulo: 'Plans — Refogando',
+    metaTitulo: 'Plans',
     titulo: 'Plans',
     corpo: "We're preparing a Pro plan with more AI generations, plus one-off credits for anyone who prefers to pay only for what they use. You can't subscribe or buy yet — check back soon.",
     voltar: 'Back to home',
@@ -2774,7 +2780,7 @@ export const enUS: Messages = {
     fimTexto: 'That’s the basics. The full guide explains each feature in detail, and you can replay the tour from there.',
   },
   guia: {
-    metaTitulo: 'How to use Refogando',
+    metaTitulo: 'How to use',
     titulo: 'How to use Refogando',
     intro: 'A quick walk through everything you can do in the app: find recipes, create with AI, organize what you like and plan your week.',
     tourTitulo: 'Rather see it on screen?',

@@ -2,7 +2,7 @@
 /**
  * Header do shell (issue #54). Wordmark da marca + navegação (messages.nav) + slot de
  * auth. Client component porque toda a chrome lê `useLocale()` e acompanha a troca de
- * idioma em runtime (#4.AC1) — o seletor de locale vive no footer (SiteFooter, #162). Não
+ * idioma em runtime (#4.AC1) — o seletor de locale vive no footer (SiteFooter, #162) e no menu do celular. Não
  * chama endpoint de Receita (#4.AC4 — isolamento).
  *
  * Responsivo (#163): no desktop (`sm:+`) a nav completa + o AuthSlot ficam INLINE; abaixo de
@@ -26,6 +26,9 @@ import { useSession } from '@/lib/auth-client'
 import { Container } from '@/components/container'
 import { AuthSlot } from '@/components/auth-slot'
 import { NotificationBell } from '@/components/notification-bell'
+import { useNotifications } from '@/components/use-notifications'
+import { ThemeToggle } from '@/components/theme-toggle'
+import { LocaleSwitcher } from '@/i18n/locale-switcher'
 import {
   Sheet,
   SheetClose,
@@ -64,11 +67,13 @@ const SECTION_TOUR: Partial<Record<NavSectionId, TourAnchor>> = {
   planejar: 'nav-planejar',
 }
 
-// O cluster direito do header é só o slot de conta (AuthSlot). O idioma (#162) e o ThemeToggle
-// vivem no footer, então o header não precisa mais nem do seletor de locale nem do tema.
+// No desktop o cluster direito não tem seletor de idioma nem de tema (#162): eles ficam no footer e no menu
+// da conta. No celular o menu os mostra direto, também para o Visitante.
 export function SiteHeader() {
   const { messages } = useLocale()
   const session = useSession()
+  // Uma caixa de notificações para os dois sinos e para o ponto do hambúrguer (review geral N3).
+  const inbox = useNotifications()
   // Drawer mobile (#163): estado controlado pra fechar ao navegar (clicar num link) sem depender
   // só do clique-fora. O Sheet é o Radix Dialog por baixo; o controle vive aqui no header.
   const [menuOpen, setMenuOpen] = useState(false)
@@ -218,7 +223,7 @@ export function SiteHeader() {
         >
           {ctaButton}
           {/* Sininho de notificações (#371, só-logado; retorna null p/ anon ⇒ chrome anon intacta). */}
-          <NotificationBell />
+          <NotificationBell inbox={inbox} />
           {/* Âncora "conta" do tour guiado (ADR-0039): o menu da conta, onde mora o "Como usar". */}
           <div data-tour="conta" className="flex items-center">
             <AuthSlot />
@@ -234,17 +239,26 @@ export function SiteHeader() {
           onOpenChange={(next) => {
             setMenuOpen(next)
             if (next) {
+              inbox.reload()
               preloadCreateDrawer()
               if (createPending) setCreateOpen(false)
             }
           }}
         >
           <SheetTrigger
-            aria-label={messages.nav.abrirMenu}
+            aria-label={inbox.unreadCount > 0 ? messages.nav.abrirMenuComAviso : messages.nav.abrirMenu}
             data-tour="menu-mobile"
-            className="ml-auto inline-flex size-9 items-center justify-center rounded-md text-fg transition-colors hover:bg-brand/10 sm:hidden"
+            className="relative ml-auto inline-flex size-9 items-center justify-center rounded-md text-fg transition-colors hover:bg-brand/10 sm:hidden"
           >
             <MenuIcon className="size-5" />
+            {/* Notificação nova: o número só aparece dentro do menu, então o botão avisa (review geral N3). */}
+            {inbox.unreadCount > 0 && (
+              <span
+                aria-hidden="true"
+                data-testid="menu-mobile-aviso"
+                className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-brand-strong ring-2 ring-bg"
+              />
+            )}
           </SheetTrigger>
           <SheetContent side="left" closeLabel={messages.nav.fecharMenu} className="gap-6">
             <SheetHeader>
@@ -273,10 +287,17 @@ export function SiteHeader() {
             </nav>
             {/* Área de CONTA dentro do painel: o mesmo AuthSlot do desktop (avatar/nome/Sair, ou
                 "Entrar" pro Visitante). Não fecha por SheetClose — "Sair" precisa do seu onClick. */}
-            <div className="mt-auto flex items-center gap-3 border-t border-border pt-4">
-              {/* Sininho também na área de conta do drawer mobile (null p/ anon). */}
-              <NotificationBell />
-              <AuthSlot />
+            <div className="mt-auto flex flex-col gap-4 border-t border-border pt-4">
+              <div className="flex items-center gap-3">
+                {/* Sininho também na área de conta do drawer mobile (null p/ anon). */}
+                <NotificationBell inbox={inbox} inSheet />
+                <AuthSlot preferences={false} />
+              </div>
+              {/* Idioma e tema fora do rodapé, que o feed infinito empurra para longe (review geral N8). */}
+              <div className="flex items-center gap-3">
+                <LocaleSwitcher />
+                <ThemeToggle />
+              </div>
             </div>
           </SheetContent>
         </Sheet>

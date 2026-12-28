@@ -2,7 +2,7 @@
 /**
  * Seletor de idioma (issue #4, #4.AC1; revisto p/ locale-no-caminho #228/ADR-0020). <select>
  * NATIVO: acessível por teclado de graça e testável por getByRole('combobox')/selectOptions
- * (seam de teste de UI, #54). Vive no FOOTER (ao lado do ThemeToggle, #162).
+ * (seam de teste de UI, #54). Vive no FOOTER (ao lado do ThemeToggle, #162) e no menu do celular.
  *
  * Locale-no-caminho (ADR-0020 Consequências): a URL é a FONTE DA VERDADE do idioma exibido, então
  * trocar de idioma NAVEGA pra URL irmã (`/{novoLocale}{resto}`) — não basta setar o cookie e
@@ -15,16 +15,17 @@
  */
 import { useRouter, usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
-import { SUPPORTED_LOCALES } from '@/i18n/locale'
+import type { Locale } from '@/i18n/locale'
 import { splitLocalePrefix, localePrefixedPath } from '@/i18n/locale-path'
 import { NativeSelect } from '@/components/ui/native-select'
 
-export function LocaleSwitcher() {
-  const { locale, setLocale, messages } = useLocale()
+/** A troca de idioma, compartilhada pelo seletor e pelo menu da conta (review geral N8). */
+export function useSwitchLocale() {
+  const { locale, setLocale } = useLocale()
   const router = useRouter()
   const pathname = usePathname()
 
-  function onChange(next: (typeof SUPPORTED_LOCALES)[number]) {
+  return function switchLocale(next: Locale) {
     if (next === locale) return
     // Persiste o cookie + sincroniza a chrome (mesmos efeitos de antes). O cookie ainda importa:
     // decide o redirect da raiz `/` no proxy.
@@ -35,12 +36,17 @@ export function LocaleSwitcher() {
     const { rest } = splitLocalePrefix(pathname || '/')
     router.push(localePrefixedPath(next, rest))
   }
+}
+
+export function LocaleSwitcher() {
+  const { locale, messages } = useLocale()
+  const switchLocale = useSwitchLocale()
 
   return (
     <NativeSelect
       aria-label={messages.locale.label}
       value={locale}
-      onChange={(e) => onChange(e.target.value as (typeof SUPPORTED_LOCALES)[number])}
+      onChange={(e) => switchLocale(e.target.value as Locale)}
       uiSize="sm"
       className="hover:border-brand-strong"
     >

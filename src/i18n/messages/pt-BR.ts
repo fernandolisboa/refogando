@@ -57,6 +57,7 @@ export const ptBR = {
     // Menu mobile (#163): rótulos acessíveis do gatilho hambúrguer e do título do painel
     // (drawer). Só aparecem abaixo de `sm:`; no desktop a nav completa segue inline.
     abrirMenu: 'Abrir menu',
+    abrirMenuComAviso: 'Abrir menu (há notificação nova)',
     fecharMenu: 'Fechar menu',
     menu: 'Menu',
     menuDescricao: 'Navegação do site e conta',
@@ -136,6 +137,7 @@ export const ptBR = {
     loading: 'Carregando…',
     error: 'Algo deu errado.',
     notFound: 'Não encontrado.',
+    paginaNaoEncontrada: 'Página não encontrada',
     retry: 'Tentar de novo',
   },
   // Aviso de restrição (#7): template interpolado por `String.replace` ({restricao}/{alergeno}),
@@ -203,7 +205,7 @@ export const ptBR = {
     titulo: 'Descobrir receitas',
     // #5: rótulo sr-only do <input> de busca (o propósito do campo, separado do <h1>/título de SEO).
     buscarLabel: 'Buscar receitas',
-    placeholder: 'Buscar pratos, ingredientes, estilos…',
+    placeholder: 'Prato, ingrediente ou estilo…',
     buscar: 'Buscar',
     // #5: rótulo sr-only do botão × que limpa o termo (a pílula esconde o × nativo do <input type=search>).
     limparBusca: 'Limpar busca',
@@ -623,6 +625,10 @@ export const ptBR = {
     erroCredencialInvalida: 'Email ou senha incorretos.',
     erroEmailEmUso: 'Este email já está cadastrado.',
     erroSenhaCurta: 'A senha precisa ter pelo menos 8 caracteres.',
+    faltaNome: 'Preencha seu nome.',
+    faltaEmail: 'Preencha seu email.',
+    emailInvalido: 'Digite um email válido, como nome@exemplo.com.',
+    faltaSenha: 'Preencha sua senha.',
     erroRede: 'Não foi possível conectar. Tente de novo.',
     erroGenerico: 'Não foi possível concluir. Tente de novo.',
     // Esqueci minha senha (#469). A confirmação é NEUTRA de propósito: nunca diz se o email tem conta.
@@ -2217,7 +2223,7 @@ export const ptBR = {
   // Mudou dado coletado, finalidade, fornecedor, prazo ou log? O MESMO PR atualiza esta seção (nova linha em
   // `s10Historico` + rodapé) e `docs/legal/registro-de-operacoes.md` (CLAUDE.md, "Privacidade").
   privacidade: {
-    metaTitulo: 'Política de Privacidade — Refogando',
+    metaTitulo: 'Política de Privacidade',
     titulo: 'Política de Privacidade',
 
     parteATitulo: 'Parte (a) — Política de Privacidade',
@@ -2498,7 +2504,7 @@ export const ptBR = {
   // Página "Seus direitos" + formulário público de intake (#399, GAP-2; parte de #276). PUBLICADA:
   // indexável, linkada no rodapé e no sitemap; o canal (e-mail + formulário) já existe e é funcional.
   seusDireitos: {
-    metaTitulo: 'Seus direitos / Privacidade — Refogando',
+    metaTitulo: 'Seus direitos / Privacidade',
     titulo: 'Seus direitos',
     intro:
       'Você tem direitos sobre os seus dados pessoais (LGPD, Art. 18): confirmação, acesso, correção, eliminação, oposição e outros. Nesta página explicamos como exercê-los e você pode abrir um pedido pelo formulário abaixo. Respondemos em até 15 dias (Art. 19, II).',
@@ -2573,7 +2579,7 @@ export const ptBR = {
   // ganha nova linha em `s10Historico` + rodapé. Feature que muda o que os Termos afirmam (denúncia, moderação,
   // sanções, importação, cópias, eliminação) muda o texto no mesmo PR (CLAUDE.md, "Privacidade").
   termos: {
-    metaTitulo: 'Termos de Uso — Refogando',
+    metaTitulo: 'Termos de Uso',
     titulo: 'Termos de Uso do Refogando',
     // Rótulo curto dos links (rodapé, cadastro, aviso de mudança).
     nome: 'Termos de Uso',
@@ -2693,7 +2699,7 @@ export const ptBR = {
   // data — a decisão comercial (PSP, preço, modelo) é do dono. Indexável (sem `robots: noindex`),
   // no mesmo padrão de `privacidade`/`seusDireitos`.
   plano: {
-    metaTitulo: 'Planos — Refogando',
+    metaTitulo: 'Planos',
     titulo: 'Planos',
     corpo: 'Estamos preparando um plano Pro com mais gerações por IA, além de créditos avulsos para quem prefere pagar só pelo que usa. Ainda não é possível assinar ou comprar — volte em breve.',
     voltar: 'Voltar para o início',
@@ -2935,7 +2941,7 @@ export const ptBR = {
   },
   // ADR-0039: página "Como usar" (/guia). Cada seção tem título + itens (lista). Pública e indexável.
   guia: {
-    metaTitulo: 'Como usar o Refogando',
+    metaTitulo: 'Como usar',
     titulo: 'Como usar o Refogando',
     intro: 'Um passeio rápido por tudo o que dá para fazer no app: achar receitas, criar com IA, organizar o que você gostou e planejar a semana.',
     tourTitulo: 'Prefere ver na tela?',

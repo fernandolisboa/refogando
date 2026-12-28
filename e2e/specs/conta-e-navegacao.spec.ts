@@ -179,3 +179,19 @@ test('sair recarrega esta aba e as outras abertas (nada fica na tela de quem sai
   }
   await outra.close()
 })
+
+test('com a sessão aberta, entrar e criar conta vão ao destino; "entrar de novo" mostra o formulário', async ({
+  page,
+  account,
+}) => {
+  void account
+  await page.goto('/pt-BR/sign-in?returnTo=%2Fme%2Fsaved')
+  await expect(page).toHaveURL(/\/pt-BR\/me\/saved$/)
+  await expect(page).toHaveTitle(`${t.colecoes.titulo} — ${t.app.name}`)
+
+  await page.goto('/en-US/sign-up')
+  await expect(page).toHaveURL(/\/en-US$/)
+
+  await page.goto('/pt-BR/sign-in?reauth=1&returnTo=%2Fme%2Fprofile')
+  await expect(page.getByRole('main').getByRole('textbox', { name: t.auth.senha })).toBeVisible()
+})

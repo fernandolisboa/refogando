@@ -1,3 +1,5 @@
+import { canonicalLocale } from '@/i18n/locale'
+
 /**
  * Guarda anti open-redirect (#308): devolve `raw` SÓ se for um caminho INTERNO seguro (mesma origem,
  * relativo) — começa com UMA `/`, não `//` (protocol-relative → outra origem), sem `\` (alguns browsers
@@ -12,4 +14,18 @@ export function safeInternalPath(raw: string | null | undefined): string {
   if (raw.includes('\\')) return '/'
   if ([...raw].some((ch) => ch.charCodeAt(0) < 0x20)) return '/'
   return raw
+}
+
+/** Telas de conta que não servem de destino pós-login: voltar a elas devolveria a pessoa a um formulário. */
+const AUTH_SCREENS = new Set(['sign-in', 'sign-up', 'forgot-password', 'reset-password', 'verify-email'])
+
+/**
+ * Destino depois de entrar (review geral N9): o mesmo que `safeInternalPath`, trocando as telas de conta por `/`
+ * (o "Entrar" do header na tela de cadastro manda `returnTo=/pt-BR/sign-up`).
+ */
+export function postAuthPath(raw: string | null | undefined): string {
+  const path = safeInternalPath(raw)
+  const [first, second] = path.split(/[?#]/, 1)[0].split('/').slice(1)
+  const screen = first && canonicalLocale(first) ? second : first
+  return screen && AUTH_SCREENS.has(screen) ? '/' : path
 }

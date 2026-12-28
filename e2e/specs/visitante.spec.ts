@@ -79,3 +79,19 @@ test('o rodapé leva aos Termos de Uso; a versão en-US responde 200', async ({ 
   await waitForHydration(page)
   await expect(page.getByRole('heading', { level: 1, name: enUS.termos.titulo })).toBeVisible()
 })
+
+test('endereço inexistente: 404 no idioma da URL, com o header do app (#660)', async ({ page }) => {
+  for (const [path, msgs] of [
+    ['/pt-BR/nao-existe-e2e', t],
+    ['/en-US/a/b/c', enUS],
+    ['/pt-BR/recipes/nao-existe/sobra', t],
+    ['/pt-BR/admin/nada', t],
+  ] as const) {
+    const res = await page.goto(path)
+    expect(res?.status(), path).toBe(404)
+    await waitForHydration(page)
+    await expect(page.getByRole('heading', { level: 1, name: msgs.system.notFound }), path).toBeVisible()
+    await expect(page.getByRole('banner'), path).toBeVisible()
+    await expect(page, path).toHaveTitle(`${msgs.system.paginaNaoEncontrada} — ${msgs.app.name}`)
+  }
+})

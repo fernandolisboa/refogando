@@ -20,7 +20,7 @@
  * - anônimo: Link "Entrar" → /sign-in;
  * - autenticado (#267): avatar + nome viram o GATILHO de um menu dropdown (Radix) com os atalhos
  *   da conta — Ver meu perfil público (`/u/<handle>`), Editar perfil (`/me/profile`), Painel
- *   (`/admin`, só curador+) e Sair (signOut + refetch). "Painel" e "Sair" deixaram a nav/cluster
+ *   (`/admin`, só curador+), tema e idioma, e Sair (signOut + refetch). "Painel" e "Sair" deixaram a nav/cluster
  *   e passaram a morar AQUI; por isso o gating de papel (#125/#51, fail-closed) também vive aqui.
  */
 import { useEffect, useRef } from 'react'
@@ -32,6 +32,7 @@ import { localePrefixedPath } from '@/i18n/locale-path'
 import { useSession, signOut } from '@/lib/auth-client'
 import { useOnTabReturn } from '@/components/use-tab-return'
 import { forgetTabs } from '@/components/nav/last-tab-store'
+import { PreferencesMenuItems } from '@/components/preferences-menu-items'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -44,7 +45,12 @@ import { Avatar } from '@/components/profile/avatar'
 import { isRole } from '@/domain/user'
 import { decideRole } from '@/domain/access'
 
-export function AuthSlot() {
+export function AuthSlot({
+  preferences = true,
+}: {
+  /** Idioma e tema no menu da conta (review geral N8). O menu do celular já os mostra fora do menu. */
+  preferences?: boolean
+}) {
   const { locale, messages } = useLocale()
   const { data: session, isPending, error, refetch } = useSession()
   const pathname = usePathname()
@@ -125,7 +131,7 @@ export function AuthSlot() {
     // do DismissableLayer. O conteúdo portaleia pro body de qualquer jeito (DropdownMenuContent).
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
-        className="flex items-center gap-2 rounded-md text-sm text-muted transition-colors hover:text-fg"
+        className="flex min-w-0 items-center gap-2 rounded-md text-sm text-muted transition-colors hover:text-fg"
         title={nameOrEmail}
       >
         {/* O avatar é users.image (Vercel Blob ou Google OAuth); NULL cai nas iniciais. Aqui é
@@ -133,7 +139,8 @@ export function AuthSlot() {
             alt, o nome do botão não duplica ("Ana" e não "Foto de Ana Ana"). Sem `outline-none`:
             o anel de foco vem do `:focus-visible` global (foco volta pro gatilho ao fechar o menu). */}
         <Avatar src={session.user.image} name={nameOrEmail} alt="" size="sm" />
-        <span className="max-w-[10rem] truncate">{nameOrEmail}</span>
+        {/* Entre `sm` e `lg` o nome sai da tela (o topo cabe em UMA linha em 768 px) e segue no nome acessível. */}
+        <span className="max-w-[10rem] min-w-0 truncate sm:max-lg:sr-only">{nameOrEmail}</span>
         <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0 text-muted" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -158,6 +165,7 @@ export function AuthSlot() {
             <Link href="/admin">{messages.nav.painel}</Link>
           </DropdownMenuItem>
         )}
+        {preferences && <PreferencesMenuItems />}
         <DropdownMenuSeparator />
         {/* "Sair": item de AÇÃO (não link). `void` no onSelect — Radix fecha o menu e o signOut
             roda async depois; não retornar a promise pro onSelect. */}

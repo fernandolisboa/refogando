@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { safeInternalPath } from '@/domain/safe-redirect'
+import { safeInternalPath, postAuthPath } from '@/domain/safe-redirect'
 
 describe('safeInternalPath — guarda anti open-redirect (#308)', () => {
   it('passa caminhos internos relativos', () => {
@@ -19,5 +19,29 @@ describe('safeInternalPath — guarda anti open-redirect (#308)', () => {
     ['gigante', '/' + 'a'.repeat(600)],
   ])('rejeita %s → "/"', (_label, raw) => {
     expect(safeInternalPath(raw as string | undefined)).toBe('/')
+  })
+})
+
+describe('postAuthPath — destino depois de entrar (review geral N9)', () => {
+  it('mantém o destino do app, com query e hash', () => {
+    expect(postAuthPath('/pt-BR/me/saved')).toBe('/pt-BR/me/saved')
+    expect(postAuthPath('/me/profile#seus-dados')).toBe('/me/profile#seus-dados')
+    expect(postAuthPath('/create?q=feijao')).toBe('/create?q=feijao')
+  })
+
+  it.each([
+    '/sign-in',
+    '/pt-BR/sign-up',
+    '/en-US/sign-in?returnTo=%2Fx',
+    '/pt-BR/forgot-password',
+    '/reset-password?token=abc',
+    '/pt-BR/verify-email',
+  ])('tela de conta não é destino: %s → "/"', (raw) => {
+    expect(postAuthPath(raw)).toBe('/')
+  })
+
+  it('segue a guarda anti open-redirect', () => {
+    expect(postAuthPath('//evil.com')).toBe('/')
+    expect(postAuthPath(undefined)).toBe('/')
   })
 })

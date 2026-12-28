@@ -1,6 +1,7 @@
 'use client'
 /**
- * Toggle manual de tema claro/escuro (ADR-0018), no footer ao lado do seletor de idioma.
+ * Toggle manual de tema claro/escuro (ADR-0018): botão no rodapé e no menu do celular; o menu da conta usa o
+ * mesmo `useThemeToggle`.
  * A classe do `<html>` é a fonte da verdade no client: o servidor emite `DEFAULT_THEME_CLASS` e o
  * script pré-pintura do `<head>` (`THEME_INIT_SCRIPT`, layout.tsx) troca para a do cookie `theme`
  * antes da primeira pintura. Aqui o client grava o cookie e alterna a classe no `documentElement`.
@@ -33,7 +34,8 @@ function getHtmlThemeServer(): Theme {
   return DEFAULT_THEME_CLASS
 }
 
-export function ThemeToggle() {
+/** Estado e troca de tema, compartilhados pelo botão do rodapé e pelo menu da conta (review geral N8). */
+export function useThemeToggle() {
   const { messages } = useLocale()
   const theme = useSyncExternalStore(subscribeHtmlTheme, getHtmlTheme, getHtmlThemeServer)
 
@@ -50,6 +52,11 @@ export function ThemeToggle() {
   // O rótulo nomeia o DESTINO da ação (a11y): se vamos pro escuro, mostramos a lua.
   const goingDark = theme !== 'dark'
   const label = goingDark ? messages.theme.dark : messages.theme.light
+  return { toggle, label }
+}
+
+export function ThemeToggle() {
+  const { toggle, label } = useThemeToggle()
 
   return (
     <Button

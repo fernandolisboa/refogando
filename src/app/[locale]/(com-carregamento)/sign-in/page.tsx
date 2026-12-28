@@ -12,7 +12,8 @@ import { Container } from '@/components/container'
 import { AuthForm } from '@/components/auth/auth-form'
 import { isGoogleConfigured } from '@/server/auth/google'
 import { emailVerificationRequired } from '@/lib/auth'
-import { safeInternalPath } from '@/domain/safe-redirect'
+import { postAuthPath } from '@/domain/safe-redirect'
+import { redirectIfSignedIn } from '@/server/auth/redirect-if-signed-in'
 import { publicPageMetadata } from '@/server/http/page-metadata'
 
 // #462: título fino ("Entrar") — casa o <h1> do AuthForm. Página pública (sem noindex).
@@ -23,18 +24,24 @@ export function generateMetadata({ params }: { params: Promise<{ locale: string 
 // `?returnTo=` (#308): pra onde voltar após o login (ex.: o anônimo que clicou "Seguir" na Descoberta de
 // Cozinheiros). Sanitizado pela guarda anti open-redirect ANTES de chegar ao client (defesa na borda).
 export default async function SignInPage({
+  params,
   searchParams,
 }: {
-  searchParams: Promise<{ returnTo?: string; reset?: string; verified?: string }>
+  params: Promise<{ locale: string }>
+  searchParams: Promise<{ returnTo?: string; reset?: string; verified?: string; reauth?: string }>
 }) {
-  const { returnTo, reset, verified } = await searchParams
+  const [{ locale }, { returnTo, reset, verified, reauth }] = await Promise.all([params, searchParams])
+  const dest = postAuthPath(returnTo)
+  // Quem já entrou segue direto ao destino (review geral N9). `reauth=1` é o "entrar de novo" (#602, #606),
+  // que precisa do formulário com a sessão aberta.
+  if (reauth !== '1') await redirectIfSignedIn(locale, dest)
   return (
     <Container as="main" className="py-16">
       <div className="mx-auto w-full max-w-sm">
         <AuthForm
           mode="sign-in"
           googleEnabled={isGoogleConfigured()}
-          returnTo={safeInternalPath(returnTo)}
+          returnTo={dest}
           passwordReset={reset === '1'}
           emailVerified={verified === '1'}
           emailVerification={emailVerificationRequired()}

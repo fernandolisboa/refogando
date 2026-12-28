@@ -168,6 +168,8 @@ export function sanitizeRoutePath(routePath: unknown): string {
  */
 type RouteNode = { readonly [segment: string]: RouteNode }
 export const CLIENT_ROUTE_TREE: RouteNode = {
+  // `[...resto]`, a 404 de qualquer caminho desconhecido (#660).
+  '*': {},
   admin: {
     catalog: {},
     comparador: {},

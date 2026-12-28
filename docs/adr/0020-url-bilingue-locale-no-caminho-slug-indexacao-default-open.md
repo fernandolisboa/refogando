@@ -73,3 +73,7 @@ O app é bilíngue desde o início (ADR-0001), mas o Locale vivia só no **cooki
 ## Atualização (2026-10-23, #611) — páginas legais com canonical e hreflang
 
 `/termos`, `/privacidade` e `/seus-direitos` declaram `alternates` (canonical + `pt-BR`/`en-US`/`x-default` na versão do `DEFAULT_LOCALE`, o mesmo esquema do sitemap, `staticPathHreflang`). A origem é fixa (`https://www.refogando.com`, `src/domain/page-seo.ts` desde o ADR-0061; antes `legal-pages-seo.ts`) e não a `getBaseUrlFromEnv`: as três são ISR, o `generateMetadata` roda no build, e o build do CI não tem a env. O sitemap continua pela env, que em produção dá o mesmo domínio; trocar o domínio público pede trocar os dois. Os links internos para essas páginas e para `/guia` levam o prefixo do idioma (`localePrefixedPath`).
+
+## Atualização (2026-12-28, #660) — 404 no idioma da URL
+
+`[locale]/[...resto]` só chama `notFound()`: qualquer caminho sob o idioma que não casa com rota cai no `not-found.tsx` do idioma, com o header do app e status 404. Fica fora do grupo `(com-carregamento)` (um `loading.tsx` acima mandaria 200). Caminho sem idioma passa antes pelo 308 do proxy; o que o `matcher` do proxy pula (`api…` e nomes com ponto, sem idioma) segue na 404 padrão do Next.

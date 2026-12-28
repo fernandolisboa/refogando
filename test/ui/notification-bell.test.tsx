@@ -33,6 +33,7 @@ vi.mock('@/lib/auth-client', () => ({ useSession: () => mockSession }))
 
 import { LocaleProvider } from '@/i18n/provider'
 import { NotificationBell } from '@/components/notification-bell'
+import { useNotifications } from '@/components/use-notifications'
 import { ptBR } from '@/i18n/messages/pt-BR'
 import { formatDateTime } from '@/domain/relative-time'
 
@@ -56,10 +57,15 @@ function mockFetch(page: MockPage) {
   return { impl, readSpy }
 }
 
+/** O sino recebe a caixa do header; aqui o próprio teste a busca. */
+function Bell() {
+  return <NotificationBell inbox={useNotifications()} />
+}
+
 function renderBell() {
   return render(
     <LocaleProvider initialLocale="pt-BR">
-      <NotificationBell />
+      <Bell />
     </LocaleProvider>,
   )
 }
@@ -320,7 +326,7 @@ describe('NotificationBell (#371)', () => {
     })
     render(
       <LocaleProvider initialLocale="en-US">
-        <NotificationBell />
+        <Bell />
       </LocaleProvider>,
     )
     await user.click(screen.getByRole('button', { name: /Notifications/ }))
