@@ -34,3 +34,9 @@ O dono pediu (2026-09-28) "a próxima feature grande, que mude alguma coisa no a
 - **Dia/semana pelo relógio do servidor** — errado perto da meia-noite pra quem não está em UTC (dec.2).
 - **Snapshot da Receita no plano** — o plano é intenção, não artefato; e vazaria título de Receita inelegível (dec.3).
 - **Gerar a lista sempre na base** (como o multi-adicionar) — jogaria fora as porções que o usuário escolheu por refeição (dec.5).
+
+## Adendo (2026-12-28, review geral parte 7)
+
+- **Tirar tem "Desfazer", sem exclusão adiada nem soft delete.** O DELETE sai na hora (fechar a aba não deixa nada pendente) e a linha vira um aviso no mesmo lugar até a semana mudar. "Desfazer" planeja de novo pelo `POST .../entries` (mesmo dia, refeição, porções ou texto), depois de o DELETE responder: antes dele, o upsert devolveria a mesma entrada, que o DELETE apagaria. Custos aceitos: a entrada volta como nova (pode ir para o fim da refeição) e a Receita **indisponível** não tem "Desfazer" (não passa no gate da dec.4, e uma rota que o contornasse não se paga).
+- **No celular (< md) a refeição é compacta.** Porções (−/+), mover e "Cozinhei" abrem no botão de opções da linha, uma refeição por vez. É uma revelação (`aria-expanded`), não um `role="menu"`, porque o menu ARIA não comporta o `<select>` nativo de mover. Só CSS decide (`max-md:hidden`): um DOM só, sem divergência de hidratação.
+- **Foco.** Tirar leva à refeição vizinha do mesmo dia (ou ao "Desfazer"); desfazer, à refeição que voltou; mover, ao seletor no lugar novo.
