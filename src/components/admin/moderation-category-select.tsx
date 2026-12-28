@@ -12,6 +12,7 @@
  */
 import { useLocale } from '@/i18n/provider'
 import { MODERATION_CATEGORIES, isModerationCategory, type ModerationCategory } from '@/domain/moderation-category'
+import { NativeSelect } from '@/components/ui/native-select'
 
 export function ModerationCategorySelect({
   id,
@@ -36,13 +37,13 @@ export function ModerationCategorySelect({
     <div className="flex flex-col gap-1">
       <label className="flex flex-col gap-1 text-sm font-medium text-fg">
         {label}
-        <select
+        <NativeSelect
           value={value}
           onChange={(e) => onChange(isModerationCategory(e.target.value) ? e.target.value : '')}
           required
           aria-required="true"
           aria-describedby={hintId}
-          className="h-9 rounded-md border border-border bg-bg px-2 text-sm font-normal text-fg"
+          className="font-normal"
         >
           <option value="">{placeholder}</option>
           {MODERATION_CATEGORIES.map((c) => (
@@ -50,7 +51,7 @@ export function ModerationCategorySelect({
               {labels[c]}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <p id={hintId} className="text-xs text-muted">
         {hint}

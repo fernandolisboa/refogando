@@ -56,6 +56,11 @@ export const AI_COST_DEFAULT_WINDOW_DAYS = 30
 export const AI_COST_TOP_USERS = 10
 
 /** Formata um valor USD para exibição (4 casas — sub-centavo, frações de geração somam). PURO. */
-export function formatUsd(usd: number): string {
-  return `$${usd.toFixed(4)}`
+export function formatUsd(usd: number, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 4,
+  }).format(usd)
 }

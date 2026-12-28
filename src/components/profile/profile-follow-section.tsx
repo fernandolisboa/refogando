@@ -65,7 +65,7 @@ function StatCounter({
     </>
   )
   return href ? (
-    <a href={href} onClick={onClick} className="transition-colors hover:text-fg">
+    <a href={href} onClick={onClick} className="inline-block leading-6 transition-colors hover:text-fg">
       {inner}
     </a>
   ) : (
@@ -199,7 +199,8 @@ export function ProfileFollowSection({
             disabled={busy}
             aria-pressed={isFollowing}
             aria-busy={busy}
-            variant={isFollowing ? 'default' : 'secondary'}
+            // "Seguir" é a ação principal do perfil alheio; "Seguindo" é estado feito, sem peso de botão principal.
+            variant={isFollowing ? 'secondary' : 'default'}
             size="sm"
             className="disabled:opacity-70"
           >

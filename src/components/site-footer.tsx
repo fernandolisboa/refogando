@@ -36,17 +36,17 @@ export function SiteFooter({
               landmark de navegação além do header. Links com o prefixo do idioma (#611): quem está em /en-US
               não cai na versão pt-BR nem depende do redirecionamento. */}
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-            <Link href={localePrefixedPath(locale, '/termos')} className="hover:text-fg hover:underline">
+            <Link href={localePrefixedPath(locale, '/termos')} className="inline-flex min-h-6 items-center hover:text-fg hover:underline">
               {messages.termos.nome}
             </Link>
-            <Link href={localePrefixedPath(locale, '/privacidade')} className="hover:text-fg hover:underline">
+            <Link href={localePrefixedPath(locale, '/privacidade')} className="inline-flex min-h-6 items-center hover:text-fg hover:underline">
               {messages.privacidade.titulo}
             </Link>
-            <Link href={localePrefixedPath(locale, '/seus-direitos')} className="hover:text-fg hover:underline">
+            <Link href={localePrefixedPath(locale, '/seus-direitos')} className="inline-flex min-h-6 items-center hover:text-fg hover:underline">
               {messages.seusDireitos.titulo}
             </Link>
             {/* ADR-0039: guia de uso, público (o Visitante também chega nele pelo rodapé). */}
-            <Link href={localePrefixedPath(locale, '/guia')} className="hover:text-fg hover:underline">
+            <Link href={localePrefixedPath(locale, '/guia')} className="inline-flex min-h-6 items-center hover:text-fg hover:underline">
               {messages.nav.comoUsar}
             </Link>
           </div>
@@ -65,7 +65,7 @@ export function SiteFooter({
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`${nome} — ${messages.footer.abreEmNovaAba}`}
-                    className="hover:text-fg hover:underline"
+                    className="inline-flex min-h-6 items-center hover:text-fg hover:underline"
                   >
                     {nome}
                   </a>

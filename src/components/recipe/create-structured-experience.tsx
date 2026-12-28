@@ -58,6 +58,7 @@ import { SortToggle } from './sort-toggle'
 // Fase 2 de billing (flag-off): upsell no limite de cota, só pro dono `free` da sessão.
 import { isFreePlanUser } from '@/domain/plan'
 import { QuotaUpsellCard } from './quota-upsell-card'
+import { NativeSelect } from '@/components/ui/native-select'
 
 /** Modo de entrada da tela: por campos (#58) ou texto livre (#88). */
 type Mode = 'structured' | 'free_text'
@@ -450,9 +451,6 @@ export function CreateStructuredExperience({
   // `criar.titulo` cede o `<h1>` para o nome da Receita só quando ela está na tela.
   const Titulo = temReceita ? 'h2' : 'h1'
 
-  const inputCls =
-    'rounded-md border border-border bg-surface px-3 py-2 text-fg shadow-sm placeholder:text-muted'
-
   return (
     <div className="flex flex-col gap-8">
       {hideIntro ? (
@@ -578,7 +576,7 @@ export function CreateStructuredExperience({
                     </label>
                     <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-fg sm:w-40">
                       {m.unidade}
-                      <select
+                      <NativeSelect
                         value={item.unidade}
                         onChange={(e) => {
                           patchItem(index, { unidade: e.target.value })
@@ -591,7 +589,7 @@ export function CreateStructuredExperience({
                             return next
                           })
                         }}
-                        className={inputCls}
+                        uiSize="field"
                       >
                         <option value="">{m.unidadeNenhuma}</option>
                         {UNIDADES.map((u) => (
@@ -599,7 +597,7 @@ export function CreateStructuredExperience({
                             {messages.unidadeLabel[u]}
                           </option>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </label>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -619,7 +617,6 @@ export function CreateStructuredExperience({
                             value={s}
                             checked={item.strength === s}
                             onChange={() => patchItem(index, { strength: s })}
-                            className="accent-brand-strong"
                           />
                           {s === 'required' ? m.forcaObrigatorio : m.forcaPreferido}
                         </label>
@@ -655,7 +652,7 @@ export function CreateStructuredExperience({
           {/* Cozinha */}
           <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-fg sm:max-w-xs">
             {m.cozinha}
-            <select
+            <NativeSelect
               value={outraAtiva ? OUTRA_SENTINEL : cozinha}
               onChange={(e) => {
                 // "Outra" (#319): a opção-sentinela liga o modo cozinha-livre; qualquer slug o desliga.
@@ -667,7 +664,7 @@ export function CreateStructuredExperience({
                   setCozinha(e.target.value)
                 }
               }}
-              className={inputCls}
+              uiSize="field"
             >
               <option value="">{m.cozinhaNenhuma}</option>
               {/* #317: opções vêm do leitor data-driven (contexto), já localizadas. */}
@@ -678,7 +675,7 @@ export function CreateStructuredExperience({
               ))}
               {/* "Outra" (#319): cozinha fora do vocabulário → vira sugestão pro Curador. */}
               <option value={OUTRA_SENTINEL}>{messages.criarWizard.cozinhaOutra}</option>
-            </select>
+            </NativeSelect>
           </label>
           {outraAtiva && (
             <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-fg sm:max-w-xs">
@@ -778,7 +775,6 @@ export function CreateStructuredExperience({
                 type="checkbox"
                 checked={variar2}
                 onChange={(e) => setVariar2(e.target.checked)}
-                className="mt-0.5 size-4 rounded border-border accent-brand-strong"
               />
               <span className="flex flex-col gap-0.5">
                 {m.variar2Label}

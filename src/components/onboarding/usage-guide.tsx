@@ -42,7 +42,7 @@ export function UsageGuide() {
 
   return (
     <Container as="main" size="reading" className="py-10">
-      <h1 className="font-display text-3xl font-semibold text-brand-ink">{g.titulo}</h1>
+      <h1 className="font-display text-3xl font-semibold text-fg">{g.titulo}</h1>
       <p className="mt-3 leading-relaxed text-fg">{g.intro}</p>
 
       <section

@@ -125,7 +125,6 @@ export function CatalogDisclosureConfigSection() {
                   setEnabled(e.target.checked)
                   setStatus('idle')
                 }}
-                className="size-4 rounded border-border"
               />
               {m.catalogoAvisoHabilitadoLabel}
             </label>

@@ -121,7 +121,6 @@ export function DerivativeCreditSection() {
             onCheckedChange={(v) => void alterar(v === true)}
             disabled={status === 'saving'}
             aria-describedby="credito-copias-descricao"
-            className="mt-0.5"
           />
           <Label htmlFor="credito-copias-toggle" className="font-normal leading-snug">
             {m.perfilToggle}

@@ -27,6 +27,7 @@ import { formatIngredientLine } from '@/domain/ingredient-line'
 import type { CatalogQueueItem } from '@/server/curate/recipe-curation'
 import { CatalogEditModal } from '@/components/admin/catalog-edit-modal'
 import { CatalogImageControls } from '@/components/admin/catalog-image-controls'
+import { NativeSelect } from '@/components/ui/native-select'
 
 /** A fila chega via `res.json()` ⇒ `createdAt` vira STRING (não renderizamos data). */
 type QueueItem = Omit<CatalogQueueItem, 'createdAt'> & { createdAt: string }
@@ -252,21 +253,18 @@ export function CatalogRecipeQueue() {
     setter(v)
     setVisibleCount(PAGE)
   }
-  const selectCls = 'rounded-md border border-border bg-bg px-2 py-1.5 text-sm text-fg'
-
   return (
     <section aria-labelledby="catalog-queue-titulo" className="flex flex-col gap-4">
-      <h3 id="catalog-queue-titulo" className="text-base font-semibold text-fg">
+      <h2 id="catalog-queue-titulo" className="font-sans text-base font-semibold text-fg">
         {m.filaTitulo}
-      </h3>
+      </h2>
 
       {!loading && !loadError && queue.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <NativeSelect
             aria-label={m.filaCozinha}
             value={cozinhaFilter}
             onChange={(e) => onFilter(setCozinhaFilter, e.target.value)}
-            className={selectCls}
           >
             <option value="">{m.filtroTodasCozinhas}</option>
             {cozinhaVocab.map(({ value, label }) => (
@@ -274,12 +272,11 @@ export function CatalogRecipeQueue() {
                 {label}
               </option>
             ))}
-          </select>
-          <select
+          </NativeSelect>
+          <NativeSelect
             aria-label={m.filaCategoria}
             value={categoriaFilter}
             onChange={(e) => onFilter(setCategoriaFilter, e.target.value)}
-            className={selectCls}
           >
             <option value="">{m.filtroTodasCategorias}</option>
             {CATEGORIAS.map((c) => (
@@ -287,7 +284,7 @@ export function CatalogRecipeQueue() {
                 {messages.categoriaLabel[c]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <Input
             type="search"
             aria-label={m.filtroBusca}
@@ -478,7 +475,7 @@ export function CatalogRecipeQueue() {
 
       {/* Rejeitadas (tombstones) — rever / restaurar à fila. */}
       <details className="flex flex-col gap-2">
-        <summary className="cursor-pointer text-sm font-semibold text-fg">
+        <summary className="min-h-6 cursor-pointer text-sm font-semibold leading-6 text-fg">
           {m.filaRejeitadasTitulo}
           {rejected.length > 0 ? ` (${rejected.length})` : ''}
         </summary>

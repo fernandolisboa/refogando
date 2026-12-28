@@ -22,7 +22,6 @@
 import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
-import { fieldClassName } from '@/components/button'
 import type { ModelOption } from '@/domain/claude-models'
 import {
   AI_TASKS,
@@ -35,6 +34,7 @@ import {
   type ModelSettings,
   type ThinkingMode,
 } from '@/domain/ai-task-config'
+import { NativeSelect } from '@/components/ui/native-select'
 
 type ErrorKey = 'erroModelo' | 'iaTarefaErroConfig' | 'erroAjusteNaoSuportado' | 'erroAjusteRecusado' | 'erroGenerico'
 
@@ -231,7 +231,6 @@ function TaskBlock({
             setAuto(e.target.checked)
             reset()
           }}
-          className="size-4 rounded border-border"
         />
         {m.iaAutoAtualizarLabel}
       </label>
@@ -239,7 +238,7 @@ function TaskBlock({
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         <label className="flex flex-col gap-1 text-sm font-medium text-fg">
           {m.modeloLabel}
-          <select value={model} onChange={(e) => changeModel(e.target.value)} className={fieldClassName}>
+          <NativeSelect value={model} onChange={(e) => changeModel(e.target.value)} uiSize="field">
             {!options.some((opt) => opt.id === model) && (
               <option value={model}>
                 {model} ({m.modeloForaDaLista})
@@ -250,18 +249,18 @@ function TaskBlock({
                 {opt.displayName}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
 
         <label className="flex flex-col gap-1 text-sm font-medium text-fg">
           {m.esforcoLabel}
-          <select
+          <NativeSelect
             value={settings.effort ?? ''}
             onChange={(e) => {
               setSettings({ ...settings, effort: (e.target.value || null) as EffortLevel | null })
               reset()
             }}
-            className={fieldClassName}
+            uiSize="field"
           >
             <option value="">{m.padraoDoModelo}</option>
             {effortChoices.map((level) => (
@@ -269,24 +268,24 @@ function TaskBlock({
                 {m[EFFORT_LABEL[level]]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
 
         <label className="flex flex-col gap-1 text-sm font-medium text-fg">
           {m.thinkingLabel}
-          <select
+          <NativeSelect
             value={settings.thinking}
             onChange={(e) => {
               setSettings({ ...settings, thinking: e.target.value as ThinkingMode })
               reset()
             }}
-            className={fieldClassName}
+            uiSize="field"
           >
             <option value="default">{m.padraoDoModelo}</option>
             {adaptiveOffered && <option value="adaptive">{m.thinkingAdaptativo}</option>}
             <option value="off">{m.thinkingDesligado}</option>
             <option value="betweenTools">{m.thinkingMinimo}</option>
-          </select>
+          </NativeSelect>
         </label>
 
         <Button

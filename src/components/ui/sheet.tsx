@@ -101,7 +101,7 @@ function SheetContent({
           <SheetPrimitive.Close
             data-slot="sheet-close-x"
             aria-label={closeLabel}
-            className="absolute top-4 right-4 rounded-sm text-muted opacity-80 transition-opacity hover:opacity-100 hover:text-fg"
+            className="absolute top-2.5 right-2.5 inline-flex size-8 items-center justify-center rounded-md text-muted opacity-80 transition-opacity hover:opacity-100 hover:text-fg"
           >
             <XIcon className="size-5" />
           </SheetPrimitive.Close>

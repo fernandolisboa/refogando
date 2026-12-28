@@ -87,7 +87,7 @@ async function openDrawer(name = 'Ana Souza') {
     </LocaleProvider>,
   )
   const u = userEvent.setup()
-  const [open] = await screen.findAllByRole('button', { name: A.usuariosAbrirDetalhes.replace('{nome}', name) })
+  const [open] = await screen.findAllByRole('button', { name: (n) => n.startsWith(A.usuariosAbrirDetalhes.replace('{nome}', name)) })
   await u.click(open)
   const drawer = await screen.findByRole('dialog')
   return { u, drawer }

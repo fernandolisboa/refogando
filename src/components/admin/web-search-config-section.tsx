@@ -195,7 +195,6 @@ export function WebSearchConfigSection() {
                   setEnabled(e.target.checked)
                   setStatus('idle')
                 }}
-                className="size-4 rounded border-border"
               />
               {m.webHabilitadaLabel}
             </label>

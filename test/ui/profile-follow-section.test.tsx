@@ -216,6 +216,8 @@ describe('ProfileFollowSection — toggle dinâmico de seguidores', () => {
     const btn = await screen.findByRole('button', { name: MP.seguir })
     await user.click(btn)
     expect(await screen.findByRole('button', { name: MP.seguindo })).toBeInTheDocument()
+    // review V3: "Seguindo" não tem cara de botão principal.
+    expect(screen.getByRole('button', { name: MP.seguindo }).className).not.toContain('bg-primary')
     await waitFor(() =>
       expect(screen.getByRole('link', { name: countLabel(MP.seguidoresContagem, 11) })).toBeInTheDocument(),
     )

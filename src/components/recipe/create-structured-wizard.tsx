@@ -50,6 +50,7 @@ import { VariantChoiceRegion } from './variant-choice-region'
 // Fase 2 de billing (flag-off): upsell no limite de cota, só pro dono `free` da sessão.
 import { isFreePlanUser } from '@/domain/plan'
 import { QuotaUpsellCard } from './quota-upsell-card'
+import { NativeSelect } from '@/components/ui/native-select'
 
 /** Rascunho de UM item do Briefing. `strength` nasce 'required'; `ingredientId` é sempre null. */
 type ItemDraft = { rawText: string; quantidade: string; unidade: string }
@@ -365,9 +366,6 @@ export function CreateStructuredWizard({
   useReportFlag(!pedidoJaVirouReceita && temTexto, onDirtyChange)
   useReportFlag(isResult && view != null, onRecipeShownChange)
 
-  const inputCls =
-    'rounded-md border border-border bg-surface px-3 py-2 text-fg shadow-sm placeholder:text-muted'
-
   const filledCount = itens.filter((it) => it.rawText.trim() !== '').length
 
   if (session.isPending) {
@@ -520,10 +518,10 @@ export function CreateStructuredWizard({
                       </label>
                       <label className="flex flex-col gap-1 text-xs font-medium text-fg">
                         {m.unidade}
-                        <select
+                        <NativeSelect
                           value={curIng.unidade}
                           onChange={(e) => patchCur({ unidade: e.target.value })}
-                          className={inputCls}
+                          uiSize="field"
                         >
                           <option value="">{m.unidadeNenhuma}</option>
                           {UNIDADES.map((u) => (
@@ -531,7 +529,7 @@ export function CreateStructuredWizard({
                               {messages.unidadeLabel[u]}
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </label>
                     </div>
                     <label className="flex flex-col gap-1 text-xs font-medium text-fg">
@@ -722,7 +720,6 @@ export function CreateStructuredWizard({
                     type="checkbox"
                     checked={variar2}
                     onChange={(e) => setVariar2(e.target.checked)}
-                    className="mt-0.5 size-4 rounded border-border accent-brand-strong"
                   />
                   <span className="flex flex-col gap-0.5">
                     {m.variar2Label}

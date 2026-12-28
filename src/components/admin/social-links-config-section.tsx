@@ -21,6 +21,7 @@ import {
   type SocialLink,
   type SocialPlatform,
 } from '@/domain/social-links-config'
+import { NativeSelect } from '@/components/ui/native-select'
 
 // Forma EDITÁVEL (rótulo sempre string p/ o input controlado; '' vira omitido na persistência).
 type Row = { platform: SocialPlatform; url: string; label: string; enabled: boolean }
@@ -161,18 +162,17 @@ export function SocialLinksConfigSection() {
                       <label htmlFor={`social-plat-${i}`} className="text-xs font-medium text-muted">
                         {m.redesPlataformaLabel}
                       </label>
-                      <select
+                      <NativeSelect
                         id={`social-plat-${i}`}
                         value={r.platform}
                         onChange={(e) => update(i, { platform: e.target.value as SocialPlatform })}
-                        className="rounded-md border border-border bg-bg px-2 py-1.5 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {SOCIAL_PLATFORMS.map((p) => (
                           <option key={p} value={p}>
                             {PLATFORM_DISPLAY[p]}
                           </option>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </div>
                     <div className="flex flex-1 flex-col gap-1">
                       <label htmlFor={`social-url-${i}`} className="text-xs font-medium text-muted">
@@ -203,7 +203,6 @@ export function SocialLinksConfigSection() {
                         type="checkbox"
                         checked={r.enabled}
                         onChange={(e) => update(i, { enabled: e.target.checked })}
-                        className="size-4 rounded border-border"
                       />
                       {m.redesLigadoLabel}
                     </label>
