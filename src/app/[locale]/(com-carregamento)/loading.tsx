@@ -6,7 +6,7 @@
  * de tela, dentro do landmark <main> (consistente com error/not-found). Motion respeita
  * prefers-reduced-motion (gate global no globals.css).
  *
- * Mora no grupo `(com-carregamento)`, que tem todas as rotas de `[locale]` MENOS `recipes/` e `u/`. Um
+ * Mora no grupo `(com-carregamento)`, que tem todas as rotas de `[locale]` MENOS `recipes/`, `u/` e `[...resto]/`. Um
  * `loading.tsx` abre um Suspense que manda o HTML (com status 200) antes de a página terminar, então
  * um `notFound()`/`permanentRedirect()` dentro dela vira 404/308 só no payload, com a resposta já em
  * 200. As rotas de `recipes/` (ADR-0020 decisão 4) e o perfil público `u/[handle]` ficam fora para

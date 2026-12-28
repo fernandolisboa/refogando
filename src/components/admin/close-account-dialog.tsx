@@ -42,8 +42,8 @@ import {
   type AccountClosureReason,
 } from '@/domain/account-closure'
 
-/** Entrar de novo e voltar ao Console → Usuários. */
-const REAUTENTICAR_HREF = `/sign-in?returnTo=${encodeURIComponent('/admin/users')}`
+/** Entrar de novo e voltar ao Console → Usuários. `reauth=1`: o formulário aparece mesmo com sessão aberta. */
+const REAUTENTICAR_HREF = `/sign-in?reauth=1&returnTo=${encodeURIComponent('/admin/users')}`
 
 const LINK = 'font-medium text-brand-ink hover:underline'
 

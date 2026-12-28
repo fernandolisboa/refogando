@@ -52,6 +52,7 @@ export const enUS: Messages = {
     editarPerfil: 'Edit profile',
     // Mobile menu (#163): accessible labels for the hamburger trigger and the drawer title.
     abrirMenu: 'Open menu',
+    abrirMenuComAviso: 'Open menu (new notification)',
     fecharMenu: 'Close menu',
     menu: 'Menu',
     menuDescricao: 'Site navigation and account',
@@ -104,7 +105,7 @@ export const enUS: Messages = {
     generico: 'You have a new notification',
   },
   locale: { label: 'Language', ptBR: 'Portuguese (Brazil)', enUS: 'English (US)' },
-  // Light/dark theme toggle (ADR-0018), in the header. `light`/`dark` name the action's
+  // Light/dark theme toggle (ADR-0018): footer, account menu and mobile menu. `light`/`dark` name the action's
   // TARGET (a11y): the aria-label changes with the current theme ("Switch to light/dark theme").
   theme: {
     light: 'Switch to light theme',
@@ -114,6 +115,7 @@ export const enUS: Messages = {
     loading: 'Loading…',
     error: 'Something went wrong.',
     notFound: 'Not found.',
+    paginaNaoEncontrada: 'Page not found',
     retry: 'Try again',
   },
   // Aviso de restrição (#7): mesma substância traduzida (ADR-0001), não byte-idêntica.
@@ -174,7 +176,7 @@ export const enUS: Messages = {
     titulo: 'Discover recipes',
     // #5: sr-only label of the search <input> (the field's purpose, separate from the <h1>/SEO title).
     buscarLabel: 'Search recipes',
-    placeholder: 'Search dishes, ingredients, styles…',
+    placeholder: 'Dish, ingredient or style…',
     buscar: 'Search',
     // #5: sr-only label of the × button that clears the term (the pill hides the native × of search inputs).
     limparBusca: 'Clear search',
@@ -559,6 +561,10 @@ export const enUS: Messages = {
     erroCredencialInvalida: 'Wrong email or password.',
     erroEmailEmUso: 'This email is already registered.',
     erroSenhaCurta: 'Password must be at least 8 characters.',
+    faltaNome: 'Enter your name.',
+    faltaEmail: 'Enter your email.',
+    emailInvalido: 'Enter a valid email, like name@example.com.',
+    faltaSenha: 'Enter your password.',
     erroRede: 'Could not connect. Please try again.',
     erroGenerico: 'Could not complete. Please try again.',
     // Forgot password (#469). The confirmation is NEUTRAL on purpose: it never says whether the email has an account.
@@ -1206,7 +1212,12 @@ export const enUS: Messages = {
     apagar: 'Delete',
     salvarNome: 'Save',
     cancelar: 'Cancel',
-    confirmarApagar: 'Delete this collection? The recipes stay saved.',
+    confirmarApagar: 'Delete this collection?',
+    apagarConsequencia: 'The recipes stay saved.',
+    apagarConfirmar: 'Delete collection',
+    apagando: 'Deleting…',
+    erroApagar: 'Could not delete the collection.',
+    erroCarregarColecoes: 'Could not load your collections.',
     adicionarAColecao: 'Add to collection',
     itemContagem: '{n} recipe',
     itensContagem: '{n} recipes',
@@ -1253,8 +1264,17 @@ export const enUS: Messages = {
     itemDesmarcarAria: 'Unmark {nome}',
     removerMarcados: 'Remove checked',
     limparLista: 'Clear list',
-    confirmarRemoverMarcados: 'Remove the checked items? This cannot be undone.',
-    confirmarLimparLista: 'Clear the whole list? All items will be deleted — this cannot be undone.',
+    confirmarRemoverMarcados: 'Remove the checked items?',
+    naoDaParaDesfazer: 'This cannot be undone.',
+    confirmarLimparLista: 'Clear the whole list?',
+    limparListaConsequencia: 'All items will be deleted. This cannot be undone.',
+    removendo: 'Removing…',
+    erroRemover: 'Could not remove.',
+    erroSalvarItem: 'Could not save. Please try again.',
+    erroCarregarLista: 'Could not load the list.',
+    erroAtualizar: 'Could not refresh the list.',
+    naoEncontrada: 'This list does not exist or was deleted.',
+    verListas: 'See my lists',
     vazia: 'Your list is empty.',
     precisaEntrar: 'Sign in to see your shopping list.',
     // Adicionar UMA Receita do detalhe, com porções-alvo (fatia B, #527).
@@ -1289,7 +1309,11 @@ export const enUS: Messages = {
     vazioIndice: 'You don’t have any shopping lists yet. Add ingredients from a recipe or build a list from your meal plan.',
     criarLista: 'Create list',
     apagarLista: 'Delete {nome}',
-    confirmarApagarLista: 'Delete the list “{nome}”? Its items will be lost.',
+    confirmarApagarLista: 'Delete the list “{nome}”?',
+    apagarListaConsequencia: 'Its items will be lost.',
+    apagarListaConfirmar: 'Delete list',
+    apagando: 'Deleting…',
+    erroApagarLista: 'Could not delete the list.',
     todasAsListas: 'All lists',
   },
   avaliacoes: {
@@ -2094,7 +2118,7 @@ export const enUS: Messages = {
   // Changed collected data, purpose, provider, retention or logs? The SAME PR updates this section (new line in
   // `s10Historico` + footer) and `docs/legal/registro-de-operacoes.md` (CLAUDE.md, "Privacidade").
   privacidade: {
-    metaTitulo: 'Privacy Policy — Refogando',
+    metaTitulo: 'Privacy Policy',
     titulo: 'Privacy Policy',
 
     parteATitulo: 'Part (a) — Privacy Policy',
@@ -2375,7 +2399,7 @@ export const enUS: Messages = {
   // "Your rights" page + public intake form (#399, GAP-2; part of #276). PUBLISHED: indexable, linked in
   // the footer and sitemap; the channel (e-mail + form) already exists and is functional.
   seusDireitos: {
-    metaTitulo: 'Your rights / Privacy — Refogando',
+    metaTitulo: 'Your rights / Privacy',
     titulo: 'Your rights',
     intro:
       'You have rights over your personal data (LGPD, Art. 18): confirmation, access, correction, deletion, objection and others. This page explains how to exercise them, and you can open a request via the form below. We respond within 15 days (Art. 19, II).',
@@ -2443,7 +2467,7 @@ export const enUS: Messages = {
   // Terms of Use v1 (ADR-0051). Faithful translation of the pt-BR text, same keys and array lengths. See pt-BR.ts
   // for the full note (bold clauses decided in the component; a relevant change needs a notice 15 days ahead).
   termos: {
-    metaTitulo: 'Terms of Use — Refogando',
+    metaTitulo: 'Terms of Use',
     titulo: 'Refogando Terms of Use',
     nome: 'Terms of Use',
     intro:
@@ -2552,7 +2576,7 @@ export const enUS: Messages = {
   },
   // Placeholder `/plan` page (billing Phase 2, flag-off): "coming soon", no price or date commitment.
   plano: {
-    metaTitulo: 'Plans — Refogando',
+    metaTitulo: 'Plans',
     titulo: 'Plans',
     corpo: "We're preparing a Pro plan with more AI generations, plus one-off credits for anyone who prefers to pay only for what they use. You can't subscribe or buy yet — check back soon.",
     voltar: 'Back to home',
@@ -2575,6 +2599,11 @@ export const enUS: Messages = {
     remover: 'Remove {nome} from the pantry',
     limpar: 'Clear pantry',
     confirmarLimpar: 'Remove every item from the pantry?',
+    limparConsequencia: 'Your basics stay. This cannot be undone.',
+    limpando: 'Clearing…',
+    erroLimpar: 'Could not clear the pantry.',
+    erroAtualizar: 'Could not refresh the pantry.',
+    cancelar: 'Cancel',
     basicos: 'I have the basics ({lista})',
     basicosLista: 'salt, water, oil, olive oil, and black pepper',
     basicosNenhum: 'I have the basics (your list is empty)',
@@ -2786,7 +2815,7 @@ export const enUS: Messages = {
     fimTexto: 'That’s the basics. The full guide explains each feature in detail, and you can replay the tour from there.',
   },
   guia: {
-    metaTitulo: 'How to use Refogando',
+    metaTitulo: 'How to use',
     titulo: 'How to use Refogando',
     intro: 'A quick walk through everything you can do in the app: find recipes, create with AI, organize what you like and plan your week.',
     tourTitulo: 'Rather see it on screen?',
@@ -2856,7 +2885,7 @@ export const enUS: Messages = {
       'In your account menu (your name, at the top): public profile, edit profile and this guide.',
       'In “Edit profile”, save your dietary restrictions (only you can see them). They come pre-selected when you create a recipe, ask for a menu suggestion and search — and you can change or remove them each time.',
       'In “Edit profile”, under “Your data”, download a copy of your data or delete your account.',
-      'In the footer, switch the language (Portuguese or English) and the light or dark theme.',
+      'In your account menu (on phones, the top menu) or in the footer, switch the language (Portuguese or English) and the light or dark theme.',
     ],
   },
 } as const

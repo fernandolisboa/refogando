@@ -559,7 +559,7 @@ describe('AccountDataSection — "Seus dados" (#595)', () => {
   })
 
   describe('sessão antiga (#602)', () => {
-    const REAUTH_HREF = `/pt-BR/sign-in?returnTo=${encodeURIComponent('/me/profile#seus-dados')}`
+    const REAUTH_HREF = `/pt-BR/sign-in?reauth=1&returnTo=${encodeURIComponent('/me/profile#seus-dados')}`
     function withSessionCreatedAt(createdAt: Date): SessionState {
       const s = authed()
       return { ...s, data: { ...(s.data as object), session: { id: 's-1', createdAt } } }

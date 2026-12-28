@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
 
@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
  * Teste jsdom da vista da Lista de compras — check-off PERSISTENTE (issue #529, ADR-0032 dec.6).
  * `fetch` mockado no shape REAL das rotas (`GET/DELETE .../items`, `DELETE .../items/checked`,
  * `PATCH .../items/[itemId]`). `useSession`/`next/link`/`next/navigation` mockados (sem AppRouter/
- * Better Auth no jsdom). `window.confirm` mockado (as duas ações em massa confirmam antes).
+ * Better Auth no jsdom). Apagar pede confirmação no `ConfirmDialog` (ADR-0067).
  * Modelo: my-recipes-list.test.tsx.
  */
 
@@ -24,7 +24,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/me/shopping-lists/list-1',
 }))
 
-type SessionState = { data: unknown; error: unknown; isPending: boolean }
+type SessionState = { data: unknown; error: unknown; isPending: boolean; refetch?: () => void }
 let sessionState: SessionState
 vi.mock('@/lib/auth-client', () => ({
   useSession: () => sessionState,
@@ -35,6 +35,11 @@ import { ptBR } from '@/i18n/messages/pt-BR'
 import { ShoppingListItemsView } from '@/components/shopping-list/shopping-list-items-view'
 
 const M = ptBR.listaDeCompras
+
+/** O botão `name` DENTRO do diálogo de confirmação aberto. */
+function inDialog(name: string) {
+  return within(screen.getByRole('alertdialog')).getByRole('button', { name })
+}
 
 function authed(): SessionState {
   return { data: { user: { id: 'u-1' } }, error: null, isPending: false }
@@ -151,7 +156,6 @@ describe('ShoppingListItemsView (#529 — check-off persistente)', () => {
   })
 
   it('"Remover marcados" confirma e chama DELETE .../items/checked; a lista recarrega', async () => {
-    vi.stubGlobal('confirm', vi.fn(() => true))
     let callCount = 0
     const deleteChecked = vi.fn(() => ({ removed: 1 }))
     mockFetch({
@@ -172,13 +176,13 @@ describe('ShoppingListItemsView (#529 — check-off persistente)', () => {
 
     await waitFor(() => expect(screen.getByText(M.removerMarcados)).not.toBeDisabled())
     fireEvent.click(screen.getByText(M.removerMarcados))
+    fireEvent.click(inDialog(M.removerMarcados))
 
     await waitFor(() => expect(deleteChecked).toHaveBeenCalled())
     await waitFor(() => expect(screen.getByText(M.vazia)).toBeInTheDocument())
   })
 
   it('"Limpar lista" confirma e chama DELETE .../items (sem /checked); esvazia', async () => {
-    vi.stubGlobal('confirm', vi.fn(() => true))
     let callCount = 0
     const deleteAll = vi.fn(() => ({ removed: 2 }))
     mockFetch({
@@ -202,13 +206,13 @@ describe('ShoppingListItemsView (#529 — check-off persistente)', () => {
 
     await waitFor(() => expect(screen.getByText(M.limparLista)).not.toBeDisabled())
     fireEvent.click(screen.getByText(M.limparLista))
+    fireEvent.click(inDialog(M.limparLista))
 
     await waitFor(() => expect(deleteAll).toHaveBeenCalled())
     await waitFor(() => expect(screen.getByText(M.vazia)).toBeInTheDocument())
   })
 
   it('NÃO chama DELETE quando o dono cancela a confirmação (nada é apagado sem gesto explícito)', async () => {
-    vi.stubGlobal('confirm', vi.fn(() => false))
     const deleteAll = vi.fn(() => ({ removed: 0 }))
     mockFetch({
       get: () => itemsResponse([{ id: 'i1', nome: 'A', quantidade: null, unidade: null, checkedAt: null }]),
@@ -223,7 +227,9 @@ describe('ShoppingListItemsView (#529 — check-off persistente)', () => {
 
     await waitFor(() => expect(screen.getByText(M.limparLista)).not.toBeDisabled())
     fireEvent.click(screen.getByText(M.limparLista))
+    fireEvent.click(inDialog(M.cancelar))
 
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(deleteAll).not.toHaveBeenCalled()
     expect(screen.getByText('A')).toBeInTheDocument()
   })
@@ -427,7 +433,6 @@ describe('ShoppingListItemsView (#528 — edição à mão)', () => {
   })
 
   it('remover uma linha: confirma e chama DELETE .../items/[itemId]', async () => {
-    vi.stubGlobal('confirm', vi.fn(() => true))
     let deletedUrl: string | null = null
     let calls = 0
     mockFetchEdit({
@@ -447,13 +452,14 @@ describe('ShoppingListItemsView (#528 — edição à mão)', () => {
 
     await waitFor(() => expect(screen.getByText('200 g de Farinha')).toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: `${M.remover}: Farinha` }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Farinha')
+    fireEvent.click(inDialog(M.remover))
 
     await waitFor(() => expect(deletedUrl).toContain('/items/i1'))
     await waitFor(() => expect(screen.getByText(M.vazia)).toBeInTheDocument())
   })
 
   it('remover sem confirmar: NÃO chama DELETE', async () => {
-    vi.stubGlobal('confirm', vi.fn(() => false))
     const deleteItem = vi.fn(() => ({ status: 200, body: { ok: true } }))
     mockFetchEdit({
       get: () => itemsResponse([{ id: 'i1', nome: 'Farinha', quantidade: '200.000', unidade: 'g', checkedAt: null }]),
@@ -464,6 +470,7 @@ describe('ShoppingListItemsView (#528 — edição à mão)', () => {
 
     await waitFor(() => expect(screen.getByText('200 g de Farinha')).toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: `${M.remover}: Farinha` }))
+    fireEvent.click(inDialog(M.cancelar))
 
     expect(deleteItem).not.toHaveBeenCalled()
   })
@@ -525,5 +532,124 @@ describe('ShoppingListItemsView (ADR-0038 — guardar marcados na despensa)', ()
     fireEvent.click(button)
     expect(await screen.findByRole('alert')).toHaveTextContent(M.erroDespensaCheia)
     expect(screen.queryByRole('link', { name: M.abrirDespensa })).not.toBeInTheDocument()
+  })
+})
+
+describe('ShoppingListItemsView — falhas visíveis (revisão geral E1, E2, E3)', () => {
+  type Reply = { status: number; body?: unknown } | 'offline'
+  const ITEM: Item = { id: 'i1', nome: 'Farinha', quantidade: null, unidade: null, checkedAt: null }
+  const OTHER: Item = { id: 'i2', nome: 'Ovo', quantidade: null, unidade: null, checkedAt: null }
+
+  /** Cada verbo responde o próximo item da sua fila; a última resposta se repete. */
+  function mockQueue(queues: Partial<Record<'GET' | 'PATCH' | 'DELETE', Reply[]>>) {
+    const impl = vi.fn(async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const queue = queues[(init?.method ?? 'GET') as 'GET']
+      if (!queue) throw new Error(`fetch não mockado: ${init?.method}`)
+      const reply = queue.length > 1 ? queue.shift()! : queue[0]!
+      if (reply === 'offline') throw new TypeError('Failed to fetch')
+      return {
+        ok: reply.status < 300,
+        status: reply.status,
+        json: async () => reply.body ?? {},
+      } as Response
+    })
+    vi.stubGlobal('fetch', impl)
+    sessionState = authed()
+    return impl
+  }
+  const ok = (items: Item[]): Reply => ({ status: 200, body: itemsResponse(items, 'Mercado') })
+
+  it('o nome da lista é o título da página', async () => {
+    mockQueue({ GET: [ok([ITEM])] })
+    renderView()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mercado' })).toBeInTheDocument()
+  })
+
+  it('sem rede no carregamento: erro visível em vez de "Carregando…" para sempre, e tentar de novo', async () => {
+    mockQueue({ GET: ['offline', ok([ITEM])] })
+    renderView()
+    expect(await screen.findByRole('alert')).toHaveTextContent(M.erroCarregarLista)
+    fireEvent.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(await screen.findByText('Farinha')).toBeInTheDocument()
+  })
+
+  it('lista que não existe: diz que não existe e leva ao índice', async () => {
+    mockQueue({ GET: [{ status: 404 }] })
+    renderView()
+    expect(await screen.findByText(M.naoEncontrada)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: M.verListas })).toHaveAttribute('href', '/pt-BR/me/shopping-lists')
+  })
+
+  it('marcar sem rede: a caixa volta, o erro aparece na linha e os itens ficam na tela', async () => {
+    mockQueue({ GET: [ok([ITEM])], PATCH: ['offline'] })
+    renderView()
+    fireEvent.click(await screen.findByRole('checkbox'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(M.erroSalvarItem)
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+    expect(screen.getByText('Farinha')).toBeInTheDocument()
+  })
+
+  it('duas marcações que falham: cada linha avisa a sua', async () => {
+    mockQueue({ GET: [ok([ITEM, OTHER])], PATCH: ['offline'] })
+    renderView()
+    const [first, second] = await screen.findAllByRole('checkbox')
+    fireEvent.click(first!)
+    fireEvent.click(second!)
+    await waitFor(() => expect(screen.getAllByText(M.erroSalvarItem)).toHaveLength(2))
+  })
+
+  it('marcar recusado pelo servidor: a caixa volta e a linha avisa', async () => {
+    mockQueue({ GET: [ok([ITEM])], PATCH: [{ status: 500 }] })
+    renderView()
+    fireEvent.click(await screen.findByRole('checkbox'))
+    expect(await screen.findByText(M.erroSalvarItem)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+  })
+
+  it('revalidação da sessão que falha sem rede não troca a lista por "entre na sua conta"', async () => {
+    mockQueue({ GET: [ok([ITEM])] })
+    sessionState = { ...authed(), error: { status: 0 } }
+    renderView()
+    expect(await screen.findByText('Farinha')).toBeInTheDocument()
+    expect(screen.queryByText(M.precisaEntrar)).not.toBeInTheDocument()
+  })
+
+  it('sessão que nem chegou a responder: nova tentativa, não convite de entrar', async () => {
+    const impl = mockQueue({})
+    const refetch = vi.fn()
+    sessionState = { data: null, error: { status: 0 }, isPending: false, refetch } as SessionState
+    renderView()
+    fireEvent.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(refetch).toHaveBeenCalled()
+    expect(screen.queryByText(M.precisaEntrar)).not.toBeInTheDocument()
+    expect(impl).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['servidor recusa', { status: 500 } as Reply],
+    ['sem rede', 'offline' as Reply],
+  ])('remover falha (%s): o diálogo fica aberto com o erro, e tentar de novo conclui', async (_, failure) => {
+    mockQueue({ GET: [ok([ITEM, OTHER]), ok([OTHER])], DELETE: [failure, { status: 200 }] })
+    renderView()
+    fireEvent.click(await screen.findByRole('button', { name: `${M.remover}: Farinha` }))
+    fireEvent.click(inDialog(M.remover))
+    expect(await within(screen.getByRole('alertdialog')).findByRole('alert')).toHaveTextContent(M.erroRemover)
+    fireEvent.click(inDialog(ptBR.system.retry))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(screen.queryByText('Farinha')).not.toBeInTheDocument()
+    // O botão que abriu o diálogo sumiu com a linha: o foco vai para o item vizinho.
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Ovo/ })).toHaveFocus())
+  })
+
+  it('apagou mas a recarga falhou: o item sai, a lista fica e há como atualizar', async () => {
+    mockQueue({ GET: [ok([ITEM, OTHER]), 'offline', ok([OTHER])], DELETE: [{ status: 200 }] })
+    renderView()
+    fireEvent.click(await screen.findByRole('button', { name: `${M.remover}: Farinha` }))
+    fireEvent.click(inDialog(M.remover))
+    expect(await screen.findByText(M.erroAtualizar)).toBeInTheDocument()
+    expect(screen.getByText('Ovo')).toBeInTheDocument()
+    expect(screen.queryByText('Farinha')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    await waitFor(() => expect(screen.queryByText(M.erroAtualizar)).not.toBeInTheDocument())
   })
 })

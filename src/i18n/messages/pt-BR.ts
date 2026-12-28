@@ -57,6 +57,7 @@ export const ptBR = {
     // Menu mobile (#163): rótulos acessíveis do gatilho hambúrguer e do título do painel
     // (drawer). Só aparecem abaixo de `sm:`; no desktop a nav completa segue inline.
     abrirMenu: 'Abrir menu',
+    abrirMenuComAviso: 'Abrir menu (há notificação nova)',
     fecharMenu: 'Fechar menu',
     menu: 'Menu',
     menuDescricao: 'Navegação do site e conta',
@@ -136,6 +137,7 @@ export const ptBR = {
     loading: 'Carregando…',
     error: 'Algo deu errado.',
     notFound: 'Não encontrado.',
+    paginaNaoEncontrada: 'Página não encontrada',
     retry: 'Tentar de novo',
   },
   // Aviso de restrição (#7): template interpolado por `String.replace` ({restricao}/{alergeno}),
@@ -203,7 +205,7 @@ export const ptBR = {
     titulo: 'Descobrir receitas',
     // #5: rótulo sr-only do <input> de busca (o propósito do campo, separado do <h1>/título de SEO).
     buscarLabel: 'Buscar receitas',
-    placeholder: 'Buscar pratos, ingredientes, estilos…',
+    placeholder: 'Prato, ingrediente ou estilo…',
     buscar: 'Buscar',
     // #5: rótulo sr-only do botão × que limpa o termo (a pílula esconde o × nativo do <input type=search>).
     limparBusca: 'Limpar busca',
@@ -625,6 +627,10 @@ export const ptBR = {
     erroCredencialInvalida: 'Email ou senha incorretos.',
     erroEmailEmUso: 'Este email já está cadastrado.',
     erroSenhaCurta: 'A senha precisa ter pelo menos 8 caracteres.',
+    faltaNome: 'Preencha seu nome.',
+    faltaEmail: 'Preencha seu email.',
+    emailInvalido: 'Digite um email válido, como nome@exemplo.com.',
+    faltaSenha: 'Preencha sua senha.',
     erroRede: 'Não foi possível conectar. Tente de novo.',
     erroGenerico: 'Não foi possível concluir. Tente de novo.',
     // Esqueci minha senha (#469). A confirmação é NEUTRA de propósito: nunca diz se o email tem conta.
@@ -1304,7 +1310,12 @@ export const ptBR = {
     salvarNome: 'Salvar',
     cancelar: 'Cancelar',
     // Confirmação de apagar (deixa claro que os saves permanecem).
-    confirmarApagar: 'Apagar esta coleção? As receitas continuam salvas.',
+    confirmarApagar: 'Apagar esta coleção?',
+    apagarConsequencia: 'As receitas continuam salvas.',
+    apagarConfirmar: 'Apagar coleção',
+    apagando: 'Apagando…',
+    erroApagar: 'Não foi possível apagar a coleção.',
+    erroCarregarColecoes: 'Não foi possível carregar suas coleções.',
     // Picker no detalhe.
     adicionarAColecao: 'Adicionar a coleção',
     // Contador de itens por coleção (singular + plural, {n}) — rótulo acessível do chip.
@@ -1362,8 +1373,17 @@ export const ptBR = {
     itemDesmarcarAria: 'Desmarcar {nome}',
     removerMarcados: 'Remover marcados',
     limparLista: 'Limpar lista',
-    confirmarRemoverMarcados: 'Remover os itens marcados? Esta ação não pode ser desfeita.',
-    confirmarLimparLista: 'Limpar a lista inteira? Todos os itens serão apagados — não pode ser desfeito.',
+    confirmarRemoverMarcados: 'Remover os itens marcados?',
+    naoDaParaDesfazer: 'Não dá para desfazer.',
+    confirmarLimparLista: 'Limpar a lista inteira?',
+    limparListaConsequencia: 'Todos os itens serão apagados. Não dá para desfazer.',
+    removendo: 'Removendo…',
+    erroRemover: 'Não foi possível remover.',
+    erroSalvarItem: 'Não foi possível salvar. Tente de novo.',
+    erroCarregarLista: 'Não foi possível carregar a lista.',
+    erroAtualizar: 'Não foi possível atualizar a lista.',
+    naoEncontrada: 'Esta lista não existe ou foi apagada.',
+    verListas: 'Ver minhas listas',
     vazia: 'Sua lista está vazia.',
     precisaEntrar: 'Entre na sua conta para ver sua lista de compras.',
     // Adicionar UMA Receita do detalhe, com porções-alvo (fatia B, #527) — o ícone no topo abre um
@@ -1408,7 +1428,11 @@ export const ptBR = {
     vazioIndice: 'Você ainda não tem listas de compras. Adicione ingredientes a partir de uma receita ou gere uma lista pelo cardápio.',
     criarLista: 'Criar lista',
     apagarLista: 'Apagar {nome}',
-    confirmarApagarLista: 'Apagar a lista “{nome}”? Os itens serão perdidos.',
+    confirmarApagarLista: 'Apagar a lista “{nome}”?',
+    apagarListaConsequencia: 'Os itens serão perdidos.',
+    apagarListaConfirmar: 'Apagar lista',
+    apagando: 'Apagando…',
+    erroApagarLista: 'Não foi possível apagar a lista.',
     todasAsListas: 'Todas as listas',
   },
   // Avaliação (#363, ADR-0027) — nota 1–5★ + comentário. Namespace SEPARADO de `comunidade`.
@@ -2225,7 +2249,7 @@ export const ptBR = {
   // Mudou dado coletado, finalidade, fornecedor, prazo ou log? O MESMO PR atualiza esta seção (nova linha em
   // `s10Historico` + rodapé) e `docs/legal/registro-de-operacoes.md` (CLAUDE.md, "Privacidade").
   privacidade: {
-    metaTitulo: 'Política de Privacidade — Refogando',
+    metaTitulo: 'Política de Privacidade',
     titulo: 'Política de Privacidade',
 
     parteATitulo: 'Parte (a) — Política de Privacidade',
@@ -2506,7 +2530,7 @@ export const ptBR = {
   // Página "Seus direitos" + formulário público de intake (#399, GAP-2; parte de #276). PUBLICADA:
   // indexável, linkada no rodapé e no sitemap; o canal (e-mail + formulário) já existe e é funcional.
   seusDireitos: {
-    metaTitulo: 'Seus direitos / Privacidade — Refogando',
+    metaTitulo: 'Seus direitos / Privacidade',
     titulo: 'Seus direitos',
     intro:
       'Você tem direitos sobre os seus dados pessoais (LGPD, Art. 18): confirmação, acesso, correção, eliminação, oposição e outros. Nesta página explicamos como exercê-los e você pode abrir um pedido pelo formulário abaixo. Respondemos em até 15 dias (Art. 19, II).',
@@ -2581,7 +2605,7 @@ export const ptBR = {
   // ganha nova linha em `s10Historico` + rodapé. Feature que muda o que os Termos afirmam (denúncia, moderação,
   // sanções, importação, cópias, eliminação) muda o texto no mesmo PR (CLAUDE.md, "Privacidade").
   termos: {
-    metaTitulo: 'Termos de Uso — Refogando',
+    metaTitulo: 'Termos de Uso',
     titulo: 'Termos de Uso do Refogando',
     // Rótulo curto dos links (rodapé, cadastro, aviso de mudança).
     nome: 'Termos de Uso',
@@ -2701,7 +2725,7 @@ export const ptBR = {
   // data — a decisão comercial (PSP, preço, modelo) é do dono. Indexável (sem `robots: noindex`),
   // no mesmo padrão de `privacidade`/`seusDireitos`.
   plano: {
-    metaTitulo: 'Planos — Refogando',
+    metaTitulo: 'Planos',
     titulo: 'Planos',
     corpo: 'Estamos preparando um plano Pro com mais gerações por IA, além de créditos avulsos para quem prefere pagar só pelo que usa. Ainda não é possível assinar ou comprar — volte em breve.',
     voltar: 'Voltar para o início',
@@ -2726,6 +2750,11 @@ export const ptBR = {
     remover: 'Tirar {nome} da despensa',
     limpar: 'Limpar despensa',
     confirmarLimpar: 'Tirar todos os itens da despensa?',
+    limparConsequencia: 'Os seus básicos continuam. Não dá para desfazer.',
+    limpando: 'Limpando…',
+    erroLimpar: 'Não foi possível limpar a despensa.',
+    erroAtualizar: 'Não foi possível atualizar a despensa.',
+    cancelar: 'Cancelar',
     basicos: 'Tenho o básico ({lista})',
     basicosLista: 'sal, água, óleo, azeite e pimenta-do-reino',
     // Básicos da pessoa (ADR-0042).
@@ -2948,7 +2977,7 @@ export const ptBR = {
   },
   // ADR-0039: página "Como usar" (/guia). Cada seção tem título + itens (lista). Pública e indexável.
   guia: {
-    metaTitulo: 'Como usar o Refogando',
+    metaTitulo: 'Como usar',
     titulo: 'Como usar o Refogando',
     intro: 'Um passeio rápido por tudo o que dá para fazer no app: achar receitas, criar com IA, organizar o que você gostou e planejar a semana.',
     tourTitulo: 'Prefere ver na tela?',
@@ -3018,7 +3047,7 @@ export const ptBR = {
       'No menu da sua conta (seu nome, no topo): perfil público, editar perfil e este guia.',
       'Em “Editar perfil”, salve suas restrições alimentares (só você vê). Elas já vêm marcadas ao criar uma receita, ao pedir uma sugestão de cardápio e ao buscar — e dá para mudar ou tirar em cada pedido.',
       'Em “Editar perfil”, na seção “Seus dados”, baixe uma cópia dos seus dados ou exclua a sua conta.',
-      'No rodapé, troque o idioma (português ou inglês) e o tema claro ou escuro.',
+      'No menu da sua conta (no celular, no menu do topo) ou no rodapé, troque o idioma (português ou inglês) e o tema claro ou escuro.',
     ],
   },
 } as const

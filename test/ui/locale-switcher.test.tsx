@@ -64,6 +64,28 @@ describe('LocaleSwitcher (#228)', () => {
     expect(push).toHaveBeenCalledWith('/en-US')
   })
 
+  it('leva a query e o hash junto (o "entrar de novo" e a busca dependem deles)', async () => {
+    pathname = '/pt-BR/sign-in'
+    window.history.replaceState(null, '', '/pt-BR/sign-in?reauth=1&returnTo=%2Fme%2Fprofile#x')
+    renderSwitcher()
+
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'en-US')
+
+    expect(push).toHaveBeenCalledWith('/en-US/sign-in?reauth=1&returnTo=%2Fme%2Fprofile#x')
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('um returnTo já com idioma passa para o idioma novo', async () => {
+    pathname = '/pt-BR/sign-in'
+    window.history.replaceState(null, '', '/pt-BR/sign-in?returnTo=%2Fpt-BR%2Fcooks%3Fq%3Dana')
+    renderSwitcher()
+
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'en-US')
+
+    expect(push).toHaveBeenCalledWith('/en-US/sign-in?returnTo=%2Fen-US%2Fcooks%3Fq%3Dana')
+    window.history.replaceState(null, '', '/')
+  })
+
   it('persiste o cookie de locale na troca (decide o redirect da raiz no proxy)', async () => {
     pathname = '/pt-BR/recipes'
     renderSwitcher()

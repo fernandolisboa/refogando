@@ -14,6 +14,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { LoadError } from '@/components/ui/load-error'
 import { useLocale } from '@/i18n/provider'
 import { shoppingListCreateErrorMessage } from '@/components/shopping-list/shopping-list-errors'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -40,6 +41,7 @@ export function ShoppingListAddBar({
   const [newListName, setNewListName] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   // Carrega as Listas do usuário ao montar (a barra só existe enquanto há seleção — ver
   // `SavedRecipesView`). Escolhe a primeira lista existente por padrão; sem nenhuma, cai em
@@ -65,7 +67,7 @@ export function ShoppingListAddBar({
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [attempt])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -116,9 +118,13 @@ export function ShoppingListAddBar({
   }
   if (status === 'error') {
     return (
-      <p role="alert" className="text-sm font-medium text-fg">
-        {m.erroCarregarListas}
-      </p>
+      <LoadError
+        message={m.erroCarregarListas}
+        onRetry={() => {
+          setStatus('loading')
+          setAttempt((n) => n + 1)
+        }}
+      />
     )
   }
 
