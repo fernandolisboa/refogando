@@ -88,7 +88,10 @@ const ACCOUNT_EMAIL_WINDOW_MS = 15 * 60 * 1000
  * domínio de produção).
  */
 function withTrustedOrigin(url: string): string {
-  const u = new URL(url)
+  // Better Auth 1.7: a base derivada do request não fica mais guardada na instância. Numa chamada de SERVIDOR
+  // (`getAuth().api.requestPasswordReset`, ver `sendFinishAccountLink`) sem `BETTER_AUTH_URL`, o link chega
+  // RELATIVO e sem o basePath (`/reset-password/<token>?…`).
+  const u = new URL(url.startsWith('/') ? `/api/auth${url}` : url, trustedAppOrigin())
   return new URL(`${u.pathname}${u.search}`, trustedAppOrigin()).toString()
 }
 
@@ -175,10 +178,10 @@ function resetEmailLocale(user: { locale?: string | null }, url: string, request
  * anti open-redirect. Origem trocada pela confiável de ENV (`withTrustedOrigin`).
  */
 function verifyEmailLink(url: string, locale: Locale): string {
-  const u = new URL(url)
+  const u = new URL(withTrustedOrigin(url))
   const dest = safeInternalPath(u.searchParams.get('callbackURL'))
   u.searchParams.set('callbackURL', `/${locale}/verify-email?returnTo=${encodeURIComponent(dest)}`)
-  return withTrustedOrigin(u.toString())
+  return u.toString()
 }
 
 /**
@@ -441,22 +444,23 @@ function buildAuth() {
     // email+senha que tenta o Google recebe o mesmo "account not linked" de hoje.
     account: { accountLinking: { disableImplicitLinking: true } },
     hooks: {
-      // #604 — `image` NUNCA vem do cliente. O Better Auth aceita qualquer string nele em `/update-user` e em
-      // `/sign-up/email` (e em `data.image` nas rotas do admin do plugin); com isso uma conta gravava a URL de um
-      // blob alheio (e o apagava ao trocar o avatar ou eliminar a conta) ou um pixel de rastreamento no próprio
-      // perfil. O avatar só muda por `/api/me/avatar`, que grava a URL no servidor; o Google preenche a foto pelo
-      // fluxo OAuth, que não passa por estes caminhos. Recusado com o mesmo 400 `FIELD_NOT_ALLOWED` de um campo
-      // `input:false` (o caso do `role`).
       before: createAuthMiddleware(async (ctx) => {
+        // Os endpoints do plugin admin (`/api/auth/admin/*`: personificar, remover usuário, trocar senha, banir…)
+        // passam por cima das salvaguardas da app (sessão recente, pipeline de eliminação, auditoria) e o app não
+        // chama nenhum deles por HTTP: fechados para todo mundo, admin incluso. `ctx.request` só existe no request
+        // HTTP; o `getAuth().api.setRole` de `/api/admin/roles` segue funcionando. Vale para o endpoint CASADO
+        // (`ctx.path` é o template), então cobre também os que uma versão nova da lib acrescentar.
+        if (ctx.request && ctx.path.startsWith('/admin/')) {
+          throw APIError.from('NOT_FOUND', { message: 'Not found', code: 'NOT_FOUND' })
+        }
+        // #604 — `image` NUNCA vem do cliente. O Better Auth aceita qualquer string nele em `/update-user` e em
+        // `/sign-up/email`; com isso uma conta gravava a URL de um blob alheio (e o apagava ao trocar o avatar ou
+        // eliminar a conta) ou um pixel de rastreamento no próprio perfil. O avatar só muda por `/api/me/avatar`,
+        // que grava a URL no servidor; o Google preenche a foto pelo fluxo OAuth, que não passa por estes
+        // caminhos. Recusado com o mesmo 400 `FIELD_NOT_ALLOWED` de um campo `input:false` (o caso do `role`).
+        if (ctx.path !== '/update-user' && ctx.path !== '/sign-up/email') return
         const body = ctx.body as Record<string, unknown> | undefined
-        if (!body || typeof body !== 'object') return
-        let image: unknown
-        if (ctx.path === '/update-user' || ctx.path === '/sign-up/email') image = body.image
-        else if (ctx.path === '/admin/update-user' || ctx.path === '/admin/create-user') {
-          const data = body.data as Record<string, unknown> | undefined
-          image = data && typeof data === 'object' ? data.image : undefined
-        } else return
-        if (image === undefined) return
+        if (!body || typeof body !== 'object' || body.image === undefined) return
         throw APIError.from('BAD_REQUEST', { message: 'image is not allowed to be set', code: 'FIELD_NOT_ALLOWED' })
       }),
       // #470 — resposta do cadastro com a MESMA forma exista ou não a conta (ver SIGNUP_USER_FIELDS). Erros
