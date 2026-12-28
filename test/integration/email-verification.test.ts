@@ -301,6 +301,24 @@ describe('confirmação de email (#470)', () => {
     expect(mailer.accountSent.map((m) => m.to)).toEqual(['pendente@verify.test'])
   })
 
+  it('reenvio público: a falha do envio não muda a resposta (só a conta pendente chega ao envio)', async () => {
+    await signUp('falha@verify.test')
+    mailer.accountSent.splice(0)
+    const spy = vi.spyOn(getAuth().api, 'requestPasswordReset').mockRejectedValue(new Error('falha@verify.test'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const pending = await post('/send-verification-email', { email: 'falha@verify.test' })
+    const missing = await post('/send-verification-email', { email: 'ninguem@verify.test' })
+
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(pending.status).toBe(200)
+    expect(missing.status).toBe(200)
+    expect(await pending.json()).toEqual(await missing.json())
+    expect(warn.mock.calls.flat().join(' ')).not.toContain('falha@verify.test')
+    spy.mockRestore()
+    warn.mockRestore()
+  })
+
   it('B1 — reenvio público manda "conclua seu cadastro" (link de SENHA); concluir troca a senha do atacante, confirma e derruba sessões', async () => {
     // Atacante pré-cadastra o email da vítima com a senha dele (P_a) e deixa uma sessão aberta.
     const P_A = 'senha-do-atacante-1'

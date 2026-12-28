@@ -50,10 +50,10 @@ assertAccountMailInProduction(process.env)
 const DROPPED_LOG_PREFIXES = [
   'Reset Password: User not found',
   'Sign-up attempt for existing email',
-  // #276 (parecer interno de 2026-10-22, achado 20): o login com e-mail e senha que falha loga o e-mail digitado
-  // (`logger.error("User not found" | "Credential account not found" | "Password not found", { email })` em
-  // `better-auth/dist/api/routes/sign-in.mjs`). Os mesmos textos saem no login por username e por telefone, com
-  // o identificador digitado: plugins que o app não usa, descartados igual.
+  // #276 (parecer interno de 2026-10-22, achado 20): na 1.6 o login com e-mail e senha que falha logava o e-mail
+  // digitado junto destes textos (`better-auth/dist/api/routes/sign-in.mjs`). A 1.7 não manda mais o e-mail nessas
+  // linhas (nem na do reset sem conta) e abandonou "Credential account not found"; o filtro fica como segunda
+  // barreira. A do cadastro repetido segue carregando o e-mail, hoje em nível `info`.
   'User not found',
   'Credential account not found',
   'Password not found',
@@ -136,11 +136,12 @@ async function sendAccountEmail(kind: 'reset' | 'verify' | 'finish', mail: MailI
   if (!sent) console.warn(`[auth] e-mail de conta não enviado (${kind}): confira RESEND_API_KEY e o domínio do remetente no Resend`)
 }
 
+// Passo que não pode derrubar o request: a falha vira um aviso, só com o nome do erro (sem PII).
 // #470 — a cura do handle de espera (e a limpeza do marcador de cadastro pendente) roda em hook `after` de
 // sessão/usuário; o better-auth re-executa o hook que rejeita e propaga o 2º erro pro endpoint (500 no
-// login/confirmação). Nenhuma das duas derruba entrar ou confirmar: falha vira um aviso (sem PII) e a próxima
-// sessão tenta de novo.
-async function pendingAccountCleanup(what: string, run: () => Promise<unknown>): Promise<void> {
+// login/confirmação). Nenhuma das duas derruba entrar ou confirmar, e a próxima sessão tenta de novo.
+// O envio da confirmação também passa por aqui (ver `sendVerificationEmail`).
+async function warnOnFailure(what: string, run: () => Promise<unknown>): Promise<void> {
   try {
     await run()
   } catch (err) {
@@ -297,7 +298,7 @@ function buildAuth() {
         // `/reset-password/*` NÃO casaria o POST `/reset-password`).
         // Reset de senha é caminho SENSÍVEL: NÃO afrouxar acima do default 3/60 do Better Auth (hardening
         // pós-merge — antes estava 5/60, mais frouxo que o próprio default). 3 tentativas/60s por IP.
-        // #469: o pedido de link é `/request-password-reset` no Better Auth 1.6 (`/forget-password` é o nome
+        // #469: o pedido de link é `/request-password-reset` desde o Better Auth 1.6 (`/forget-password` é o nome
         // antigo, mantido só por garantia caso a lib volte a expô-lo). Cada pedido dispara um e-mail real.
         '/request-password-reset': { window: 60, max: 3 },
         '/forget-password': { window: 60, max: 3 },
@@ -405,34 +406,38 @@ function buildAuth() {
               },
               request?: Request,
             ) => {
-              // Conta soft-deletada não recebe (o gating já a barra).
-              if (user.deletedAt) return
-              const locale = verifyEmailLocale(user, request)
-              // #470 (B1, pré-sequestro): o reenvio PÚBLICO (sem sessão) aceita qualquer email. Se ele mandasse
-              // o link de confirmação, a vítima que cadastrou depois de um atacante apertaria "Reenviar",
-              // confirmaria a conta DO ATACANTE e entraria nela — com a senha que o atacante conhece. Então o
-              // reenvio público manda o link de SENHA ("conclua seu cadastro"). O link de confirmação simples
-              // fica para o cadastro (quem o disparou escolheu a senha). A resposta do endpoint é a mesma nos
-              // três casos (não depende deste callback).
-              if (request && new URL(request.url, 'http://localhost').pathname.endsWith('/send-verification-email')) {
-                const signedIn = await getAuth().api.getSession({ headers: request.headers })
-                if (!signedIn) {
+              // Better Auth 1.7: o `/send-verification-email` ESPERA este callback e devolve o erro dele. Só a conta
+              // existente e não confirmada chega aqui, então um 500 a denunciaria: a falha não sobe.
+              await warnOnFailure('envio da confirmação', async () => {
+                // Conta soft-deletada não recebe (o gating já a barra).
+                if (user.deletedAt) return
+                const locale = verifyEmailLocale(user, request)
+                // #470 (B1, pré-sequestro): o reenvio PÚBLICO (sem sessão) aceita qualquer email. Se ele mandasse
+                // o link de confirmação, a vítima que cadastrou depois de um atacante apertaria "Reenviar",
+                // confirmaria a conta DO ATACANTE e entraria nela — com a senha que o atacante conhece. Então o
+                // reenvio público manda o link de SENHA ("conclua seu cadastro"). O link de confirmação simples
+                // fica para o cadastro (quem o disparou escolheu a senha). A resposta do endpoint é a mesma nos
+                // três casos (o callback nunca lança, ver `warnOnFailure` acima).
+                if (request && new URL(request.url, 'http://localhost').pathname.endsWith('/send-verification-email')) {
+                  const signedIn = await getAuth().api.getSession({ headers: request.headers })
+                  if (!signedIn) {
+                    await sendFinishAccountLink(user.email, locale)
+                    return
+                  }
+                }
+                // Email com cadastro pendente EXPURGADO há pouco (lápide, ver pending-signup-purge.ts): quem pré-registra
+                // o email da vítima não ganha um link de confirmação novo a cada expurgo — o cadastro manda o link de
+                // senha, como o cadastro repetido de conta pendente já faz (`onExistingUserSignUp`).
+                if (await wasPendingSignupPurged(getDb(), user.email, new Date())) {
                   await sendFinishAccountLink(user.email, locale)
                   return
                 }
-              }
-              // Email com cadastro pendente EXPURGADO há pouco (lápide, ver pending-signup-purge.ts): quem pré-registra
-              // o email da vítima não ganha um link de confirmação novo a cada expurgo — o cadastro manda o link de
-              // senha, como o cadastro repetido de conta pendente já faz (`onExistingUserSignUp`).
-              if (await wasPendingSignupPurged(getDb(), user.email, new Date())) {
-                await sendFinishAccountLink(user.email, locale)
-                return
-              }
-              if (!(await takeAccountEmailSlot('verify', user.id))) return
-              await sendAccountEmail(
-                'verify',
-                buildVerifyEmail({ to: user.email, name: user.name, locale, url: verifyEmailLink(url, locale) }),
-              )
+                if (!(await takeAccountEmailSlot('verify', user.id))) return
+                await sendAccountEmail(
+                  'verify',
+                  buildVerifyEmail({ to: user.email, name: user.name, locale, url: verifyEmailLink(url, locale) }),
+                )
+              })
             },
           },
         }
@@ -527,11 +532,11 @@ function buildAuth() {
           // Sessão nova de conta com handle de espera: com o gate ligado só cura se confirmada (conta não
           // confirmada nem entra, mas por garantia); desligado, a conta é normal e cura já.
           after: async (session) => {
-            await pendingAccountCleanup('cura do handle de espera', () =>
+            await warnOnFailure('cura do handle de espera', () =>
               assignNameHandle(session.userId, { requireVerified: verifyEmail }),
             )
             // Alguém entrou na conta: não é mais cadastro abandonado (com o gate ligado, só se confirmada).
-            await pendingAccountCleanup('limpeza do cadastro pendente', () =>
+            await warnOnFailure('limpeza do cadastro pendente', () =>
               clearPendingSignup(session.userId, { requireVerified: verifyEmail }),
             )
           },
@@ -551,7 +556,7 @@ function buildAuth() {
             const u = user as { id: string; emailVerified?: boolean; handle?: string | null } | undefined
             if (!u?.emailVerified) return
             if (u.handle !== undefined && !isPendingHandle(u.handle)) return
-            await pendingAccountCleanup('cura do handle de espera', () => assignNameHandle(u.id))
+            await warnOnFailure('cura do handle de espera', () => assignNameHandle(u.id))
           },
         },
         create: {
