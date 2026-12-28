@@ -95,3 +95,19 @@ test('endereço inexistente: 404 no idioma da URL, com o header do app (#660)', 
     await expect(page, path).toHaveTitle(`${msgs.system.paginaNaoEncontrada} — ${msgs.app.name}`)
   }
 })
+
+test('a 360 px o texto da busca cabe no campo', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  for (const path of ['/pt-BR', '/en-US']) {
+    await page.goto(path)
+    await waitForHydration(page)
+    const sobra = await page.getByRole('searchbox').evaluate((el: HTMLInputElement) => {
+      const style = getComputedStyle(el)
+      const canvas = document.createElement('canvas').getContext('2d')!
+      canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+      const largura = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      return largura - canvas.measureText(el.placeholder).width
+    })
+    expect(sobra, path).toBeGreaterThanOrEqual(0)
+  }
+})

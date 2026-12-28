@@ -3,8 +3,8 @@
  * Footer do shell (issue #54). Client component pra acompanhar o locale (app.name /
  * app.tagline) na troca em runtime (#4.AC1). Sem chamadas de dados (#4.AC4). Fica no
  * rodapé pelo wrapper flex-1 do layout (não precisa de mt-auto).
- * O seletor de IDIOMA (#162) e o ThemeToggle vivem AQUI, lado a lado — o header fica enxuto
- * com [wordmark, nav, conta]. Trocar idioma segue idêntico (cookie + `<html lang>` via
+ * O seletor de IDIOMA (#162) e o ThemeToggle vivem AQUI, lado a lado (e, para quem está logado ou no celular,
+ * também no menu da conta e no menu do topo) — o header fica enxuto com [wordmark, nav, conta]. Trocar idioma segue idêntico (cookie + `<html lang>` via
  * `setLocale`, em i18n/provider). O tema não vem mais do servidor: o ThemeToggle lê a classe do
  * `<html>`, aplicada pelo script pré-pintura do layout (achado A da auditoria de performance).
  */

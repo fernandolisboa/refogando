@@ -28,13 +28,14 @@ export default async function SignInPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ returnTo?: string; reset?: string; verified?: string; reauth?: string }>
+  searchParams: Promise<{ returnTo?: string | string[]; reset?: string; verified?: string; reauth?: string }>
 }) {
   const [{ locale }, { returnTo, reset, verified, reauth }] = await Promise.all([params, searchParams])
   const dest = postAuthPath(returnTo)
   // Quem já entrou segue direto ao destino (review geral N9). `reauth=1` é o "entrar de novo" (#602, #606),
-  // que precisa do formulário com a sessão aberta.
-  if (reauth !== '1') await redirectIfSignedIn(locale, dest)
+  // que precisa do formulário com a sessão aberta. `reset=1` também: a pessoa acabou de trocar a senha e a
+  // confirmação "entre com a nova" precisa aparecer, mesmo com uma sessão antiga neste navegador.
+  if (reauth !== '1' && reset !== '1') await redirectIfSignedIn(locale, dest)
   return (
     <Container as="main" className="py-16">
       <div className="mx-auto w-full max-w-sm">

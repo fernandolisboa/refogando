@@ -24,7 +24,7 @@ export default async function SignUpPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ returnTo?: string }>
+  searchParams: Promise<{ returnTo?: string | string[] }>
 }) {
   const [{ locale }, { returnTo }] = await Promise.all([params, searchParams])
   const dest = postAuthPath(returnTo)

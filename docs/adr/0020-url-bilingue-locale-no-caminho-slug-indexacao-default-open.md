@@ -76,4 +76,4 @@ O app é bilíngue desde o início (ADR-0001), mas o Locale vivia só no **cooki
 
 ## Atualização (2026-12-28, #660) — 404 no idioma da URL
 
-`[locale]/[...resto]` só chama `notFound()`: qualquer caminho sob o idioma que não casa com rota cai no `not-found.tsx` do idioma, com o header do app e status 404. Fica fora do grupo `(com-carregamento)` (um `loading.tsx` acima mandaria 200). Caminho sem idioma passa antes pelo 308 do proxy; o que o `matcher` do proxy pula (`api…` e nomes com ponto, sem idioma) segue na 404 padrão do Next.
+`[locale]/[...resto]` só chama `notFound()`: qualquer caminho sob o idioma que não casa com rota cai no `not-found.tsx` do idioma, com o header do app e status 404. Fica fora do grupo `(com-carregamento)` (um `loading.tsx` acima mandaria 200). Caminho sem idioma passa antes pelo 308 do proxy; o que o `matcher` do proxy pula (`api…` e nomes com ponto, sem idioma) também cai no catch-all, mas o layout recusa o segmento como idioma e a resposta é a 404 padrão do Next.

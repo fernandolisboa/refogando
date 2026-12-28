@@ -3011,7 +3011,7 @@ export const ptBR = {
       'No menu da sua conta (seu nome, no topo): perfil público, editar perfil e este guia.',
       'Em “Editar perfil”, salve suas restrições alimentares (só você vê). Elas já vêm marcadas ao criar uma receita, ao pedir uma sugestão de cardápio e ao buscar — e dá para mudar ou tirar em cada pedido.',
       'Em “Editar perfil”, na seção “Seus dados”, baixe uma cópia dos seus dados ou exclua a sua conta.',
-      'No rodapé, troque o idioma (português ou inglês) e o tema claro ou escuro.',
+      'No menu da sua conta (no celular, no menu do topo) ou no rodapé, troque o idioma (português ou inglês) e o tema claro ou escuro.',
     ],
   },
 } as const

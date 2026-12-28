@@ -89,6 +89,9 @@ describe('AuthForm — entrar/criar consumindo /api/auth (#55)', () => {
   it('entrar vazio: diz o que falta, foca o 1º campo e não chama o servidor (review geral E7)', async () => {
     const user = userEvent.setup()
     renderForm('sign-in')
+    // A região viva já existe, vazia, antes do erro: é o que faz o leitor de tela anunciar o texto que entra.
+    expect(document.getElementById('auth-email-error')).toHaveAttribute('aria-live', 'polite')
+    expect(document.getElementById('auth-email-error')).toBeEmptyDOMElement()
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
     expect(screen.getByLabelText('Email')).toHaveAccessibleDescription(MESSAGES['pt-BR'].auth.faltaEmail)

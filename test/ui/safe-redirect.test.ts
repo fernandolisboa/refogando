@@ -17,9 +17,23 @@ describe('safeInternalPath — guarda anti open-redirect (#308)', () => {
     ['backslash', '/\\evil.com'],
     ['control char', `/co${String.fromCharCode(10)}oks`],
     ['gigante', '/' + 'a'.repeat(600)],
+    ['dot segment que vira protocol-relative', '/..//evil.com/x'],
+    ['o mesmo com locale', '/pt-BR/..//evil.com/x'],
+    ['dot segment codificado', '/a/%2e%2E//evil.com'],
+    ['ponto simples', '/.//evil.com'],
+    ['dot segment no fim', '/a/..'],
+    ['barra dupla no meio', '/pt-BR//evil.com'],
+    ['parâmetro repetido', ['/cooks', '/outra']],
   ])('rejeita %s → "/"', (_label, raw) => {
-    expect(safeInternalPath(raw as string | undefined)).toBe('/')
+    expect(safeInternalPath(raw)).toBe('/')
   })
+
+  it.each(['/?q=a//b', '/create?q=..', '/u/ana#../x', '/recipes/feijao-v1.5', '/a/...'])(
+    'ponto e barra dupla fora de segmento (ou na query/hash) passam: %s',
+    (raw) => {
+      expect(safeInternalPath(raw)).toBe(raw)
+    },
+  )
 })
 
 describe('postAuthPath — destino depois de entrar (review geral N9)', () => {

@@ -60,6 +60,7 @@ const renderHeader = () =>
   )
 
 beforeEach(() => {
+  nav.path = '/pt-BR/me/saved'
   nav.push.mockClear()
   document.documentElement.className = 'light'
 })
@@ -85,6 +86,23 @@ describe('ponto no botão do menu (N3)', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(screen.getByRole('button', { name: ptBR.nav.abrirMenu })).toBeInTheDocument()
     expect(screen.queryByTestId('menu-mobile-aviso')).not.toBeInTheDocument()
+  })
+})
+
+describe('menu do celular ao navegar (C5)', () => {
+  // Os links do sino e do menu da conta não passam por `SheetClose`: quem fecha o menu é a troca de rota.
+  it('fecha quando a rota muda', async () => {
+    const user = userEvent.setup()
+    const view = renderHeader()
+    await user.click(screen.getByRole('button', { name: ptBR.nav.abrirMenu }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    nav.path = '/pt-BR/me/profile'
+    view.rerender(
+      <LocaleProvider initialLocale="pt-BR">
+        <SiteHeader />
+      </LocaleProvider>,
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })
 

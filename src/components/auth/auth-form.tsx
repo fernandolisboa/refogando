@@ -59,10 +59,11 @@ type FieldErrors = {
 /** Erro de UM campo, ligado ao input por `aria-describedby`; o foco vai ao primeiro campo com erro. */
 function FieldError({ id, errorKey }: { id: string; errorKey?: NonNullable<FieldErrors[keyof FieldErrors]> }) {
   const { messages } = useLocale()
-  if (!errorKey) return null
+  // Sempre no DOM: a região viva precisa existir ANTES do texto para o leitor de tela anunciar o erro mesmo quando o
+  // foco não muda (Enter de dentro do próprio campo). Vazia, devolve o `gap` do grupo sem sair da árvore de a11y.
   return (
-    <p id={id} className="text-sm font-medium text-fg">
-      {messages.auth[errorKey]}
+    <p id={id} aria-live="polite" className="text-sm font-medium text-fg empty:-mt-1.5">
+      {errorKey ? messages.auth[errorKey] : null}
     </p>
   )
 }

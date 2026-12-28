@@ -105,7 +105,7 @@ export const enUS: Messages = {
     generico: 'You have a new notification',
   },
   locale: { label: 'Language', ptBR: 'Portuguese (Brazil)', enUS: 'English (US)' },
-  // Light/dark theme toggle (ADR-0018), in the header. `light`/`dark` name the action's
+  // Light/dark theme toggle (ADR-0018): footer, account menu and mobile menu. `light`/`dark` name the action's
   // TARGET (a11y): the aria-label changes with the current theme ("Switch to light/dark theme").
   theme: {
     light: 'Switch to light theme',
@@ -2850,7 +2850,7 @@ export const enUS: Messages = {
       'In your account menu (your name, at the top): public profile, edit profile and this guide.',
       'In “Edit profile”, save your dietary restrictions (only you can see them). They come pre-selected when you create a recipe, ask for a menu suggestion and search — and you can change or remove them each time.',
       'In “Edit profile”, under “Your data”, download a copy of your data or delete your account.',
-      'In the footer, switch the language (Portuguese or English) and the light or dark theme.',
+      'In your account menu (on phones, the top menu) or in the footer, switch the language (Portuguese or English) and the light or dark theme.',
     ],
   },
 } as const

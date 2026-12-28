@@ -100,6 +100,13 @@ export function SiteHeader() {
   // `usePathname()` é null fora do contexto de router (ex.: seam jsdom) → null-safe via `rest = '/'`.
   const pathname = usePathname()
   const rest = splitLocalePrefix(pathname ?? '/').rest
+  // O menu fecha quando a rota muda, seja qual for o link: os do sino e os da conta não passam por `SheetClose`.
+  // Estado ajustado no render (sem efeito), como o React recomenda para reagir a uma prop.
+  const [menuPath, setMenuPath] = useState(pathname)
+  if (menuPath !== pathname) {
+    setMenuPath(pathname)
+    setMenuOpen(false)
+  }
   const isActive = (href: string) => matchesHref(rest, href)
   // ADR-0043: a SEÇÃO da rota atual (Explorar fica ativa também em /following e /cooks; Planejar, em
   // qualquer aba dela, inclusive o detalhe de uma lista de compras).
@@ -269,22 +276,30 @@ export function SiteHeader() {
             </SheetHeader>
             {/* ADR-0043: as abas de cada seção, agrupadas sob o título da seção (role=group rotulado,
                 como a SectionNav do Console). "Painel" saiu da nav (#267): vive no menu da conta abaixo. */}
-            <nav className="flex flex-col items-start gap-5 overflow-y-auto text-base font-medium text-muted">
-              {sections.map((s) => {
-                const labelId = `menu-secao-${s.id}`
-                return (
-                  <div key={s.id} role="group" aria-labelledby={labelId} className="flex flex-col items-start gap-3">
-                    <span id={labelId} className="text-xs font-semibold tracking-wide text-muted uppercase">
-                      {sectionLabel(messages, s.id)}
-                    </span>
-                    {tabsFor(s, authed).map((t) => (
-                      <Fragment key={t.id}>{tabLink(t.href, tabLabel(messages, t.id))}</Fragment>
-                    ))}
-                  </div>
-                )
-              })}
-              {ctaLink(inSheet)}
-            </nav>
+            <div className="flex min-h-0 flex-col gap-6 overflow-y-auto">
+              <nav className="flex flex-col items-start gap-5 text-base font-medium text-muted">
+                {sections.map((s) => {
+                  const labelId = `menu-secao-${s.id}`
+                  return (
+                    <div key={s.id} role="group" aria-labelledby={labelId} className="flex flex-col items-start gap-3">
+                      <span id={labelId} className="text-xs font-semibold tracking-wide text-muted uppercase">
+                        {sectionLabel(messages, s.id)}
+                      </span>
+                      {tabsFor(s, authed).map((t) => (
+                        <Fragment key={t.id}>{tabLink(t.href, tabLabel(messages, t.id))}</Fragment>
+                      ))}
+                    </div>
+                  )
+                })}
+                {ctaLink(inSheet)}
+              </nav>
+              {/* Idioma e tema fora do rodapé, que o feed infinito empurra para longe (review geral N8). Rolam
+                  junto com a nav, depois dela: em tela baixa não tiram o "Criar" da vista. */}
+              <div className="flex shrink-0 items-center gap-3">
+                <LocaleSwitcher />
+                <ThemeToggle />
+              </div>
+            </div>
             {/* Área de CONTA dentro do painel: o mesmo AuthSlot do desktop (avatar/nome/Sair, ou
                 "Entrar" pro Visitante). Não fecha por SheetClose — "Sair" precisa do seu onClick. */}
             <div className="mt-auto flex flex-col gap-4 border-t border-border pt-4">
@@ -292,11 +307,6 @@ export function SiteHeader() {
                 {/* Sininho também na área de conta do drawer mobile (null p/ anon). */}
                 <NotificationBell inbox={inbox} inSheet />
                 <AuthSlot preferences={false} />
-              </div>
-              {/* Idioma e tema fora do rodapé, que o feed infinito empurra para longe (review geral N8). */}
-              <div className="flex items-center gap-3">
-                <LocaleSwitcher />
-                <ThemeToggle />
               </div>
             </div>
           </SheetContent>

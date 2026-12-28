@@ -19,6 +19,12 @@ import type { Locale } from '@/i18n/locale'
 import { splitLocalePrefix, localePrefixedPath } from '@/i18n/locale-path'
 import { NativeSelect } from '@/components/ui/native-select'
 
+/** Cada idioma no próprio idioma, para quem não lê o atual. */
+export const LANGUAGES: { value: Locale; name: string }[] = [
+  { value: 'pt-BR', name: 'Português' },
+  { value: 'en-US', name: 'English' },
+]
+
 /** A troca de idioma, compartilhada pelo seletor e pelo menu da conta (review geral N8). */
 export function useSwitchLocale() {
   const { locale, setLocale } = useLocale()
@@ -34,7 +40,8 @@ export function useSwitchLocale() {
     // já vem prefixado (`/pt-BR/...`); um path sem prefixo (não deveria ocorrer sob `[locale]`)
     // cai no `rest` inteiro, então prefixamos do zero — nunca duplica.
     const { rest } = splitLocalePrefix(pathname || '/')
-    router.push(localePrefixedPath(next, rest))
+    // Query e hash vão junto: `?reauth=1&returnTo=…` e `?q=…` fazem parte da tela em que a pessoa está.
+    router.push(localePrefixedPath(next, rest) + window.location.search + window.location.hash)
   }
 }
 
@@ -50,8 +57,11 @@ export function LocaleSwitcher() {
       uiSize="sm"
       className="hover:border-brand-strong"
     >
-      <option value="pt-BR">PT-BR</option>
-      <option value="en-US">EN-US</option>
+      {LANGUAGES.map((l) => (
+        <option key={l.value} value={l.value} lang={l.value}>
+          {l.name}
+        </option>
+      ))}
     </NativeSelect>
   )
 }
