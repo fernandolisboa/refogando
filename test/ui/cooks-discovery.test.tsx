@@ -28,8 +28,9 @@ import { CozinhaVocabProvider } from '@/components/i18n/cozinha-vocab-provider'
 import { CooksDiscovery } from '@/components/recipe/cooks-discovery'
 import { ptBR } from '@/i18n/messages/pt-BR'
 
-// jsdom não tem IntersectionObserver (scroll infinito) — stub inerte que só GUARDA o callback (o teste de
-// load-more o dispara à mão).
+// jsdom não tem IntersectionObserver (scroll infinito) — stub inerte que só GUARDA o callback do observer
+// VIVO (o teste de load-more o dispara à mão). Ele nasce num efeito, que pode rodar DEPOIS de os cartões
+// aparecerem: quem dispara espera `ioCallback` existir, senão o disparo cai no vazio.
 let ioCallback: ((entries: { isIntersecting: boolean }[]) => void) | null = null
 beforeAll(() => {
   class IO {
@@ -38,7 +39,9 @@ beforeAll(() => {
     }
     observe() {}
     unobserve() {}
-    disconnect() {}
+    disconnect() {
+      ioCallback = null
+    }
   }
   // @ts-expect-error stub de teste
   global.IntersectionObserver = IO
@@ -230,7 +233,8 @@ describe('CooksDiscovery — "Seguindo" na busca logada (#588)', () => {
       { timeout: 1500 },
     )
 
-    ioCallback?.([{ isIntersecting: true }])
+    await waitFor(() => expect(ioCallback).not.toBeNull())
+    ioCallback!([{ isIntersecting: true }])
     await waitFor(() =>
       expect(within(cardOf('Achado beto')).getByRole('button', { name: ptBR.cozinheirosSugeridos.seguindo })).toBeInTheDocument(),
     )
