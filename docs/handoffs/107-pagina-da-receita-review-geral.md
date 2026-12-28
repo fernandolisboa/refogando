@@ -30,3 +30,11 @@ Achados V1, N2, N7, V8, V10, C1, P1, P2 e P3 do review geral.
 Build de produção local (harness do E2E) com imagens de exemplo: LCP no celular simulado 0,8 a 1,0 s (a foto
 nítida termina perto de 4 s), CLS até 0,006, sem rolagem lateral em 320/412/1440 px, voltar, editar e reabrir. Os
 números de produção só saem depois do deploy.
+
+## Adendo: foco depois de salvar
+
+- Salvar no "Editar" não navega mais para a forma UUID: relê o mesmo endereço, então o foco volta ao botão. A
+  navegação remontava a página (UUID → 308 → slug).
+- **Landmine:** a receita que deixa de ser pública continua navegando pela forma UUID. Um `router.refresh()` que
+  passa a mesma página do caminho público para o do dono duplica o conteúdo na tela (build de produção, Next
+  16.5.3; com e sem o `Activity`). Se outra ação tirar do ar a receita que está na tela, navegue, não só releia.
