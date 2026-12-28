@@ -853,4 +853,40 @@ describe('MealPlanWeekView — tirar com "Desfazer" e foco (review geral E5/A4)'
     await waitFor(() => expect(row('novo')).toHaveFocus())
     release()
   })
+
+  it('o aviso que caducou não volta: tirar a refeição planejada de novo deixa um "Desfazer" só', async () => {
+    const user = userEvent.setup()
+    let current = [entry({ porcoes: 6 })]
+    mockFetch({ entries: () => current, copy: { status: 200, body: { ok: true, addedCount: 1, skippedCount: 0 } } })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    current = [entry({ id: 'e2', porcoes: 2 })]
+    await user.click(screen.getByRole('button', { name: M.copiarSemana }))
+    await waitFor(() => expect(row('e2')).not.toBeNull())
+    current = []
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    expect(screen.getAllByRole('button', { name: undoName('Feijoada') })).toHaveLength(1)
+  })
+
+  it('DELETE falha depois de trocar de semana: não passa por sucesso', async () => {
+    const user = userEvent.setup()
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const { calls } = mockFetch({ entries: [entry()], del: { status: 500, body: {} }, delGate: () => gate })
+    const view = renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    nav.search = 'semana=2026-10-05'
+    view.rerender(
+      <LocaleProvider initialLocale="pt-BR">
+        <MealPlanWeekView />
+      </LocaleProvider>,
+    )
+    await waitFor(() => expect(calls.some((c) => c.url.searchParams.get('from') === '2026-10-05')).toBe(true))
+    release()
+    expect(await screen.findByText(M.erroSalvar)).toBeInTheDocument()
+  })
 })

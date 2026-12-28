@@ -195,6 +195,9 @@ export function MealPlanWeekView() {
       setEntries(
         body.entries.map((e) => (optimistic.has(e.id) ? { ...e, porcoes: optimistic.get(e.id) ?? null } : e)),
       )
+      // A refeição voltou por outro caminho (seletor, cópia, sugestão): o aviso dela caducou de vez, senão o
+      // "Desfazer" antigo sobrescreveria as porções novas. O id poupa o aviso de um DELETE ainda em voo.
+      setRemoved((prev) => prev.filter((r) => !body.entries.some((e) => e.id !== r.entry.id && sameMeal(r.entry, e))))
       setStatus('idle')
       return body.entries
     } catch (e) {
@@ -366,6 +369,7 @@ export function MealPlanWeekView() {
   }
 
   async function deleteEntry(id: string): Promise<boolean> {
+    const week = weekRef.current
     try {
       const res = await fetch(`/api/me/meal-plan/entries/${id}`, { method: 'DELETE' })
       if (res.ok || res.status === 404) {
@@ -378,7 +382,8 @@ export function MealPlanWeekView() {
     // A resposta pode ter se perdido DEPOIS de o servidor apagar: se a semana recarregada não traz mais a
     // refeição, ela saiu, e o "Desfazer" fica.
     const fresh = await loadRef.current()
-    if (fresh != null && !fresh.some((e) => e.id === id)) return true
+    // Só vale na mesma semana: a de outra não traz a refeição de qualquer jeito.
+    if (fresh != null && week === weekRef.current && !fresh.some((e) => e.id === id)) return true
     setRemoved((prev) => prev.filter((r) => r.entry.id !== id))
     setAnnouncement('')
     setActionError(m.erroSalvar)
@@ -462,7 +467,6 @@ export function MealPlanWeekView() {
   // Uma recarga que leu antes do DELETE terminar não traz a refeição tirada de volta pra tela.
   const removedIds = new Set(removed.map((r) => r.entry.id))
   const visible = entries.filter((e) => !removedIds.has(e.id))
-  const notices = removed.filter((r) => !visible.some((e) => sameMeal(r.entry, e)))
   const planned = visible.length
   // Anotações não têm ingredientes: sem nenhuma Receita na semana, não há lista a gerar.
   const plannedRecipes = visible.filter((e) => e.note == null).length
@@ -601,10 +605,10 @@ export function MealPlanWeekView() {
             key={day}
             day={day}
             isToday={day === today}
-            entries={[...visible, ...notices.map((r) => r.entry)]
+            entries={[...visible, ...removed.map((r) => r.entry)]
               .filter((e) => e.day === day)
               .sort(compareOnScreen)}
-            removed={notices}
+            removed={removed}
             openId={openId}
             onOpenChange={setOpenId}
             onUndoRemove={handleUndoRemove}
@@ -833,8 +837,13 @@ function EntryRow({
   // "Cozinhei" desta linha (ADR-0042): o resultado vive só na tela, nada é gravado na entrada.
   const cookRef = useRef<HTMLButtonElement>(null)
   // Depois do "Desfazer" o foco volta ao "Cozinhei", que no celular precisa estar à mostra pra recebê-lo —
-  // sem fechar as opções de outra refeição que a pessoa tenha aberto enquanto isso.
-  const cooking = useCookedMeal(entry.id, locale, m, cookRef, () => onOpenChange((current) => current ?? entry.id))
+  // mas quem já foi para outra refeição enquanto o "Desfazer" voava fica onde está.
+  const cooking = useCookedMeal(entry.id, locale, m, cookRef, () => {
+    const active = document.activeElement
+    if (active === document.body || document.getElementById(rowId(entry.id))?.contains(active)) {
+      onOpenChange(entry.id)
+    }
+  })
   const cooked = cooking.cooked
 
   return (
