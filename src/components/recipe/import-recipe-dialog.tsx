@@ -178,7 +178,7 @@ export function ImportRecipeDialog({
                   href={link.url}
                   target="_blank"
                   rel="noopener noreferrer nofollow external"
-                  className="text-sm text-muted hover:text-fg hover:underline"
+                  className="inline-block text-sm leading-6 text-muted hover:text-fg hover:underline"
                 >
                   {labels.verNoSite}
                 </a>
@@ -219,7 +219,7 @@ export function ImportRecipeDialog({
                   href={link.url}
                   target="_blank"
                   rel="noopener noreferrer nofollow external"
-                  className="text-sm text-muted hover:text-fg hover:underline"
+                  className="inline-block text-sm leading-6 text-muted hover:text-fg hover:underline"
                 >
                   {labels.verNoSite}
                 </a>

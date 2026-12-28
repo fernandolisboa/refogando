@@ -29,6 +29,7 @@ import { recipeDetailPath } from '@/domain/recipe-detail-route'
 import type { Messages } from '@/i18n/messages'
 import { capitalizeFirst, formatShortDay, formatWeekday, mealSlotLabel } from './meal-plan-format'
 import { MealPlanThumb } from './meal-plan-thumb'
+import { NativeSelect } from '@/components/ui/native-select'
 
 type M = Messages['cardapio']
 
@@ -227,7 +228,6 @@ export function MealPlanSuggestPanel({
   }
 
   const selectedCount = preview ? preview.items.filter((i) => checked.has(itemKey(i))).length : 0
-  const checkboxClass = 'size-4 accent-brand-strong'
 
   return (
     <section
@@ -306,20 +306,18 @@ export function MealPlanSuggestPanel({
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium text-muted">
               {m.sugerirFonte}
-              <select
+              <NativeSelect
                 value={source}
                 disabled={phase === 'loading'}
                 onChange={(e) => setSource(e.target.value as MenuSource)}
-                className="h-9 rounded-md border border-border bg-surface px-2 text-sm text-fg shadow-sm"
               >
                 <option value="all">{m.sugerirFonteTodas}</option>
                 <option value="mine">{m.sugerirFonteMinhas}</option>
-              </select>
+              </NativeSelect>
             </label>
             <label className="flex items-center gap-2 pb-2 text-sm text-fg">
               <input
                 type="checkbox"
-                className={checkboxClass}
                 checked={onlyEmpty}
                 disabled={phase === 'loading'}
                 onChange={(e) => setOnlyEmpty(e.target.checked)}
@@ -462,7 +460,6 @@ function PreviewRow({
     <li className="flex items-start gap-3">
       <input
         type="checkbox"
-        className="mt-1 size-4 shrink-0 accent-brand-strong"
         checked={checked}
         onChange={onToggle}
         aria-label={m.sugestaoIncluir

@@ -16,6 +16,7 @@ import type { ReactNode } from 'react'
 import Link from '@/components/locale-link'
 import { Sparkles } from 'lucide-react'
 import { Avatar } from '@/components/profile/avatar'
+import { followInviteClassName } from '@/components/button'
 import { CookFollowButton } from './cook-follow-button'
 import type { RecommendedCookRecipe } from '@/domain/recommended-cooks-read'
 import { imageSrcSetProps } from '@/domain/image-variants'
@@ -41,9 +42,6 @@ export type CookCardLabels = {
   seguindo: string
   erroSeguir: string
 }
-
-const FOLLOW_BTN_CLASS =
-  'rounded-full border-brand/50 px-3.5 text-brand-ink hover:border-brand hover:bg-brand/10'
 
 export function CookCard({
   cook,
@@ -78,7 +76,7 @@ export function CookCard({
     followControl = (
       <Link
         href={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`}
-        className={`inline-flex shrink-0 items-center justify-center rounded-full border px-3.5 py-1.5 text-sm font-medium ${FOLLOW_BTN_CLASS}`}
+        className={`inline-flex shrink-0 items-center justify-center border px-3.5 py-1.5 text-sm font-medium ${followInviteClassName}`}
       >
         {labels.seguir}
       </Link>
@@ -93,8 +91,6 @@ export function CookCard({
         key={cook.following ? 'seguindo' : 'seguir'}
         handle={cook.handle}
         initialFollowing={cook.following ?? false}
-        variant="outline"
-        className={FOLLOW_BTN_CLASS}
         labels={{ seguir: labels.seguir, seguindo: labels.seguindo, erroSeguir: labels.erroSeguir }}
       />
     )

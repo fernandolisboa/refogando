@@ -17,7 +17,6 @@
  */
 import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
-import { fieldClassName } from '@/components/button'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ROLES, type Role } from '@/domain/user'
@@ -43,6 +42,7 @@ import {
   type RecipeVariantConfig,
 } from '@/domain/recipe-variant-config'
 import { Textarea } from '@/components/ui/textarea'
+import { NativeSelect } from '@/components/ui/native-select'
 
 type CapsForm = Record<Role, string>
 
@@ -283,7 +283,6 @@ export function AiConfigSection() {
                   setEnabled(e.target.checked)
                   setStatus('idle')
                 }}
-                className="size-4 rounded border-border"
               />
               {m.aiHabilitadaLabel}
             </label>
@@ -298,7 +297,6 @@ export function AiConfigSection() {
                     setSceneDirector(e.target.checked)
                     setStatus('idle')
                   }}
-                  className="size-4 rounded border-border"
                 />
                 {m.aiCenarioDiretorLabel}
               </label>
@@ -310,33 +308,33 @@ export function AiConfigSection() {
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
                 <label className="flex flex-col gap-1 text-sm font-medium text-fg">
                   {m.aiModeloLabel}
-                  <select
+                  <NativeSelect
                     value={model}
                     onChange={(e) => {
                       setModel(e.target.value)
                       setStatus('idle')
                     }}
-                    className={fieldClassName}
+                    uiSize="field"
                   >
                     {IMAGE_GEN_MODELS.map((value) => (
                       <option key={value} value={value}>
                         {m[IMAGE_MODEL_LABEL_KEY[value]]}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
                 {isImageGenModel(model) && (
                   <>
                     <label className="flex flex-col gap-1 text-sm font-medium text-fg">
                       {m.aiImagemThinkingLabel}
-                      <select
+                      <NativeSelect
                         value={byModel[model].thinking}
                         onChange={(e) => {
                           const thinking = e.target.value as ImageThinkingLevel
                           setByModel((prev) => ({ ...prev, [model]: { ...prev[model], thinking } }))
                           setStatus('idle')
                         }}
-                        className={fieldClassName}
+                        uiSize="field"
                       >
                         {IMAGE_MODEL_CAPABILITIES[model].thinking.map((level) => (
                           <option key={level} value={level}>
@@ -344,18 +342,18 @@ export function AiConfigSection() {
                             {level === IMAGE_MODEL_CAPABILITIES[model].defaults.thinking ? ` ${m.aiImagemPadrao}` : ''}
                           </option>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </label>
                     <label className="flex flex-col gap-1 text-sm font-medium text-fg">
                       {m.aiImagemTamanhoLabel}
-                      <select
+                      <NativeSelect
                         value={byModel[model].size}
                         onChange={(e) => {
                           const size = e.target.value as ImageSize
                           setByModel((prev) => ({ ...prev, [model]: { ...prev[model], size } }))
                           setStatus('idle')
                         }}
-                        className={fieldClassName}
+                        uiSize="field"
                       >
                         {IMAGE_MODEL_CAPABILITIES[model].sizes.map((size) => (
                           <option key={size} value={size}>
@@ -363,7 +361,7 @@ export function AiConfigSection() {
                             {size === IMAGE_MODEL_CAPABILITIES[model].defaults.size ? ` ${m.aiImagemPadrao}` : ''}
                           </option>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </label>
                   </>
                 )}
@@ -439,7 +437,6 @@ export function AiConfigSection() {
                     setVariant((v) => ({ ...v, enabled: e.target.checked }))
                     setStatus('idle')
                   }}
-                  className="size-4 rounded border-border"
                 />
                 {m.aiVariacaoHabilitadaLabel}
               </label>

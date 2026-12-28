@@ -89,15 +89,14 @@ describe('ui/Checkbox — primitiva shadcn pintada de Refogando', () => {
     await user.click(box)
     expect(onCheckedChange).not.toHaveBeenCalled()
     expect(box).toHaveAttribute('aria-checked', 'false')
-    expect(box.className).toContain('disabled:opacity-50')
   })
 
-  it('className de call-site faz merge com o default (cn/tailwind-merge)', () => {
-    render(<Checkbox aria-label="Extra" className="rounded-full" />)
+  it('className de call-site faz merge e não traz tamanho/cor próprios (o desenho é do globals.css)', () => {
+    render(<Checkbox aria-label="Extra" className="absolute top-3" />)
     const box = screen.getByRole('checkbox', { name: 'Extra' })
-    // O override do call-site entra; o vocabulário da skin (size-4, border-input) permanece.
-    expect(box.className).toContain('rounded-full')
-    expect(box.className).toContain('size-4')
-    expect(box.className).toContain('border-input')
+    expect(box.className).toContain('absolute top-3')
+    // Um utilitário de tamanho/borda/fundo aqui venceria a regra única de `[data-slot="checkbox"]`.
+    expect(box.className).not.toMatch(/\b(size|w|h|border|bg)-/)
+    expect(box).toHaveAttribute('data-slot', 'checkbox')
   })
 })

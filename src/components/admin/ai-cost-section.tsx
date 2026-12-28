@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { formatUsd, type AiCostSummary } from '@/domain/ai-cost-read'
 
 export function AiCostSection() {
-  const { messages } = useLocale()
+  const { locale, messages } = useLocale()
   const m = messages.admin
   const sys = messages.system
 
@@ -80,9 +80,9 @@ export function AiCostSection() {
           <>
             {/* Totais da janela */}
             <div className="flex flex-wrap gap-4">
-              <Tile label={m.custoTotalTexto} value={formatUsd(data.totals.textUsd)} />
-              <Tile label={m.custoTotalImagem} value={formatUsd(data.totals.imageUsd)} />
-              <Tile label={m.custoTotalGeral} value={formatUsd(data.totals.totalUsd)} strong />
+              <Tile label={m.custoTotalTexto} value={formatUsd(data.totals.textUsd, locale)} />
+              <Tile label={m.custoTotalImagem} value={formatUsd(data.totals.imageUsd, locale)} />
+              <Tile label={m.custoTotalGeral} value={formatUsd(data.totals.totalUsd, locale)} strong />
             </div>
 
             {/* Custo do texto por desfecho */}
@@ -92,17 +92,17 @@ export function AiCostSection() {
               <div className="flex flex-wrap gap-4">
                 <Tile
                   label={m.custoDesfechoTotal}
-                  value={formatUsd(data.byOutcome.totalUsd)}
+                  value={formatUsd(data.byOutcome.totalUsd, locale)}
                   sub={withN(m.custoContagem, data.byOutcome.totalCount)}
                 />
                 <Tile
                   label={m.custoDesfechoSalvos}
-                  value={formatUsd(data.byOutcome.savedUsd)}
+                  value={formatUsd(data.byOutcome.savedUsd, locale)}
                   sub={withN(m.custoContagem, data.byOutcome.savedCount)}
                 />
                 <Tile
                   label={m.custoDesfechoAvaliados}
-                  value={formatUsd(data.byOutcome.starredUsd)}
+                  value={formatUsd(data.byOutcome.starredUsd, locale)}
                   sub={withN(m.custoContagem, data.byOutcome.starredCount)}
                 />
               </div>
@@ -128,9 +128,9 @@ export function AiCostSection() {
                       {data.topUsers.map((u) => (
                         <tr key={u.userId} className="border-b border-border/50">
                           <td className="py-1 pr-4 text-fg">{u.handle ? `@${u.handle}` : u.email}</td>
-                          <td className="py-1 pr-4 text-right tabular-nums text-muted">{formatUsd(u.textUsd)}</td>
-                          <td className="py-1 pr-4 text-right tabular-nums text-muted">{formatUsd(u.imageUsd)}</td>
-                          <td className="py-1 text-right font-medium tabular-nums text-fg">{formatUsd(u.totalUsd)}</td>
+                          <td className="py-1 pr-4 text-right tabular-nums text-muted">{formatUsd(u.textUsd, locale)}</td>
+                          <td className="py-1 pr-4 text-right tabular-nums text-muted">{formatUsd(u.imageUsd, locale)}</td>
+                          <td className="py-1 text-right font-medium tabular-nums text-fg">{formatUsd(u.totalUsd, locale)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -159,10 +159,10 @@ export function AiCostSection() {
                       {data.perDay.map((d) => (
                         <tr key={d.day} className="border-b border-border/50">
                           <td className="py-1 pr-4 tabular-nums text-fg">{d.day}</td>
-                          <td className="py-1 pr-4 text-right tabular-nums text-muted">{formatUsd(d.textUsd)}</td>
-                          <td className="py-1 pr-4 text-right tabular-nums text-muted">{formatUsd(d.imageUsd)}</td>
+                          <td className="py-1 pr-4 text-right tabular-nums text-muted">{formatUsd(d.textUsd, locale)}</td>
+                          <td className="py-1 pr-4 text-right tabular-nums text-muted">{formatUsd(d.imageUsd, locale)}</td>
                           <td className="py-1 text-right font-medium tabular-nums text-fg">
-                            {formatUsd(d.textUsd + d.imageUsd)}
+                            {formatUsd(d.textUsd + d.imageUsd, locale)}
                           </td>
                         </tr>
                       ))}

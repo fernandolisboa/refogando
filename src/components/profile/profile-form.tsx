@@ -24,9 +24,9 @@ import { useSession } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { fieldClassName } from '@/components/button'
 import { LINKS_MAX, LINK_TIPOS, safeHttpUrl, type LinkTipo, type ProfileLink } from '@/domain/links'
 import { NIVEIS_CHEF } from '@/domain/briefing'
+import { NativeSelect } from '@/components/ui/native-select'
 
 type Status = 'loading' | 'idle' | 'saving' | 'saved' | 'error'
 type Profile = {
@@ -306,14 +306,14 @@ export function ProfileForm() {
         <label htmlFor="profile-nivel" className="text-sm font-medium text-fg">
           {m.nivelPadrao}
         </label>
-        <select
+        <NativeSelect
           id="profile-nivel"
           value={nivelPadrao}
           onChange={(e) => {
             setNivelPadrao(e.target.value)
             setStatus('idle')
           }}
-          className={fieldClassName}
+          uiSize="field"
         >
           <option value="">{m.nivelPadraoNenhum}</option>
           {NIVEIS_CHEF.map((n) => (
@@ -321,7 +321,7 @@ export function ProfileForm() {
               {messages.nivelChefLabel[n]}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <p className="text-xs text-muted">{m.nivelPadraoDica}</p>
       </div>
 
@@ -341,18 +341,19 @@ export function ProfileForm() {
                     <label htmlFor={`profile-link-tipo-${i}`} className="sr-only">
                       {m.linkTipoRotulo}
                     </label>
-                    <select
+                    <NativeSelect
                       id={`profile-link-tipo-${i}`}
                       value={link.tipo}
                       onChange={(e) => setLinkTipo(i, e.target.value as LinkTipo)}
-                      className={`${fieldClassName} w-32 shrink-0`}
+                      uiSize="field"
+                      className="w-32 shrink-0"
                     >
                       {LINK_TIPOS.map((tipo) => (
                         <option key={tipo} value={tipo}>
                           {linkTipoLabel(m, tipo)}
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
 
                     <label htmlFor={`profile-link-url-${i}`} className="sr-only">
                       {m.linkUrlRotulo}

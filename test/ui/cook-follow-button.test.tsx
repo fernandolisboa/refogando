@@ -63,4 +63,15 @@ describe('CookFollowButton (#278)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Deu ruim')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Seguir' })).toBeInTheDocument())
   })
+
+  it('"Seguindo" não tem cara de botão principal (review V3); "Seguir" é o convite', () => {
+    render(
+      <>
+        <CookFollowButton handle="a" initialFollowing labels={LABELS} />
+        <CookFollowButton handle="b" labels={LABELS} />
+      </>,
+    )
+    expect(screen.getByRole('button', { name: 'Seguindo' }).className).not.toContain('bg-primary')
+    expect(screen.getByRole('button', { name: 'Seguir' })).toHaveClass('text-brand-ink', 'rounded-full')
+  })
 })

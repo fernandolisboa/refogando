@@ -11,6 +11,7 @@ import '@testing-library/jest-dom/vitest'
 
 import { LocaleProvider } from '@/i18n/provider'
 import { ptBR } from '@/i18n/messages/pt-BR'
+import { formatDate } from '@/domain/relative-time'
 import { TakedownSlaSection } from '@/components/admin/takedown-sla-section'
 
 type FetchResult = { ok: boolean; status: number; body: unknown } | { reject: true }
@@ -185,5 +186,17 @@ describe('TakedownSlaSection — encerrar ticket', () => {
     await user.click(await screen.findByRole('button', { name: M.slaMarcarAtendido }))
     expect(await screen.findByRole('alert')).toHaveTextContent(M.slaEncerrarErro)
     expect(screen.getByText('Autor C')).toBeInTheDocument()
+  })
+
+  it('a data de recebimento sai no idioma da página, não no do navegador (review T3)', async () => {
+    mockFetch({
+      'GET /api/admin/takedown-sla': {
+        ok: true,
+        status: 200,
+        body: { tickets: [ticket({ receivedAt: '2026-03-05T12:00:00.000Z' })] },
+      },
+    })
+    renderSection()
+    expect(await screen.findByText(formatDate('2026-03-05T12:00:00.000Z', 'pt-BR'))).toBeInTheDocument()
   })
 })

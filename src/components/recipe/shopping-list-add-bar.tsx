@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useLocale } from '@/i18n/provider'
 import { shoppingListCreateErrorMessage } from '@/components/shopping-list/shopping-list-errors'
+import { NativeSelect } from '@/components/ui/native-select'
 
 type ListOption = { id: string; name: string }
 type Status = 'loading' | 'idle' | 'error'
@@ -128,11 +129,11 @@ export function ShoppingListAddBar({
       <label htmlFor="lista-de-compras-alvo" className="sr-only">
         {m.escolherLista}
       </label>
-      <select
+      <NativeSelect
         id="lista-de-compras-alvo"
         value={selectedListId}
         onChange={(e) => setSelectedListId(e.target.value)}
-        className="flex h-9 w-full max-w-56 min-w-0 rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground shadow-sm"
+        className="w-full max-w-56 min-w-0"
       >
         {lists.map((l) => (
           <option key={l.id} value={l.id}>
@@ -140,7 +141,7 @@ export function ShoppingListAddBar({
           </option>
         ))}
         <option value={NEW_LIST_VALUE}>{m.novaLista}</option>
-      </select>
+      </NativeSelect>
 
       {criandoNova && (
         <>
