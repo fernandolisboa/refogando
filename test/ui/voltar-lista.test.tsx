@@ -408,6 +408,20 @@ describe('o que a volta não reaproveita', () => {
     expect(webCalls()).toHaveLength(before)
   })
 
+  it('busca vazia devolvida oferece a web uma vez só', async () => {
+    session.current = logged
+    stubFetch((url) => json(url.pathname === '/api/search' ? { minhas: [], catalogo: [], comunidade: [] } : nothingElse))
+    const view = render(withProviders(<Shell page />))
+    await userEvent.type(screen.getByRole('searchbox'), 'xyzzy')
+    await screen.findByText(ptBR.busca.vazioWebTitulo, {}, { timeout: 2000 })
+
+    view.rerender(withProviders(<Shell page={false} />))
+    view.rerender(withProviders(<Shell page />))
+
+    expect(screen.getByText(ptBR.busca.vazioWebTitulo)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: ptBR.busca.webManualCta })).not.toBeInTheDocument()
+  })
+
   it('os links da web que já estavam na tela voltam sem gastar outra busca na web', async () => {
     session.current = logged
     const fetchSpy = stubFetch((url) =>

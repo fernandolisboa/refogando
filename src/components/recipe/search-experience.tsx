@@ -1122,6 +1122,8 @@ export function SearchExperience({
           status === 'done' &&
           q.trim() !== '' &&
           (localCount >= SHALLOW_THRESHOLD || webAutoHeld) &&
+          // No vazio de verdade quem oferece a web é o cartão acima: nunca os dois.
+          !(isEmpty && cooks.length === 0) &&
           webLinks.length === 0 && (
             <WebManualCta
               state={webManualState}

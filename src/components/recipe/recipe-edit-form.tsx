@@ -324,6 +324,7 @@ export function RecipeEditForm({
           recipeId: string
           imageReviewSuggested?: boolean
         }
+        forgetReturnBoxes() // a cópia nova tem que aparecer em "Minhas"
         const q = data.imageReviewSuggested ? '?reviewImage=1' : ''
         // #231 (ADR-0020): a derivada nasce privada e o /derive não devolve slug — navega pro fallback
         // canônico por UUID `/{locale}/recipes/<uuid>` (que 308a pro slug). Nunca link nu sem locale.
@@ -378,6 +379,7 @@ export function RecipeEditForm({
           setErrorKey('save')
           return
         }
+        forgetReturnBoxes()
         setDialog('none')
         onSaved?.()
         return

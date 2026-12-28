@@ -25,7 +25,7 @@ o cache do roteador (RSC) não as traz de volta.
    `forgetReturnBoxes(prefixo)`:
    - salvar as restrições do perfil: `home:`;
    - seguir ou deixar de seguir: `seguindo:`;
-   - editar, publicar ou apagar uma Receita pelo formulário: todas.
+   - editar, publicar, apagar ou criar uma cópia pelo formulário de edição (dono ou curador): todas.
 
    Mutação nova que mude o conteúdo dessas listas chama a mesma função.
 5. **A volta respeita a ADR-0041.** Uma seleção de restrições que a pessoa não tocou é relida na volta, então um

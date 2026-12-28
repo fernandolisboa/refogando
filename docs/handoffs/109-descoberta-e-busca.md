@@ -1,4 +1,4 @@
-# Handoff 107 — Descoberta e busca (review geral, parte 2)
+# Handoff 109 — Descoberta e busca (review geral, parte 2)
 
 **Data:** 2026-12-28.
 **Migração:** nenhuma.
