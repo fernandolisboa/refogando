@@ -24,6 +24,9 @@
  * (`onExit`). O rodapé "Voltar" usa o MESMO handler. Voltar preserva todo o estado do Briefing.
  */
 import { useEffect, useId, useState } from 'react'
+import { usePathname } from 'next/navigation'
+import { useReportFlag } from '@/hooks/use-report-flag'
+import { VisitorInvite } from './visitor-invite'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
@@ -93,6 +96,8 @@ export function CreateStructuredWizard({
   onBackHandlerChange,
   onStepLabelChange,
   onLoadingChange,
+  onDirtyChange,
+  onRecipeShownChange,
 }: {
   /** Voltar ao método-picker (passo 0 → picker). */
   onExit: () => void
@@ -102,15 +107,21 @@ export function CreateStructuredWizard({
   onStepLabelChange?: (node: React.ReactNode) => void
   /** Espelha `status === 'loading'` para o drawer travar o dismiss (ADR-0021 dec.5). */
   onLoadingChange?: (loading: boolean) => void
+  /** ADR-0067: há texto digitado que se perderia ao sair do wizard. */
+  onDirtyChange?: (dirty: boolean) => void
+  /** Há uma Receita (com o seu `<h1>`) na tela. */
+  onRecipeShownChange?: (shown: boolean) => void
 }) {
   const { locale, messages } = useLocale()
   const m = messages.criar
   const cozinhaVocab = useCozinhaVocab() // #317: opções de cozinha do leitor data-driven
   const variantEnabled = useRecipeVariantEnabled() // #423: a feature "gerar 2" está ligada?
   const w = messages.criarWizard
-  // Fase 2 de billing (flag-off): o drawer só abre para quem está logado — só o plano decide se
-  // o upsell de limite aparece.
   const session = useSession()
+  const pathname = usePathname()
+  // Visitante vê o convite antes de preencher qualquer coisa (o servidor recusaria só no fim).
+  // Sem `session.data`: um erro passageiro do refetch com a sessão ainda na mão não vira convite.
+  const isVisitor = !session.isPending && !session.data
   const isFreePlanViewer =
     session.data != null &&
     isFreePlanUser((session.data.user as { plan?: string | null }).plan)
@@ -300,7 +311,7 @@ export function CreateStructuredWizard({
   const STEP_NAMES = [w.passoIngredientes, w.passoCozinha, w.passoDetalhes]
   // Reporta para o shell: o `‹` do header vira step-aware enquanto NÃO há resultado; o stepper
   // some no resultado/loading/escolha. Ajusta DURANTE o render via assinatura (evita set-state-in-effect).
-  const showChrome = !isResult && !isLoading && !isChoice
+  const showChrome = !isVisitor && !isResult && !isLoading && !isChoice
   useEffect(() => {
     onBackHandlerChange?.(showChrome ? voltar : null)
     return () => onBackHandlerChange?.(null)
@@ -345,7 +356,28 @@ export function CreateStructuredWizard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showChrome, step, locale])
 
+  // ADR-0067: só o texto digitado conta. Com a Receita na tela (ou na escolha entre as duas), já está salvo.
+  const pedidoJaVirouReceita = (isResult && result?.outcome !== 'impossible') || isChoice
+  const temTexto =
+    bulkText.trim() !== '' ||
+    observacoes.trim() !== '' ||
+    (outraAtiva && outra.trim() !== '') ||
+    itens.some((it) => it.rawText.trim() !== '' || it.quantidade.trim() !== '')
+  useReportFlag(!pedidoJaVirouReceita && temTexto, onDirtyChange)
+  useReportFlag(isResult && view != null, onRecipeShownChange)
+
   const filledCount = itens.filter((it) => it.rawText.trim() !== '').length
+
+  if (session.isPending) {
+    return (
+      <div aria-busy="true" className="text-muted">
+        {messages.system.loading}
+      </div>
+    )
+  }
+  if (isVisitor) {
+    return <VisitorInvite message={m.precisaEntrar} returnTo={pathname ?? '/create'} />
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-6">

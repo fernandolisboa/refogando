@@ -27,6 +27,7 @@
 import { useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from '@/lib/auth-client'
+import { forceReload } from '@/lib/forced-reload'
 
 let holds = 0
 let lostWhileHeld = false
@@ -45,7 +46,7 @@ export function holdSessionLossReload(): () => void {
     holds -= 1
     if (holds === 0 && lostWhileHeld) {
       lostWhileHeld = false
-      window.location.reload()
+      forceReload()
     }
   }
 }
@@ -84,7 +85,7 @@ export function SessionLossGuard() {
       lostWhileHeld = true
       return
     }
-    window.location.reload()
+    forceReload()
   }, [userId, role, isPending, transientError, router])
 
   return null

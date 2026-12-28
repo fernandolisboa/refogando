@@ -34,9 +34,10 @@
  * idle/loading/error/impossible e REBAIXA para `<h2>` quando a Receita está na tela.
  */
 import { useState } from 'react'
-import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
+import { useReportFlag } from '@/hooks/use-report-flag'
+import { VisitorInvite } from './visitor-invite'
 import { useSession } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -123,11 +124,20 @@ export function CreateStructuredExperience({
   // POST (o servidor conclui, cria a Receita e consome cap, mas o usuário não vê). Callback ADITIVO:
   // a /create não o passa (sem regressão). Espelha `status === 'loading'`.
   onLoadingChange,
+  // Dentro da gaveta, o cabeçalho dela já diz o que é a tela: o título e a descrição daqui sairiam
+  // repetidos (fica só o `<h2>` invisível que recebe o foco).
+  hideIntro = false,
+  // ADR-0067: há texto digitado que se perderia ao fechar? / há uma Receita (com o seu `<h1>`) na tela?
+  onDirtyChange,
+  onRecipeShownChange,
 }: {
   initialFreeText?: string
   forceMode?: Mode
   hideModeToggle?: boolean
   onLoadingChange?: (loading: boolean) => void
+  hideIntro?: boolean
+  onDirtyChange?: (dirty: boolean) => void
+  onRecipeShownChange?: (shown: boolean) => void
 } = {}) {
   const { locale, messages } = useLocale()
   const m = messages.criar
@@ -390,6 +400,20 @@ export function CreateStructuredExperience({
     await enviar(buildBody())
   }
 
+  // ADR-0067: só o texto digitado conta. Com a Receita na tela (já salva) ou na escolha entre as duas
+  // variações (idem), fechar não perde nada; no 'impossible' o pedido segue só aqui.
+  const pedidoJaVirouReceita =
+    (status === 'result' && result?.outcome !== 'impossible') || status === 'choice'
+  const textoLivre = freeText.trim()
+  const temTexto =
+    (textoLivre !== '' && textoLivre !== seed) ||
+    entradaInteligente.trim() !== '' ||
+    observacoes.trim() !== '' ||
+    (outraAtiva && outra.trim() !== '') ||
+    itens.some((it) => it.rawText.trim() !== '' || it.quantidade.trim() !== '')
+  useReportFlag(!pedidoJaVirouReceita && temTexto, onDirtyChange)
+  useReportFlag(status === 'result' && view != null, onRecipeShownChange)
+
   // ── Guard de sessão (decisão 4) ─────────────────────────────────────────────
   if (session.isPending) {
     return (
@@ -398,14 +422,14 @@ export function CreateStructuredExperience({
       </div>
     )
   }
-  if (session.error || !session.data) {
+  // Sem `session.data`: um erro passageiro do refetch com a sessão ainda na mão não troca os campos.
+  if (!session.data) {
     return (
       <div className="mx-auto flex max-w-sm flex-col gap-4">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">{m.titulo}</h1>
-        <p className="text-muted">{m.precisaEntrar}</p>
-        <Button asChild>
-          <Link href={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`}>{messages.nav.signIn}</Link>
-        </Button>
+        {!hideIntro && (
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">{m.titulo}</h1>
+        )}
+        <VisitorInvite message={m.precisaEntrar} returnTo={returnTo} />
       </div>
     )
   }
@@ -429,20 +453,26 @@ export function CreateStructuredExperience({
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <Titulo
-          ref={headingRef}
-          tabIndex={-1}
-          className="font-display text-3xl font-semibold tracking-tight text-fg outline-none sm:text-4xl"
-        >
+      {hideIntro ? (
+        <h2 ref={headingRef} tabIndex={-1} className="sr-only outline-none">
           {m.titulo}
-        </Titulo>
-        {showForm && (
-          <p className="max-w-[60ch] text-muted">
-            {mode === 'free_text' ? m.descricaoPromptAberto : m.descricao}
-          </p>
-        )}
-      </div>
+        </h2>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Titulo
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-display text-3xl font-semibold tracking-tight text-fg outline-none sm:text-4xl"
+          >
+            {m.titulo}
+          </Titulo>
+          {showForm && (
+            <p className="max-w-[60ch] text-muted">
+              {mode === 'free_text' ? m.descricaoPromptAberto : m.descricao}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Alternância de modo (#88) — REUSO do `SortToggle` (segmented control puro: par
           ativo/inativo com padding idêntico ⇒ sem salto; `role="group"` + rótulo visível +

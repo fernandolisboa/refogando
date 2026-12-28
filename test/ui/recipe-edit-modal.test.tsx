@@ -261,7 +261,7 @@ describe('RecipeEditModal (#192)', () => {
       within(screen.getByRole('dialog')).getByRole('button', { name: M.editarPublicaConfirmar }),
     )
     const confirm = await screen.findByText(M.editarPublicaAviso)
-    const confirmDialog = confirm.closest('[role="dialog"]') as HTMLElement
+    const confirmDialog = confirm.closest('[role="alertdialog"]') as HTMLElement
     await user.click(within(confirmDialog).getByRole('button', { name: M.editarPublicaConfirmar }))
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
@@ -377,7 +377,7 @@ describe('RecipeEditModal — Visibilidade no modal (#195)', () => {
     // Pública ⇒ Salvar abre o confirm #277 antes de gravar; confirma.
     await user.click(within(dialog).getByRole('button', { name: M.editarPublicaConfirmar }))
     const confirm = await screen.findByText(M.editarPublicaAviso)
-    const confirmDialog = confirm.closest('[role="dialog"]') as HTMLElement
+    const confirmDialog = confirm.closest('[role="alertdialog"]') as HTMLElement
     await user.click(within(confirmDialog).getByRole('button', { name: M.editarPublicaConfirmar }))
 
     await waitFor(() => expect(fetchMock.mock.calls.length).toBe(2))

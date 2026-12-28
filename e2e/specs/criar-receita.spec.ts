@@ -3,7 +3,7 @@ import { E2E_CANARY_TITLE } from '../../src/server/e2e/canary'
 import { expect, openCreate, recipePath, t, test, waitForHydration } from '../fixtures/test'
 
 /**
- * Criar pela gaveta (ADR-0021): "Criar" ⇒ Prompt aberto ⇒ Gerar ⇒ "Ver receita". O "Claude" do modo
+ * Criar pela gaveta (ADR-0021): "Criar" ⇒ Descrever o prato ⇒ Gerar ⇒ "Ver receita". O "Claude" do modo
  * fake devolve a Receita canário com o nonce do pedido no título (slug único por teste, ver fakes.ts).
  * Regressão #581: ao navegar para a Receita, nenhuma gaveta/diálogo pode ficar aberto por cima.
  */
@@ -32,5 +32,32 @@ test('gera pela gaveta (prompt aberto) e abre a Receita criada, sem diálogo sob
 
   await expect(page).toHaveURL(new RegExp(`${recipePath(titulo)}$`))
   await expect(page.getByRole('heading', { level: 1, name: titulo })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+/**
+ * ADR-0067. Só o navegador de verdade cobre isto: o Radix avalia o clique fora DEPOIS que o diálogo de
+ * confirmação já fechou (no jsdom a ordem é outra).
+ */
+test('texto digitado não se perde sem pergunta', async ({ page, isMobile, account }) => {
+  void account
+  await page.goto('/pt-BR')
+  await waitForHydration(page)
+  const picker = await openCreate(page, isMobile)
+  await picker.getByRole('button', { name: t.criarDrawer.metodoPromptTitulo }).click()
+
+  const drawer = page.getByRole('dialog', { name: t.criarDrawer.tituloPrompt })
+  const campo = drawer.getByRole('textbox', { name: t.criar.textareaLabel })
+  await campo.fill('arroz de forno')
+  const pergunta = page.getByRole('alertdialog')
+
+  await page.keyboard.press('Escape')
+  await pergunta.getByRole('button', { name: t.descarte.continuar }).click()
+  await expect(pergunta).toHaveCount(0)
+  await expect(campo).toHaveValue('arroz de forno')
+
+  await drawer.getByRole('button', { name: t.criarDrawer.fechar }).click()
+  await pergunta.getByRole('button', { name: t.descarte.descartar }).click()
+  await expect(pergunta).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })

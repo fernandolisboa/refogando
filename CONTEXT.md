@@ -107,7 +107,7 @@ _Avoid_: Chat (genérico); Conversação livre; Thread.
 Modo da Sessão de criação que é função quase pura: o usuário monta uma especificação por campos (ingredientes, restrições, porções, dificuldade, cozinha) e a IA gera sob medida. Guarda o que foi pedido (Briefing de geração), sem mensagens.
 _Avoid_: Formulário; Wizard; Filtro (é input de geração, não de busca).
 
-**Modo prompt aberto** (free_text, #88):
+**Modo prompt aberto** (free_text, #88; na UI: "Descrever o prato"):
 Modo da Sessão de criação de **tiro único**: o usuário descreve o prato em **texto livre** (uma `textarea`, sem campos nem ida-e-volta) e a IA gera de uma vez (`origin=ai_free_text`). O texto livre é guardado **cru** como proveniência (sem Briefing). Distinto do Modo estruturado (campos → Briefing) e do Modo conversa (multi-turno, retomável).
 _Avoid_: Prompt (cru, como termo de domínio); confundir o texto livre com o Briefing de geração; tratar como Busca.
 
@@ -208,7 +208,7 @@ _Avoid_: "Cozinheiro" como ROLE/papel/tipo no schema; "Chef" como entidade ou te
 Dois papéis sobre uma Receita. **Owner** = quem controla a linha (`owner_id`, NULL para catálogo/sistema). **Autoria** = quem é creditado na exibição/atribuição. Distintos da Proveniência (o "como surgiu").
 _Avoid_: misturar humano, IA e curadoria num campo só; assumir Owner == Autor sempre.
 
-**Handle** (@nome / endereço do perfil):
+**Handle** (@nome / endereço do perfil; na UI: "Nome de usuário"):
 Identificador público, único e legível do Usuário (`/u/<handle>`) — a forma como o perfil público e o crédito de Autoria são endereçados. **Sempre presente**: gerado automaticamente do nome na criação da conta (com desambiguação) e **editável** depois (vanity @nome). Minúsculo, único, com palavras reservadas barradas (rotas: `admin`, `api`, `me`, `users`…). Trocar o handle quebra links antigos (sem redirect — proporcional). Distinto do **name** (rótulo de exibição, pode repetir) e do **id** (UUID interno, nunca exibido em URL pública).
 _Avoid_: UUID na URL pública; confundir handle (endereço único) com name (display, não-único); exigir claim manual travando o signup (nasce com default automático).
 

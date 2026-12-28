@@ -540,8 +540,9 @@ describe('CreateDrawer — "Nova receita" (#191)', () => {
     await user.click(screen.getByRole('button', { name: new RegExp(D.metodoPromptTitulo) }))
     await user.type(screen.getByLabelText(M.textareaLabel), 'rascunho que deve sumir')
 
-    // Fecha e reabre pelo botão externo.
+    // Fecha (com texto, confirmando o descarte, ADR-0067) e reabre pelo botão externo.
     await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: ptBR.descarte.descartar }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
 
