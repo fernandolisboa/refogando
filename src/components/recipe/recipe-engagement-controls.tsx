@@ -360,7 +360,6 @@ function CollectionPanel({
                   type="checkbox"
                   checked={c.contains}
                   onChange={() => toggleMembership(c.id, c.contains)}
-                  className="size-4 accent-brand"
                 />
                 <span>{c.name}</span>
               </label>

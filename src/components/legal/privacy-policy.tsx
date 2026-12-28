@@ -162,7 +162,7 @@ export function PrivacyPolicy() {
 
   return (
     <Container as="main" size="reading" className="py-10">
-      <h1 className="font-display text-3xl font-semibold text-brand-ink">{m.titulo}</h1>
+      <h1 className="font-display text-3xl font-semibold text-fg">{m.titulo}</h1>
 
       {/* ───────────────────────── Parte (a) ───────────────────────── */}
       <H2>{m.parteATitulo}</H2>

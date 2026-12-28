@@ -395,7 +395,6 @@ export function PantryView() {
                 type="checkbox"
                 checked={basics}
                 onChange={(e) => setBasics(e.target.checked)}
-                className="size-4 accent-brand"
               />
               {basicsLabel}
             </label>

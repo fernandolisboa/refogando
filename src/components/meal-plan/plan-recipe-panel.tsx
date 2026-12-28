@@ -27,6 +27,7 @@ import {
   mealSlotLabel,
   slotForNow,
 } from './meal-plan-format'
+import { NativeSelect } from '@/components/ui/native-select'
 
 /** POST de uma Refeição planejada. `true` = planejada; em falha, `error` traz a mensagem localizada. */
 export function usePlanMealEntry(recipeId: string) {
@@ -159,20 +160,19 @@ export function PlanRecipePanel({ recipeId, porcoes }: { recipeId: string; porco
       </fieldset>
       <label className="flex flex-col gap-1 text-xs font-medium text-muted">
         {m.refeicao}
-        <select
+        <NativeSelect
           value={slot}
           onChange={(e) => {
             setSlot(e.target.value as MealSlot)
             setDone(null)
           }}
-          className="h-9 rounded-md border border-border bg-surface px-2 text-sm text-fg shadow-sm"
         >
           {MEAL_SLOTS.map((s) => (
             <option key={s} value={s}>
               {mealSlotLabel(s, m)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       {porcoes != null && (
         <p className="text-xs text-muted">

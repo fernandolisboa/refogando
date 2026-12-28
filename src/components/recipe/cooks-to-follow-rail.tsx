@@ -44,7 +44,7 @@ export function CooksToFollowRail({ cooks }: { cooks: RecommendedCook[] }) {
         ))}
       </ul>
       {/* #308: o "Ver mais" do mock ganhou destino — a Descoberta de Cozinheiros dedicada. */}
-      <Link href="/cooks" className="text-sm font-medium text-brand-ink hover:underline">
+      <Link href="/cooks" className="inline-flex min-h-6 w-fit items-center text-sm font-medium text-brand-ink hover:underline">
         {m.verMais}
       </Link>
     </section>

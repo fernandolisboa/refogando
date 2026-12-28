@@ -222,6 +222,7 @@ export function FollowingFeed() {
           {items.map((it) => (
             <RecipeResultItem
               key={it.recipeId}
+              titleAs="h2"
               recipeId={it.recipeId}
               locale={locale}
               slug={it.slug}

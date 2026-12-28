@@ -78,6 +78,8 @@ describe('CatalogRecipeQueue', () => {
     renderQueue()
     expect(await screen.findByText('Carbonara')).toBeInTheDocument()
     expect(screen.getByText(/Cozinha: Italiana/)).toBeInTheDocument() // meta com rótulo localizado (não o slug)
+    // h2, direto sob o h1 do Console (review A6).
+    expect(screen.getByRole('heading', { level: 2, name: M.filaTitulo })).toBeInTheDocument()
   })
 
   it('aprovar: POST correto e o card some', async () => {

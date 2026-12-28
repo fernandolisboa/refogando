@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import type { Messages } from '@/i18n/messages'
 import { shoppingListCreateErrorMessage } from '@/components/shopping-list/shopping-list-errors'
 import { formatNumericDate } from './meal-plan-format'
+import { NativeSelect } from '@/components/ui/native-select'
 
 type ListOption = { id: string; name: string }
 type Status = 'loading' | 'idle' | 'error'
@@ -133,8 +134,6 @@ export function MealPlanShoppingListPanel({
       setSubmitting(false)
     }
   }
-
-  const selectClass = 'h-9 rounded-md border border-border bg-surface px-2 text-sm text-fg shadow-sm'
   const criandoNova = selected === NEW_LIST_VALUE
 
   return (
@@ -189,13 +188,12 @@ export function MealPlanShoppingListPanel({
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-xs font-medium text-muted">
               {m.listaDestino}
-              <select
+              <NativeSelect
                 value={selected}
                 onChange={(e) => {
                   setSelected(e.target.value)
                   setError(null)
                 }}
-                className={selectClass}
               >
                 <option value={NEW_LIST_VALUE}>{ml.novaLista}</option>
                 {lists.map((l) => (
@@ -203,7 +201,7 @@ export function MealPlanShoppingListPanel({
                     {l.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             {criandoNova && (
               <label className="flex flex-col gap-1 text-xs font-medium text-muted">
