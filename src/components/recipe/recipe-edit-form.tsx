@@ -36,6 +36,7 @@ import { recipeDetailPath } from '@/domain/recipe-detail-route'
 import { readDeriveLimit } from '@/lib/countdown'
 import { formatQuantityInput, parseQuantityInput } from '@/domain/quantity-format'
 import type { RecipeView } from '@/domain/recipe-read'
+import { forgetReturnBoxes } from '@/lib/use-return-box'
 
 /** Rascunho de UM ingrediente no formulário (espelha o create estruturado, sem força). */
 type ItemDraft = { rawText: string; quantidade: string; unidade: string }
@@ -394,6 +395,7 @@ export function RecipeEditForm({
         return
       }
       const data = (await res.json().catch(() => ({}))) as { imageReviewSuggested?: boolean }
+      forgetReturnBoxes() // listas guardadas mostrariam o texto e a visibilidade antigos
 
       // ── (2) Visibilidade — SÓ se o rascunho mudou ─────────────────────────────
       // O toggle só aparece para Receitas publicáveis; mesmo assim, gateamos por
@@ -475,6 +477,7 @@ export function RecipeEditForm({
         return
       }
       // Apagada: volta para "Minhas criações" (o detalhe desta receita some).
+      forgetReturnBoxes()
       router.push(`/${currentLocale}/me/recipes`)
       router.refresh()
     } catch {

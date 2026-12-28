@@ -17,11 +17,11 @@
  * páginas (assinatura superada ⇒ descarta); itens de outras páginas não são tocados. Falha ⇒ silêncio
  * (o cartão fica "Seguir", como antes). A busca em si SEGUE `credentials:'omit'`.
  *
- * Voltar (N1): termo, cozinhas e cartões carregados são guardados por entrada do histórico
- * (`useReturnBox`). Na volta, a lista não é refeita; logado, só o estado de seguir é perguntado de novo (a
+ * Voltar (ADR-0066): termo, cozinhas, filtros abertos e cartões carregados são guardados por entrada do
+ * histórico (`useReturnBox`). Na volta, a lista não é refeita; logado, só o estado de seguir é perguntado de novo (a
  * pessoa pode ter seguido alguém no perfil que abriu).
  *
- * Erro (B2): falha na 1ª página ou no load-more PARA a paginação e oferece "Tentar de novo".
+ * Erro: falha na 1ª página ou no load-more PARA a paginação e oferece "Tentar de novo".
  *
  * Anti-corrida: um `token` por (modo/termo/cozinha/login) — respostas de uma assinatura superada são
  * descartadas. `authed` (useSession) escolhe Seguir-inline vs bounce-pro-sign-in (no `CookCard`).
@@ -46,7 +46,7 @@ type Page = { cooks: CookCardCook[]; nextCursor: string | null }
 type FollowStatus = { following: string[]; self: string | null }
 /** Teto de handles por chamada ao status (o da rota: 2 × a página da busca). */
 const FOLLOW_STATUS_BATCH = 20
-/** O que a volta encontra (N1). `signature` = modo, termo, cozinhas, conta e idioma dos cartões. */
+/** O que a volta encontra. `signature` = modo, termo, cozinhas, conta e idioma dos cartões. */
 type Kept = {
   signature: string
   q: string
@@ -88,7 +88,7 @@ export function CooksDiscovery({
   const authed = !session.isPending && !session.error && !!session.data
   const viewerKey = authed ? (session.data?.user?.id ?? '') : ''
 
-  const { saved, keep } = useReturnBox<{ list: Kept }>(`cooks:${pathname}`)
+  const { saved, keep } = useReturnBox<{ list: Kept; filtersOpen: boolean }>(`cooks:${pathname}`)
   const [start] = useState(() => saved.list ?? null)
 
   const [q, setQ] = useState(start?.q ?? '')
@@ -100,8 +100,11 @@ export function CooksDiscovery({
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<'page' | 'more' | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  // No mobile os filtros nascem recolhidos, como na home (C3).
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  // No mobile os filtros nascem recolhidos, como na home.
+  const [filtersOpen, setFiltersOpen] = useState(saved.filtersOpen ?? false)
+  // Quem repete uma chamada falha perde o botão: o foco vai para os resultados, não para o <body>.
+  const resultsRef = useRef<HTMLDivElement | null>(null)
+  const focusResults = () => resultsRef.current?.focus({ preventScroll: true })
 
   // debounce do termo (300ms) → dq
   useEffect(() => {
@@ -176,7 +179,7 @@ export function CooksDiscovery({
   // (re)carrega a 1ª página quando a assinatura OU o login muda. Pula SÓ o estado-seed inicial (recs
   // global anônimo), que o SSR já trouxe — evita um fetch redundante no caso anon mais comum.
   useEffect(() => {
-    // Lista devolvida pelo voltar (N1): nada é refeito, só o estado de seguir.
+    // Lista devolvida pelo voltar: nada é refeito, só o estado de seguir.
     if (keptRef.current === signature && reloadKey === 0) {
       if (authed) refreshFollowStatus(tokenRef.current, items)
       return
@@ -220,6 +223,8 @@ export function CooksDiscovery({
     if (!loading && error !== 'page') keep({ list: { ...loadedRef.current, items, cursor } })
   }, [keep, items, cursor, loading, error])
 
+  useEffect(() => keep({ filtersOpen }), [keep, filtersOpen])
+
   const loadMore = useCallback(() => {
     if (!cursor || loadingMore || loading) return
     const token = tokenRef.current
@@ -244,7 +249,7 @@ export function CooksDiscovery({
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     const el = sentinelRef.current
-    // Depois de um erro NÃO observa (B2): cada falha com o sentinela na tela dispararia outra chamada.
+    // Depois de um erro NÃO observa: cada falha com o sentinela na tela dispararia outra chamada.
     if (!el || !cursor || error === 'more') return
     const obs = new IntersectionObserver((entries) => {
       if (entries[0]?.isIntersecting) loadMore()
@@ -311,11 +316,20 @@ export function CooksDiscovery({
             />
           </aside>
         )}
-        <div className="min-w-0 flex-1">
+        <div ref={resultsRef} tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
           {error === 'page' ? (
-            <div role="alert" className="flex flex-col items-start gap-3">
-              <p className="text-fg">{messages.system.error}</p>
-              <Button type="button" variant="secondary" onClick={() => setReloadKey((k) => k + 1)}>
+            <div className="flex flex-col items-start gap-3">
+              <p role="alert" className="text-fg">
+                {messages.system.error}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  focusResults()
+                  setReloadKey((k) => k + 1)
+                }}
+              >
                 {messages.system.retry}
               </Button>
             </div>
@@ -337,12 +351,21 @@ export function CooksDiscovery({
               ))}
             </ul>
           )}
-          {/* Sentinela do scroll infinito + status efêmero (única região "viva" — resultados ficam fora). */}
+          {/* Sentinela do scroll infinito. Só o erro e o "carregando" são regiões vivas; os resultados não. */}
           <div ref={sentinelRef} aria-hidden className="h-1" />
           {error === 'more' && (
-            <div role="alert" className="mt-4 flex flex-col items-start gap-3">
-              <p className="text-fg">{messages.system.error}</p>
-              <Button type="button" variant="secondary" onClick={loadMore}>
+            <div className="mt-4 flex flex-col items-start gap-3">
+              <p role="alert" className="text-fg">
+                {messages.system.error}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  focusResults()
+                  loadMore()
+                }}
+              >
                 {messages.system.retry}
               </Button>
             </div>

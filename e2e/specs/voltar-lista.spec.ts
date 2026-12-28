@@ -3,7 +3,7 @@ import { SEED_RECIPE } from '../fixtures/seed-data'
 import { expect, recipePath, t, test, waitForHydration } from '../fixtures/test'
 
 /**
- * Voltar de uma Receita devolve a lista como estava (N1) e os filtros sobrevivem à recarga (B3). Só o
+ * Voltar de uma Receita devolve a lista como estava e os filtros sobrevivem à recarga (ADR-0066). Só o
  * navegador mostra a ordem real do Next entre `pushState`, render e rolagem.
  */
 

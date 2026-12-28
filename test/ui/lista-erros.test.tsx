@@ -6,9 +6,9 @@ import type { ReactNode } from 'react'
 import type { SearchResult } from '@/domain/recipe-search-read'
 
 /**
- * Falhas nas listas e na busca (B2, B4) e o convite de criar conta no vazio (#661).
+ * Falhas nas listas e na busca e o convite de criar conta no vazio (#661).
  *
- * O `IntersectionObserver` daqui imita o navegador no que importa para o B2: `observe()` entrega um
+ * O `IntersectionObserver` daqui imita o navegador no que importa para o scroll infinito: `observe()` entrega um
  * callback com o sentinela na tela. Antes, cada falha re-observava e disparava outra chamada, em loop.
  */
 
@@ -85,7 +85,7 @@ const wrap = (children: ReactNode) => (
 )
 const retry = () => screen.findByRole('button', { name: ptBR.system.retry })
 
-describe('B2 — scroll infinito para no erro', () => {
+describe('scroll infinito para no erro', () => {
   it('feed da home: uma chamada só; "Tentar de novo" traz a página', async () => {
     let fail = true
     const fetchSpy = vi.fn(async () => (fail ? json({}, 500) : json({ feed: [item('r2', 'Bolo')], nextCursor: null })))
@@ -132,6 +132,8 @@ describe('B2 — scroll infinito para no erro', () => {
     fail = false
     await userEvent.click(button)
     expect(await screen.findByText('Bia')).toBeInTheDocument()
+    // O botão sumiu: o foco não pode cair no <body>.
+    expect(document.activeElement).not.toBe(document.body)
   })
 
   it('Cozinheiros: falha na 1ª página mostra erro (não "ninguém por aqui") e tenta de novo', async () => {
@@ -151,7 +153,7 @@ describe('B2 — scroll infinito para no erro', () => {
     expect(await screen.findByText('Bia')).toBeInTheDocument()
   })
 
-  it('C3 — Cozinheiros: no celular os filtros abrem por um botão', async () => {
+  it('Cozinheiros: no celular os filtros abrem por um botão', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ cooks: [], nextCursor: null })))
     render(wrap(<CooksDiscovery initialCooks={[]} initialNextCursor={null} locale="pt-BR" />))
 
@@ -178,7 +180,7 @@ function renderSearch() {
 }
 const empty = { minhas: [], catalogo: [], comunidade: [] }
 
-describe('B4 — busca manual na web que falha', () => {
+describe('busca manual na web que falha', () => {
   for (const [name, failure] of [
     ['resposta não ok', async () => json({}, 500)],
     ['rede caída', async () => Promise.reject(new TypeError('offline'))],

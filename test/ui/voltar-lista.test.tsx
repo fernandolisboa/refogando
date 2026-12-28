@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, renderHook, act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
 import type { SearchResult } from '@/domain/recipe-search-read'
 
 /**
- * Voltar para a lista como estava (N1) e filtros relidos da URL (B3).
+ * Voltar para a lista como estava e filtros relidos da URL (ADR-0066).
  *
  * "Voltar" aqui = desmontar e montar de novo SEM criar entrada no histórico (o `history.state` guarda a
  * marca da caixa); "abrir pelo logo/aba" = `pushState` antes de montar. O comportamento real do Next
@@ -40,7 +40,12 @@ import { HomeSearchProvider } from '@/components/recipe/home-search-context'
 import { HomeSearchBar } from '@/components/recipe/home-search-bar'
 import { FollowingFeed } from '@/components/recipe/following-feed'
 import { CooksDiscovery } from '@/components/recipe/cooks-discovery'
-import { resetReturnBoxes } from '@/lib/use-return-box'
+import { forgetReturnBoxes, RETURN_MARK } from '@/lib/use-return-box'
+import { useFollowToggle } from '@/hooks/use-follow-toggle'
+import {
+  RestricoesPerfilProvider,
+  useAtualizarRestricoesPerfil,
+} from '@/components/profile/restricoes-perfil-provider'
 
 const item = (recipeId: string, displayedTitle: string): SearchResult => ({
   recipeId,
@@ -92,7 +97,9 @@ function scrollPageTo(y: number) {
 }
 
 beforeEach(() => {
-  resetReturnBoxes()
+  forgetReturnBoxes()
+  window.sessionStorage.clear()
+  window.history.replaceState(null, '', '/')
   session.current = anon
   Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
 })
@@ -101,7 +108,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('N1 — voltar à home', () => {
+describe('voltar à home', () => {
   const feedOk = () =>
     stubFetch(() => json({ feed: [item('r2', 'Bolo')], nextCursor: null }))
 
@@ -189,7 +196,7 @@ describe('N1 — voltar à home', () => {
   })
 })
 
-describe('B3 — filtros relidos da URL', () => {
+describe('filtros relidos da URL', () => {
   it('cozinha, categoria, restrição e ordem voltam e vão na busca; valor desconhecido é ignorado', async () => {
     const fetchSpy = stubFetch(() =>
       json({ minhas: [], catalogo: [item('s1', 'Pudim')], comunidade: [], cooks: [], results: [] }),
@@ -214,7 +221,7 @@ describe('B3 — filtros relidos da URL', () => {
   })
 })
 
-describe('N1 — Seguindo e Cozinheiros', () => {
+describe('voltar em Seguindo e Cozinheiros', () => {
   it('Seguindo: volta com as páginas carregadas, sem refazer a 1ª', async () => {
     session.current = logged
     const fetchSpy = stubFetch((url) =>
@@ -249,6 +256,7 @@ describe('N1 — Seguindo e Cozinheiros', () => {
     const view = render(cooks)
     await userEvent.type(screen.getByLabelText(ptBR.descobrirCozinheiros.buscarLabel), 'ana')
     await screen.findByText('Ana', {}, { timeout: 2000 })
+    await userEvent.click(screen.getByRole('button', { name: ptBR.busca.filtros }))
     const before = calls(fetchSpy, '/api/search/cooks').length
 
     view.unmount()
@@ -256,9 +264,190 @@ describe('N1 — Seguindo e Cozinheiros', () => {
     render(cooks)
 
     expect(screen.getByLabelText(ptBR.descobrirCozinheiros.buscarLabel)).toHaveValue('ana')
+    expect(screen.getByRole('button', { name: ptBR.busca.filtros })).toHaveAttribute('aria-expanded', 'true')
     const card = screen.getByText('Ana').closest('li')!
     await within(card).findByRole('button', { name: ptBR.cozinheirosSugeridos.seguindo })
     await wait(400)
     expect(calls(fetchSpy, '/api/search/cooks')).toHaveLength(before)
+  })
+})
+
+describe('o que a volta não reaproveita', () => {
+  const nothingElse = { cooks: [], results: [] }
+  const found = (title: string) => ({ minhas: [], catalogo: [item('s1', title)], comunidade: [], ...nothingElse })
+
+  async function loadSecondPage() {
+    await userEvent.click(screen.getByRole('button', { name: ptBR.feed.carregarMais }))
+    await screen.findByText('Bolo')
+  }
+  const feed = () => stubFetch(() => json({ feed: [item('r2', 'Bolo')], nextCursor: null }))
+
+  it('lista esquecida começa do zero, e a marca órfã não impede a próxima volta', async () => {
+    feed()
+    const view = render(withProviders(<Shell page />))
+    await loadSecondPage()
+    view.rerender(withProviders(<Shell page={false} />))
+    forgetReturnBoxes('home:')
+    view.rerender(withProviders(<Shell page />))
+    expect(screen.queryByText('Bolo')).not.toBeInTheDocument()
+
+    await loadSecondPage()
+    view.rerender(withProviders(<Shell page={false} />))
+    view.rerender(withProviders(<Shell page />))
+    expect(screen.getByText('Bolo')).toBeInTheDocument()
+  })
+
+  it('entrada criada por `#âncora` fica com o state nulo (senão o Next recarrega no voltar)', () => {
+    feed()
+    window.history.pushState(null, '', '/#conteudo')
+    render(withProviders(<Shell page />))
+    scrollPageTo(300)
+    expect(window.history.state?.[RETURN_MARK]).toBeUndefined()
+    expect(window.history.state).toBeNull()
+  })
+
+  it('salvar as restrições do perfil esquece a busca guardada', async () => {
+    session.current = logged
+    const fetchSpy = stubFetch((url) =>
+      url.pathname === '/api/me/restricoes'
+        ? json({ restricoes: [] })
+        : url.pathname === '/api/search'
+          ? json(found('Pudim'))
+          : json(nothingElse),
+    )
+    function Perfil() {
+      const save = useAtualizarRestricoesPerfil()
+      return <button onClick={() => save([])}>salvar perfil</button>
+    }
+    const tree = (page: boolean) =>
+      withProviders(
+        <RestricoesPerfilProvider>
+          <Shell page={page} />
+          {!page && <Perfil />}
+        </RestricoesPerfilProvider>,
+      )
+    const view = render(tree(true))
+    await userEvent.type(screen.getByRole('searchbox'), 'pudim')
+    await screen.findByText('Pudim', {}, { timeout: 2000 })
+    const before = calls(fetchSpy, '/api/search').length
+
+    view.rerender(tree(false))
+    await userEvent.click(screen.getByRole('button', { name: 'salvar perfil' }))
+    view.rerender(tree(true))
+
+    await wait(450)
+    expect(calls(fetchSpy, '/api/search').length).toBeGreaterThan(before)
+  })
+
+  it('"Mostrar tudo" escolhido depois vale também na busca devolvida', async () => {
+    session.current = logged
+    const fetchSpy = stubFetch((url) =>
+      url.pathname === '/api/me/restricoes'
+        ? json({ restricoes: ['vegano'] })
+        : url.pathname === '/api/search'
+          ? json(found('Pudim'))
+          : json(nothingElse),
+    )
+    const tree = (page: boolean) =>
+      withProviders(
+        <RestricoesPerfilProvider>
+          <Shell page={page} />
+        </RestricoesPerfilProvider>,
+      )
+    const lastSearch = () => new URL(String(calls(fetchSpy, '/api/search').at(-1)?.[0]))
+    const view = render(tree(true))
+    await userEvent.type(screen.getByRole('searchbox'), 'pudim')
+    await screen.findByText('Pudim', {}, { timeout: 2000 })
+    await wait(450)
+    expect(lastSearch().searchParams.get('restricaoPerfil')).toBe('1')
+
+    view.rerender(tree(false))
+    window.sessionStorage.setItem('refogando.busca.semRestricoesPerfil', '1')
+    view.rerender(tree(true))
+
+    await wait(450)
+    expect(lastSearch().searchParams.has('restricaoPerfil')).toBe(false)
+  })
+
+  it('busca devolvida para outra conta é refeita', async () => {
+    session.current = logged
+    const fetchSpy = stubFetch((url) => (url.pathname === '/api/search' ? json(found('Pudim')) : json(nothingElse)))
+    const view = render(withProviders(<Shell page />))
+    await userEvent.type(screen.getByRole('searchbox'), 'pudim')
+    await screen.findByText('Pudim', {}, { timeout: 2000 })
+    const before = calls(fetchSpy, '/api/search').length
+
+    view.rerender(withProviders(<Shell page={false} />))
+    session.current = { ...logged, data: { user: { id: 'u2' } } }
+    view.rerender(withProviders(<Shell page />))
+
+    await wait(450)
+    expect(calls(fetchSpy, '/api/search').length).toBeGreaterThan(before)
+  })
+
+  it('busca na web cortada pela saída: na volta o gatilho manual aparece, sem gastar outra', async () => {
+    session.current = logged
+    const fetchSpy = vi.fn(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes('/api/discovery/web')) return new Promise<Response>(() => {})
+      return json(url.includes('/api/search') ? found('Pudim') : nothingElse)
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+    const webCalls = () => fetchSpy.mock.calls.filter(([u]) => String(u).includes('/api/discovery/web'))
+    const view = render(withProviders(<Shell page />))
+    await userEvent.type(screen.getByRole('searchbox'), 'pudim')
+    await screen.findByText('Pudim', {}, { timeout: 2000 })
+    await wait(450)
+    const before = webCalls().length
+    expect(before).toBeGreaterThan(0)
+
+    view.rerender(withProviders(<Shell page={false} />))
+    view.rerender(withProviders(<Shell page />))
+
+    expect(await screen.findByRole('button', { name: ptBR.busca.webManualCta })).toBeEnabled()
+    expect(webCalls()).toHaveLength(before)
+  })
+
+  it('os links da web que já estavam na tela voltam sem gastar outra busca na web', async () => {
+    session.current = logged
+    const fetchSpy = stubFetch((url) =>
+      url.pathname === '/api/discovery/web'
+        ? json({ results: [{ title: 'Pudim da web', url: 'https://x.test/p', sourceName: 'X' }] })
+        : url.pathname === '/api/search'
+          ? json(found('Pudim'))
+          : json(nothingElse),
+    )
+    const view = render(withProviders(<Shell page />))
+    await userEvent.type(screen.getByRole('searchbox'), 'pudim')
+    await screen.findByText('Pudim da web', {}, { timeout: 2000 })
+    const before = calls(fetchSpy, '/api/discovery/web').length
+
+    view.rerender(withProviders(<Shell page={false} />))
+    view.rerender(withProviders(<Shell page />))
+
+    await wait(450)
+    expect(screen.getByText('Pudim da web')).toBeInTheDocument()
+    expect(calls(fetchSpy, '/api/discovery/web')).toHaveLength(before)
+  })
+
+  it('seguir alguém faz o Seguindo buscar de novo', async () => {
+    session.current = logged
+    const fetchSpy = stubFetch((url) =>
+      url.pathname === '/api/feed/following'
+        ? json({ feed: [item('r1', 'Arroz')], nextCursor: null })
+        : json({ isFollowing: true, followerCount: 1 }),
+    )
+    const view = render(withProviders(<FollowingFeed />))
+    await screen.findByText('Arroz')
+    view.unmount()
+
+    const { result } = renderHook(() => useFollowToggle({ handle: 'ana' }))
+    await act(async () => {
+      await result.current.toggle()
+    })
+    render(withProviders(<FollowingFeed />))
+
+    await screen.findByText('Arroz')
+    expect(calls(fetchSpy, '/api/feed/following')).toHaveLength(2)
   })
 })

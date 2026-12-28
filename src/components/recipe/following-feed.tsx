@@ -35,7 +35,7 @@ import { RecipeResultItem, type BadgeLabels } from './recipe-result-item'
 
 type Status = 'loading' | 'idle' | 'error'
 
-/** O que a volta de uma receita encontra (N1). `signature` amarra ao idioma e à conta. */
+/** O que a volta de uma receita encontra. `signature` amarra ao idioma e à conta. */
 type Kept = { signature: string; items: SearchResult[]; nextCursor: string | null }
 
 export function FollowingFeed() {
@@ -174,7 +174,7 @@ export function FollowingFeed() {
   }, [loadingMore, locale])
 
   // Scroll infinito via IntersectionObserver. Guarda para jsdom (sem IO ⇒ só o botão).
-  // Depois de um erro NÃO observa (B2): cada falha com o sentinela na tela dispararia outra chamada.
+  // Depois de um erro NÃO observa: cada falha com o sentinela na tela dispararia outra chamada.
   // `hasSentinel` nas deps: o sentinela só existe depois da página 1, e sem isto o scroll infinito só
   // começava depois do primeiro clique em "Carregar mais".
   const hasSentinel = !endReached && items.length > 0

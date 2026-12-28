@@ -17,7 +17,7 @@ import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
 import type { RecommendedCook } from '@/domain/recommended-cooks-read'
 
-/** `initial`: a lista que o voltar devolve (N1), para o layout nascer com a mesma largura de antes. */
+/** `initial`: a lista que o voltar devolve, para o layout nascer com a mesma largura de antes. */
 export function useRecommendedCooks(initial: RecommendedCook[] = []): { cooks: RecommendedCook[] } {
   const { locale } = useLocale()
   const session = useSession()

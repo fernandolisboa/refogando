@@ -1,6 +1,6 @@
 'use client'
 /**
- * Voltar para uma lista como ela estava (N1): abrir uma receita (ou um perfil) e voltar devolve os itens
+ * Voltar para uma lista como ela estava (ADR-0066): abrir uma receita (ou um perfil) e voltar devolve os itens
  * já carregados e a posição da rolagem.
  *
  * O App Router desmonta a página ao sair dela; ao voltar, o componente nasce de novo com a 1ª página e o
@@ -24,9 +24,15 @@ const MAX_SLOTS = 30
 type Slot = { box: unknown; scrollY: number }
 const slots = new Map<string, Slot>()
 
-/** Só para testes: esquece tudo o que foi guardado. */
-export function resetReturnBoxes(): void {
-  slots.clear()
+/**
+ * Esquece listas guardadas cujo `scope` começa com `prefix` (sem argumento: todas). Chame depois de uma
+ * mudança da própria pessoa que a lista devolvida desmentiria (restrições, seguir, apagar, publicar): a
+ * volta então busca de novo (ADR-0066).
+ */
+export function forgetReturnBoxes(prefix = ''): void {
+  for (const key of slots.keys()) {
+    if (key.slice(key.indexOf('|') + 1).startsWith(prefix)) slots.delete(key)
+  }
 }
 
 function currentMark(): string | undefined {
@@ -66,13 +72,18 @@ export function useReturnBox<T extends object>(
     slots.set(key, slot)
     while (slots.size > MAX_SLOTS) slots.delete(slots.keys().next().value!)
 
-    // Marca a entrada atual, sem nunca passar por cima da marca de outra lista.
+    // Marca a entrada atual, sem passar por cima de uma marca que ainda tem lista guardada.
     const ensureMark = (): boolean => {
       // Saindo da página, o histórico já aponta para o destino antes de este componente desmontar: o que
       // acontecer com a rolagem nesse intervalo não é desta lista.
       if (window.location.pathname !== path) return false
       const mark = currentMark()
-      if (mark !== undefined) return mark === id
+      if (mark === id) return true
+      // Marca órfã (lista esquecida, ou de antes de uma recarga) é substituída.
+      if (mark !== undefined && slots.has(`${mark}|${scope}`)) return false
+      // Entrada criada por um `href="#…"` (o "Pular para conteúdo"): `state` nulo, que o Next ignora no
+      // voltar. Um objeto sem as chaves do Next faria ele recarregar a página. Deixe como está.
+      if (window.history.state === null && window.location.hash !== '') return false
       const state = (window.history.state ?? {}) as Record<string, unknown>
       window.history.replaceState({ ...state, [RETURN_MARK]: id }, '')
       return true

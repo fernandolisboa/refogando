@@ -24,7 +24,7 @@ import type { SearchResult } from '@/domain/recipe-search-read'
 import type { FeedResponse } from '@/domain/recipe-feed-read'
 import { RecipeResultItem, type BadgeLabels } from './recipe-result-item'
 
-/** O que já foi carregado, para o pai devolver depois de um voltar (N1) ou de limpar a busca. */
+/** O que já foi carregado, para o pai devolver depois de um voltar ou de limpar a busca. */
 export type FeedKeep = { items: SearchResult[]; nextCursor: string | null }
 
 export function DiscoveryFeed({
@@ -116,7 +116,7 @@ export function DiscoveryFeed({
   }, [items, onKeep])
 
   // Scroll infinito via IntersectionObserver. Guarda para jsdom (sem IO ⇒ só o botão).
-  // Depois de um erro NÃO observa: o sentinela segue na tela e cada falha dispararia outra chamada (B2).
+  // Depois de um erro NÃO observa: o sentinela segue na tela e cada falha dispararia outra chamada.
   // Quem tenta de novo é a pessoa, pelo botão.
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined' || loadMoreError) return

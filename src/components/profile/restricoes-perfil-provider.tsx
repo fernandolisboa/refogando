@@ -29,6 +29,7 @@ import {
   type SelecaoRestricoes,
 } from '@/domain/restricoes-perfil'
 import type { Restricao } from '@/domain/vocabulary'
+import { forgetReturnBoxes } from '@/lib/use-return-box'
 
 type Ctx = {
   /** `null` = Visitante, ainda carregando, sem provider ou falha (sem default). */
@@ -72,6 +73,8 @@ export function RestricoesPerfilProvider({ children }: { children: ReactNode }) 
       if (userId == null) return
       pedidoRef.current = userId
       setCarregado({ userId, restricoes })
+      // Resultados de busca guardados foram filtrados pelas restrições antigas (ADR-0066).
+      forgetReturnBoxes('home:')
     },
     [userId],
   )
