@@ -18,7 +18,7 @@ export function PlanoPlaceholder() {
 
   return (
     <Container as="main" size="reading" className="py-10">
-      <h1 className="font-display text-3xl font-semibold text-brand-ink">{m.titulo}</h1>
+      <h1 className="font-display text-3xl font-semibold text-fg">{m.titulo}</h1>
       <p className="mt-4 max-w-[60ch] leading-relaxed text-fg">{m.corpo}</p>
       <div className="mt-6">
         <Button asChild variant="secondary">

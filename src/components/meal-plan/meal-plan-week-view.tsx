@@ -68,6 +68,7 @@ import { MealPlanShoppingListPanel } from './meal-plan-shopping-list-panel'
 import { MealPlanSuggestPanel } from './meal-plan-suggest-panel'
 import type { MealPlanEntryView } from '@/server/meal-plan/meal-plan'
 import { RecipeLink } from '@/components/recipe/recipe-link'
+import { NativeSelect } from '@/components/ui/native-select'
 
 /** O shape que `GET /api/me/meal-plan` devolve (fonte única: o tipo do servidor). */
 export type MealPlanEntry = MealPlanEntryView
@@ -454,7 +455,7 @@ export function MealPlanWeekView() {
       </ol>
 
       <div className="flex flex-wrap gap-4 text-sm">
-        <Link href="/me/shopping-lists" className="text-brand-ink underline-offset-4 hover:underline">
+        <Link href="/me/shopping-lists" className="inline-flex min-h-6 items-center text-brand-ink underline-offset-4 hover:underline">
           {messages.listaDeCompras.indiceTitulo}
         </Link>
       </div>
@@ -631,7 +632,7 @@ function EntryRow({
         ) : r != null ? (
           <RecipeLink
             href={recipeDetailPath(locale, r.slug ?? r.id)}
-            className="line-clamp-2 text-sm font-medium leading-snug text-fg hover:text-brand-ink"
+            className="line-clamp-2 min-h-6 text-sm font-medium leading-snug text-fg hover:text-brand-ink"
           >
             {name}
           </RecipeLink>
@@ -670,14 +671,15 @@ function EntryRow({
           <label className="sr-only" htmlFor={`mover-${entry.id}`}>
             {m.moverPara.replace('{nome}', () => name)}
           </label>
-          <select
+          <NativeSelect
             id={`mover-${entry.id}`}
             value={moveValue}
             onChange={(e) => {
               const [day, slot] = e.target.value.split('|') as [string, MealSlot]
               onMove(entry, day, slot)
             }}
-            className="h-7 max-w-[12rem] rounded-md border border-border bg-surface px-1.5 text-xs text-fg"
+            uiSize="sm"
+            className="max-w-[12rem]"
           >
             {weekDaysList.map((d) => (
               <optgroup key={d} label={`${capitalizeFirst(formatWeekday(d, locale))} ${formatDayMonth(d, locale)}`}>
@@ -688,7 +690,7 @@ function EntryRow({
                 ))}
               </optgroup>
             ))}
-          </select>
+          </NativeSelect>
           {r != null && <CookedButton name={name} m={m} cooking={cooking} buttonRef={cookRef} />}
         </div>
         {/* Região viva SEMPRE no DOM (o texto entra nela; inserida junto, o leitor de tela a ignoraria). */}

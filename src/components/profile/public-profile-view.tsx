@@ -82,7 +82,7 @@ export function PublicProfileView({
   return (
     <article className="flex flex-col gap-8">
       {/* Voltar (protótipo): primeiro elemento, muted; href estável "/". */}
-      <Link href="/" className="text-sm text-muted transition-colors hover:text-fg">
+      <Link href="/" className="inline-flex min-h-6 w-fit items-center text-sm text-muted transition-colors hover:text-fg">
         ← {mp.voltar}
       </Link>
 

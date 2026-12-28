@@ -321,7 +321,7 @@ export function AuthForm({
           {!isSignUp && (
             <Link
               href="/forgot-password"
-              className="self-end text-sm font-medium text-brand-ink hover:underline"
+              className="self-end text-sm leading-6 font-medium text-brand-ink hover:underline"
             >
               {messages.auth.esqueciSenha}
             </Link>

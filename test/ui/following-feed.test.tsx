@@ -223,4 +223,10 @@ describe('FollowingFeed (#277)', () => {
     // sanity: o catálogo en-US existe (paridade) — guard contra import morto
     expect(enUS.seguindoFeed.titulo).toBe('Following')
   })
+
+  it('título de cada receita é h2, direto sob o h1 da página (review A6)', async () => {
+    mockFetch(() => ({ body: { feed: [feedItem('r1', 'Arroz de forno')], nextCursor: null } }))
+    renderFollowing(authed())
+    expect(await screen.findByRole('heading', { level: 2, name: 'Arroz de forno' })).toBeInTheDocument()
+  })
 })

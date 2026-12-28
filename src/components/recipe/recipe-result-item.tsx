@@ -84,6 +84,11 @@ export type RecipeResultItemProps = {
    * preserva byte-a-byte todo uso existente (busca/feed/perfil/"minhas").
    */
   layout?: 'list' | 'grid'
+  /**
+   * Nível do título do card (default `h3`, sob o `<h2>` da seção). Lista que fica direto sob o `<h1>` da
+   * página (Seguindo) passa `h2`, para não pular nível. Só troca a tag.
+   */
+  titleAs?: 'h2' | 'h3'
 }
 
 export function RecipeResultItem({
@@ -106,6 +111,7 @@ export function RecipeResultItem({
   textAiGenerated = false,
   textAiLabel,
   layout = 'list',
+  titleAs: Title = 'h3',
 }: RecipeResultItemProps) {
   const section = classifySection(origin)
   // Kicker de proveniência: own ⇒ "Sua receita" (páprica); senão o selo da seção
@@ -168,14 +174,14 @@ export function RecipeResultItem({
             {kicker}
           </div>
         )}
-        <h3
+        <Title
           className={cn(
             'font-display font-semibold leading-tight text-fg transition-colors group-hover:text-brand-ink',
             layout === 'grid' ? 'text-base' : 'text-xl sm:text-2xl',
           )}
         >
           {displayedTitle}
-        </h3>
+        </Title>
       </RecipeLink>
       {/* Autoria (#129): link IRMÃO ao perfil público /u/<handle>. */}
       {byline !== null && author !== undefined && (

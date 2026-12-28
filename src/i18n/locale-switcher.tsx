@@ -17,6 +17,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { SUPPORTED_LOCALES } from '@/i18n/locale'
 import { splitLocalePrefix, localePrefixedPath } from '@/i18n/locale-path'
+import { NativeSelect } from '@/components/ui/native-select'
 
 export function LocaleSwitcher() {
   const { locale, setLocale, messages } = useLocale()
@@ -36,14 +37,15 @@ export function LocaleSwitcher() {
   }
 
   return (
-    <select
+    <NativeSelect
       aria-label={messages.locale.label}
       value={locale}
       onChange={(e) => onChange(e.target.value as (typeof SUPPORTED_LOCALES)[number])}
-      className="rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-fg transition-colors hover:border-brand-strong"
+      uiSize="sm"
+      className="hover:border-brand-strong"
     >
       <option value="pt-BR">PT-BR</option>
       <option value="en-US">EN-US</option>
-    </select>
+    </NativeSelect>
   )
 }

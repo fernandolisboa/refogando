@@ -22,7 +22,6 @@ import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { fieldClassName } from '@/components/button'
 import {
   CATEGORIAS,
   RESTRICOES,
@@ -36,6 +35,7 @@ import { recipeDetailPath } from '@/domain/recipe-detail-route'
 import { readDeriveLimit } from '@/lib/countdown'
 import { formatQuantityInput, parseQuantityInput } from '@/domain/quantity-format'
 import type { RecipeView } from '@/domain/recipe-read'
+import { NativeSelect } from '@/components/ui/native-select'
 
 /** Rascunho de UM ingrediente no formulário (espelha o create estruturado, sem força). */
 type ItemDraft = { rawText: string; quantidade: string; unidade: string }
@@ -535,7 +535,6 @@ export function RecipeEditForm({
                 type="checkbox"
                 checked={draftPublic}
                 onChange={(e) => setDraftPublic(e.target.checked)}
-                className="mt-0.5 accent-brand-strong"
               />
               <span className="flex flex-col gap-0.5">
                 <span className="font-medium">{messages.visibilidade.rascunhoTornarPublica}</span>
@@ -577,10 +576,10 @@ export function RecipeEditForm({
                 </label>
                 <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-fg sm:w-36">
                   {mc.unidade}
-                  <select
+                  <NativeSelect
                     value={item.unidade}
                     onChange={(e) => patchItem(index, { unidade: e.target.value })}
-                    className={fieldClassName}
+                    uiSize="field"
                   >
                     <option value="">{mc.unidadeNenhuma}</option>
                     {UNIDADES.map((u) => (
@@ -588,7 +587,7 @@ export function RecipeEditForm({
                         {messages.unidadeLabel[u]}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
                 <Button
                   type="button"
@@ -628,7 +627,7 @@ export function RecipeEditForm({
           <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
             <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-fg sm:max-w-xs">
               {mc.cozinha}
-              <select
+              <NativeSelect
                 value={outraAtiva ? OUTRA_SENTINEL : cozinha}
                 onChange={(e) => {
                   // "Outra" (#319): a opção-sentinela liga o modo cozinha-livre; um slug o desliga.
@@ -640,7 +639,7 @@ export function RecipeEditForm({
                     setCozinha(e.target.value)
                   }
                 }}
-                className={fieldClassName}
+                uiSize="field"
               >
                 <option value="">{mc.cozinhaNenhuma}</option>
                 {/* #317: opções de cozinha do leitor data-driven (contexto), já localizadas. */}
@@ -654,7 +653,7 @@ export function RecipeEditForm({
                 {!isCatalog && (
                   <option value={OUTRA_SENTINEL}>{messages.criarWizard.cozinhaOutra}</option>
                 )}
-              </select>
+              </NativeSelect>
             </label>
             {outraAtiva && (
               <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-fg sm:max-w-xs">
@@ -669,10 +668,10 @@ export function RecipeEditForm({
             )}
             <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-fg sm:max-w-xs">
               {messages.detalhe.categoria}
-              <select
+              <NativeSelect
                 value={categoria}
                 onChange={(e) => setCategoria(e.target.value)}
-                className={fieldClassName}
+                uiSize="field"
               >
                 <option value="">{mc.cozinhaNenhuma}</option>
                 {CATEGORIAS.map((c) => (
@@ -680,7 +679,7 @@ export function RecipeEditForm({
                     {messages.categoriaLabel[c]}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           </div>
         )}
@@ -695,7 +694,6 @@ export function RecipeEditForm({
                   type="checkbox"
                   checked={restricoes.includes(r)}
                   onChange={() => toggleRestricao(r)}
-                  className="accent-brand-strong"
                 />
                 {restricaoLabel(r)}
               </label>

@@ -24,6 +24,7 @@ import {
   ticketAgeDays,
   type SlaLevel,
 } from '@/domain/dsar-sla'
+import { formatDate } from '@/domain/relative-time'
 
 type Ticket = {
   id: string
@@ -36,7 +37,7 @@ type Ticket = {
 }
 
 export function TakedownSlaSection() {
-  const { messages } = useLocale()
+  const { locale, messages } = useLocale()
   const m = messages.admin
   const sys = messages.system
 
@@ -208,7 +209,7 @@ export function TakedownSlaSection() {
                     <dd className="text-muted">{t.message}</dd>
 
                     <dt className="font-medium text-fg">{m.slaRecebidoLabel}</dt>
-                    <dd className="text-muted">{new Date(t.receivedAt).toLocaleDateString()}</dd>
+                    <dd className="text-muted">{formatDate(t.receivedAt, locale)}</dd>
                   </dl>
 
                   {rejectingId === t.id ? (

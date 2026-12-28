@@ -475,7 +475,7 @@ function DetailChrome({
             PRECISA do Salvar (AC6). No caminho público `viewerSaved` chega ausente (anônimo,
             resolvido no cliente). */}
         <div className="flex items-start justify-between gap-4">
-          <Link href="/" className="text-sm text-muted transition-colors hover:text-fg">
+          <Link href="/" className="inline-flex min-h-6 items-center text-sm text-muted transition-colors hover:text-fg">
             ← {messages.detalhe.voltar}
           </Link>
           <div className="flex items-start gap-1">

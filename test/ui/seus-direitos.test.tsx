@@ -136,4 +136,11 @@ describe('SeusDireitos (#399 — página gated + intake)', () => {
       }
     }
   })
+
+  it('os títulos não pulam nível (review A6)', () => {
+    renderAt('pt-BR')
+    const levels = screen.getAllByRole('heading').map((h) => Number(h.tagName.slice(1)))
+    expect(levels[0]).toBe(1)
+    for (let i = 1; i < levels.length; i++) expect(levels[i]).toBeLessThanOrEqual(levels[i - 1] + 1)
+  })
 })

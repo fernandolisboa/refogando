@@ -42,6 +42,7 @@ import {
   type AdminUserSort,
   type AdminUserStatus,
 } from '@/domain/admin-user-list'
+import { NativeSelect } from '@/components/ui/native-select'
 
 const SEARCH_DEBOUNCE_MS = 300
 
@@ -298,7 +299,14 @@ export function UsersSection() {
     <button
       type="button"
       onClick={(e) => open(u, e.currentTarget)}
-      aria-label={m.usuariosAbrirDetalhes.replace('{nome}', u.name)}
+      // O nome falado contém tudo o que o botão mostra, na ordem (WCAG 2.5.3): nome, "(você)" e @handle.
+      aria-label={[
+        m.usuariosAbrirDetalhes.replace('{nome}', u.name),
+        u.id === meId ? `(${m.usuariosVoce})` : null,
+        `@${u.handle}`,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       className="flex min-w-0 items-center gap-3 rounded-md text-left"
     >
       <Avatar src={u.image} name={u.name} alt="" size={avatar} />
@@ -356,21 +364,20 @@ export function UsersSection() {
           </label>
           <label className="flex items-center gap-2 text-sm text-muted">
             {m.usuariosOrdenarLabel}
-            <select
+            <NativeSelect
               value={params.sort}
               onChange={(e) =>
                 setParams((s) =>
                   s.sort === e.target.value ? s : { ...s, sort: e.target.value as AdminUserSort, page: 1 },
                 )
               }
-              className="h-9 rounded-md border border-border bg-bg px-2 text-sm text-fg"
             >
               {ADMIN_USER_SORTS.map((s) => (
                 <option key={s} value={s}>
                   {m[SORT_LABEL[s]]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <span aria-live="polite" className="ml-auto text-sm text-muted">
             {loading
@@ -626,7 +633,6 @@ export function UsersSection() {
                               setNextRole(r)
                               setRoleStatus(null)
                             }}
-                            className="mt-1 accent-brand-strong"
                           />
                           <span className="flex flex-col gap-0.5">
                             <span className="text-sm font-semibold text-fg">

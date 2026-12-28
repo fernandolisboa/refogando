@@ -206,7 +206,6 @@ export function CloseAccountDialog({
                       setReason(r)
                       if (erro !== 'reautenticar') setErro(null)
                     }}
-                    className="mt-1 accent-brand-strong"
                   />
                   <span className="flex flex-col gap-0.5">
                     <span className="text-sm font-semibold text-fg">{m[REASON_LABEL[r]]}</span>
@@ -232,7 +231,6 @@ export function CloseAccountDialog({
                 onCheckedChange={(v) => setNotify(v === true)}
                 disabled={busy}
                 aria-describedby={`eliminar-avisar-ajuda-${user.id}`}
-                className="mt-0.5"
               />
               <span className="flex flex-col gap-0.5">
                 <Label htmlFor={`eliminar-avisar-${user.id}`} className="font-normal leading-snug">

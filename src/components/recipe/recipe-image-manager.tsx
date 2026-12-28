@@ -539,7 +539,7 @@ export function RecipeImageManager({
                   type="button"
                   onClick={() => setEditBaseId(null)}
                   disabled={busy}
-                  className="text-muted underline hover:text-fg disabled:opacity-50"
+                  className="inline-flex min-h-6 min-w-6 items-center text-muted underline hover:text-fg disabled:opacity-50"
                 >
                   {m.imagemCancelarEdicao}
                 </button>
@@ -853,7 +853,7 @@ function RecipeImageGallery({
                   type="button"
                   onClick={() => onDelete(img.id)}
                   disabled={busy || img.selected}
-                  className="text-muted underline hover:text-fg disabled:no-underline disabled:opacity-50"
+                  className="inline-flex min-h-6 min-w-6 items-center text-muted underline hover:text-fg disabled:no-underline disabled:opacity-50"
                 >
                   {m.imagemApagar}
                 </button>
@@ -864,7 +864,7 @@ function RecipeImageGallery({
                 type="button"
                 onClick={() => onEditFrom(img.id)}
                 disabled={busy}
-                className="text-left text-xs text-muted underline hover:text-fg disabled:no-underline disabled:opacity-50"
+                className="inline-flex min-h-6 items-center text-left text-xs text-muted underline hover:text-fg disabled:no-underline disabled:opacity-50"
               >
                 {m.imagemEditarDesta}
               </button>

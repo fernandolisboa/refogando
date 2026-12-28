@@ -223,7 +223,6 @@ export function PlanConfigSection() {
                   setProEnabled(e.target.checked)
                   setStatus('idle')
                 }}
-                className="size-4 rounded border-border"
               />
               {m.planoProAtivarLabel}
             </label>
