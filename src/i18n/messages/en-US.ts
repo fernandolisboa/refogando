@@ -248,6 +248,8 @@ export const enUS: Messages = {
     // at the end of the results. Both return to the search after login.
     webEntrarBotao: 'Sign in to search',
     webEntrarCta: "Didn't find it? Sign in to search the web",
+    webCriarContaBotao: 'Create account to search',
+    webManualErro: 'Couldn’t search the web right now.',
     // Provenance seal for a recipe IMPORTED from the web (#169, ADR-0019) — distinct from Catalog/
     // Community. Shows on the detail of an imported recipe (private, credited to the source).
     seloImportada: 'Imported from the web',

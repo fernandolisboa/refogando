@@ -14,6 +14,7 @@
  * `credentials` PADRÃO (same-origin) — a mutação É per-viewer (cookie de sessão), NUNCA `omit`.
  */
 import { useCallback, useState } from 'react'
+import { forgetReturnBoxes } from '@/lib/use-return-box'
 
 export type FollowToggleResult = { isFollowing: boolean; followerCount: number }
 
@@ -45,6 +46,7 @@ export function useFollowToggle({
         setError(true)
         return null
       }
+      forgetReturnBoxes('seguindo:') // o feed Seguindo guardado mudou
       const body = (await res.json()) as FollowToggleResult
       setIsFollowing(body.isFollowing)
       return body
