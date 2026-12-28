@@ -170,7 +170,8 @@ describe('SearchExperience como home-Descoberta (#236)', () => {
     const searched = fetchMock.mock.calls.map((c) => String(c[0]))
     expect(searched.some((u) => u.includes('q=feijoada'))).toBe(true)
     // O reflexo da montagem (que ainda via q='') NÃO apagou o ?q= da URL.
-    const replaceCalls = historyReplace.mock.calls.map((c) => String(c[2]))
+    // Só os que trocam a URL (a marca do voltar regrava o state sem URL).
+    const replaceCalls = historyReplace.mock.calls.filter((c) => c[2] !== undefined).map((c) => String(c[2]))
     expect(replaceCalls.every((u) => u.includes('q=feijoada'))).toBe(true)
     expect(window.location.search).toContain('q=feijoada')
   })

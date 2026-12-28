@@ -17,16 +17,17 @@ import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
 import type { RecommendedCook } from '@/domain/recommended-cooks-read'
 
-export function useRecommendedCooks(): { cooks: RecommendedCook[] } {
+/** `initial`: a lista que o voltar devolve (N1), para o layout nascer com a mesma largura de antes. */
+export function useRecommendedCooks(initial: RecommendedCook[] = []): { cooks: RecommendedCook[] } {
   const { locale } = useLocale()
   const session = useSession()
   // Só busca depois que a sessão resolveu E está logado (Visitante/pendente ⇒ nada, sem 401 inútil).
   const authed = !session.isPending && !session.error && !!session.data
 
-  const [cooks, setCooks] = useState<RecommendedCook[]>([])
+  const [cooks, setCooks] = useState<RecommendedCook[]>(initial)
   // Locale do preview ATUALMENTE exibido (os títulos das receitas são localizados). Permite limpar quando o
   // idioma muda, pra um refetch que FALHE não deixar títulos no idioma antigo.
-  const appliedLocaleRef = useRef<string | null>(null)
+  const appliedLocaleRef = useRef<string | null>(initial.length > 0 ? locale : null)
 
   useEffect(() => {
     const controller = new AbortController()

@@ -19,8 +19,12 @@
  *
  * Estados tratados (impeccable): repouso (feed seeded, sem chamar a Busca — espelha o early-return do
  * handler), carregando, erro+retry, vazio, sugestões.
+ *
+ * Voltar (N1): critérios, resultados e o feed carregado são guardados por entrada do histórico
+ * (`useReturnBox`). Voltar de uma receita remonta a tela como estava, sem refazer a busca; um clique no logo
+ * começa do zero.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from '@/components/locale-link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
@@ -48,7 +52,9 @@ import type { SearchResponse, SearchResult } from '@/domain/recipe-search-read'
 import { FacetFieldset, type FacetOption } from './facet-fieldset'
 import { SearchSection } from './search-section'
 import { SortToggle } from './sort-toggle'
-import { DiscoveryFeed } from './discovery-feed'
+import { DiscoveryFeed, type FeedKeep } from './discovery-feed'
+import { useReturnBox } from '@/lib/use-return-box'
+import type { RecommendedCook } from '@/domain/recommended-cooks-read'
 import { CooksToFollowRail } from './cooks-to-follow-rail'
 import { useRecommendedCooks } from './use-recommended-cooks'
 import { shouldShowRecommendedRail } from '@/domain/recommended-cooks-read'
@@ -61,6 +67,40 @@ import { useHomeSearch } from './home-search-context'
 type Sort = 'relevancia' | 'popularidade'
 
 type Status = 'idle' | 'loading' | 'done' | 'error'
+
+type WebManualState = 'idle' | 'loading' | 'done' | 'error'
+
+/** Uma busca assentada, para o voltar (N1). `requestUrl` é o pedido que a produziu. */
+type KeptResults = {
+  requestUrl: string
+  data: SearchResponse
+  dataTerm: string
+  webLinks: WebLink[]
+  webManualState: WebManualState
+  webAutoHeld: boolean
+  seededTerm: string | null
+  cooks: ProfileFollowUser[]
+  cooksStatus: 'idle' | 'done'
+}
+
+type KeptSearch = {
+  q: string
+  cozinha: string[]
+  categoria: string[]
+  selRestricao: SelecaoRestricoes
+  sort: Sort
+  filtersOpen: boolean
+  recommendedCooks: RecommendedCook[]
+  results: KeptResults | null
+}
+
+type HomeBox = { search: KeptSearch; feed: FeedKeep }
+
+/** Lista de um parâmetro `a,b` da URL, sem vazios nem repetidos. */
+function listaDaUrl(params: URLSearchParams, nome: string): string[] {
+  const valores = (params.get(nome) ?? '').split(',').map((v) => v.trim())
+  return [...new Set(valores.filter(Boolean))]
+}
 
 const DEBOUNCE_MS = 300
 
@@ -141,9 +181,27 @@ export function SearchExperience({
   // o `q` sobe; todo o resto do estado fica aqui. `registerSubmit` deixa o Enter no pill disparar o
   // `doSearch` sem esperar o debounce (como o `onSubmit` da pílula de antes). Sem provider montado (a
   // Busca legada fora da home, ou testes do header), o default INERTE do contexto evita explodir.
-  const { q, setQ, registerSubmit, setWide } = useHomeSearch()
-  const [cozinha, setCozinha] = useState<string[]>([])
-  const [categoria, setCategoria] = useState<string[]>([])
+  const { q: providerQ, setQ, registerSubmit, setWide } = useHomeSearch()
+  const { saved, keep, historyState } = useReturnBox<HomeBox>(`home:${pathname}`)
+  // A busca devolvida pelo voltar, lida uma vez no mount.
+  const [kept] = useState(() => saved.search ?? null)
+  // O feed carregado vive aqui para sobreviver a uma busca (que desmonta o feed) e ao voltar.
+  const [feedKept, setFeedKept] = useState<FeedKeep | null>(() => saved.feed ?? null)
+  // Última busca assentada guardada (uma busca em voo não a apaga).
+  const resultsRef = useRef<KeptResults | null>(kept?.results ?? null)
+  // O termo vive no provider, que o zerou ao sair da home: até ele voltar para lá, vale o guardado (senão o
+  // 1º commit pintaria o repouso, na altura errada para a rolagem).
+  const [pendingQ, setPendingQ] = useState<string | null>(kept?.q ? kept.q : null)
+  if (pendingQ !== null && providerQ === pendingQ) setPendingQ(null)
+  const q = pendingQ ?? providerQ
+  useLayoutEffect(() => {
+    if (kept?.q) setQ(kept.q)
+  }, [kept, setQ])
+  const [cozinha, setCozinha] = useState<string[]>(kept?.cozinha ?? [])
+  const [categoria, setCategoria] = useState<string[]>(kept?.categoria ?? [])
+  // #317: as opções de cozinha vêm do leitor data-driven via contexto (semeado no layout),
+  // não mais do enum estático `COZINHAS` × `messages.cozinhaLabel`. Já chegam localizadas.
+  const cozinhaVocab = useCozinhaVocab()
   // Restrição (ADR-0041 dec.3): as SALVAS no perfil entram como filtro default quando a pessoa REFINA (termo,
   // cozinha ou categoria) e não mexeu na faceta. A lista NUNCA vai para URL nenhuma: a Busca manda só
   // `?restricaoPerfil=1` (logado) e o servidor aplica as salvas da sessão e as ECOA na resposta
@@ -151,46 +209,55 @@ export function SearchExperience({
   // [Mostrar tudo]". Sozinhas não tiram a home do repouso (o feed fica igual para todos). Visitante: nada muda.
   // Começa LIMPA quando a pessoa já disse "Mostrar tudo" nesta aba (ver `mostrarTudo`). Sem divergência de
   // hidratação: até a 1ª resposta, as duas seleções renderizam igual (nada marcado, sem aviso).
-  const [selRestricao, setSelRestricao] = useState<SelecaoRestricoes>(lerSelecaoInicialDaBusca)
+  const [selRestricao, setSelRestricao] = useState<SelecaoRestricoes>(
+    () => kept?.selRestricao ?? lerSelecaoInicialDaBusca(),
+  )
   // Ordenação da Comunidade (#62). `relevancia` é o default; só vai à URL quando difere
   // (espelha o estilo de `q`/facetas). Mudar `sort` re-monta `doSearch` ⇒ o effect
   // debounced re-busca. O servidor reordena SÓ a Comunidade (Catálogo é editorial, ADR-0003).
-  const [sort, setSort] = useState<Sort>('relevancia')
-  const [data, setData] = useState<SearchResponse | null>(null)
+  const [sort, setSort] = useState<Sort>(kept?.sort ?? 'relevancia')
+  const [data, setData] = useState<SearchResponse | null>(kept?.results?.data ?? null)
   // Termo que PRODUZIU `data` (não o `q` ao vivo): o "Gerar" do vazio e o atalho sob os resultados leem
   // este, pra não mostrar o termo novo sobre resultados do termo anterior enquanto o debounce corre.
-  const [dataTerm, setDataTerm] = useState('')
-  const [status, setStatus] = useState<Status>('idle')
+  const [dataTerm, setDataTerm] = useState(kept?.results?.dataTerm ?? '')
+  const [status, setStatus] = useState<Status>(kept?.results ? 'done' : 'idle')
 
   // #5 (Direção C): a trilha de filtros é PERMANENTE no desktop (`lg:`) e vira um DISCLOSURE no mobile
   // (botão "Filtros"). `filtersOpen` governa SÓ a abertura no mobile — no desktop a trilha ignora este
   // estado (CSS `lg:flex`). Recolher/expandir é puro toggle de visibilidade: as facetas vivem no
   // useState do pai, então não se perde seleção nem re-dispara busca (só uma instância no DOM).
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(kept?.filtersOpen ?? false)
 
   // #164: links da WEB (ADR-0019) — seção SEPARADA, fora do ranking interno. Carregam DEPOIS de
   // /api/search (não bloqueiam os resultados locais) e SÓ quando o acervo local veio raso.
-  const [webLinks, setWebLinks] = useState<WebLink[]>([])
+  const [webLinks, setWebLinks] = useState<WebLink[]>(kept?.results?.webLinks ?? [])
 
   // #275: estado do 2º gatilho EXPLÍCITO "buscar na web" ao fim dos resultados (coexiste com o
   // automático #164). `idle` ⇒ CTA disponível; `loading` ⇒ fetch em voo (botão disabled + "buscando…");
   // `done` ⇒ a busca manual concluiu. Quando `done` E `webLinks` segue vazio, mostramos o aviso neutro
-  // (degradação graciosa, sem provedor/allowlist). Reseta a `idle` a cada nova busca (ver `doSearch`).
-  const [webManualState, setWebManualState] = useState<'idle' | 'loading' | 'done'>('idle')
+  // (degradação graciosa, sem provedor/allowlist). `error` ⇒ o pedido falhou (rede, 429, 500) e a pessoa
+  // pode tentar de novo (B4). Reseta a `idle` a cada nova busca (ver `doSearch`).
+  const [webManualState, setWebManualState] = useState<WebManualState>(kept?.results?.webManualState ?? 'idle')
   // Termo semeado de `?q=` na montagem (ver o efeito de semeadura): a 1ª busca com ele NÃO auto-dispara
   // a web; `webAutoHeld` troca o auto pelo CTA manual nesse caso raso. A guarda cai quando o termo muda.
-  const seededTermRef = useRef<string | null>(null)
-  const [webAutoHeld, setWebAutoHeld] = useState(false)
+  const seededTermRef = useRef<string | null>(kept?.results?.seededTerm ?? null)
+  const [webAutoHeld, setWebAutoHeld] = useState(kept?.results?.webAutoHeld ?? false)
+  // Pedido que produziu os resultados devolvidos: enquanto for o mesmo, a busca não é refeita.
+  const keptUrlRef = useRef<string | null>(kept?.results?.requestUrl ?? null)
+  // Pedido que produziu `data`.
+  const dataUrlRef = useRef<string | null>(kept?.results?.requestUrl ?? null)
 
   // #279: cluster de COZINHEIROS (ADR-0024) — busca PARALELA por nome/@handle, FORA do ranking de
   // receitas. Flutua acima das receitas quando casa alguém. Fetch independente de /api/search/cooks.
-  const [cooks, setCooks] = useState<ProfileFollowUser[]>([])
+  const [cooks, setCooks] = useState<ProfileFollowUser[]>(kept?.results?.cooks ?? [])
 
   // #5: status da busca de Cozinheiros, SÓ para não FLASHAR o cartão de estado vazio. O cluster e a busca
   // de receitas resolvem em paralelo; sem isto, um termo que casa um Cozinheiro mas zero receitas pintaria
   // o cartão "Nada por aqui — nem na comunidade" no intervalo até o cluster chegar (afirmação falsa, logo
   // desmentida). `loading` enquanto a busca de cooks do termo CORRENTE está em voo ⇒ segura o cartão vazio.
-  const [cooksStatus, setCooksStatus] = useState<'idle' | 'loading' | 'done'>('idle')
+  const [cooksStatus, setCooksStatus] = useState<'idle' | 'loading' | 'done'>(
+    kept?.results?.cooksStatus ?? 'idle',
+  )
 
   // AbortController da requisição em voo: cancelar a anterior quando os critérios mudam
   // (debounce) ou no unmount. Uma req cancelada NÃO vira estado de erro (AbortError é
@@ -249,10 +316,9 @@ export function SearchExperience({
    * `q` alimenta a web (facetas não se aplicam a links externos).
    */
   const discoverWeb = useCallback(
-    // #275: RETORNA um boolean — `true` só quando a busca COMPLETOU de verdade (res.ok + parse). `false`
-    // quando foi ABORTADA (corrida superada por nova busca) ou `!res.ok`. O handler manual usa isso para
-    // NÃO transicionar para `done` numa corrida abortada (que pintaria o aviso "nada na web" obsoleto).
-    async (term: string): Promise<boolean> => {
+    // #275: devolve o desfecho. `aborted` = corrida superada por uma nova busca (não é falha, e o handler
+    // manual NÃO pode pintar o aviso "nada na web" obsoleto); `failed` = `!res.ok` ou rede caída.
+    async (term: string): Promise<'ok' | 'failed' | 'aborted'> => {
       webAbortRef.current?.abort()
       const controller = new AbortController()
       webAbortRef.current = controller
@@ -261,13 +327,13 @@ export function SearchExperience({
       url.searchParams.set('locale', locale)
       try {
         const res = await fetch(url, { signal: controller.signal })
-        if (!res.ok) return false
+        if (!res.ok) return controller.signal.aborted ? 'aborted' : 'failed'
         const body = (await res.json()) as { results: WebLink[] }
         setWebLinks(body.results ?? [])
-        return true
+        return 'ok'
       } catch {
-        // AbortError ou rede caída: descoberta na web é assistiva — silencia (mantém só o local).
-        return false
+        // No gatilho automático a falha é silenciosa (assistivo); o manual mostra e deixa tentar de novo.
+        return controller.signal.aborted ? 'aborted' : 'failed'
       }
     },
     [locale],
@@ -276,24 +342,20 @@ export function SearchExperience({
   /**
    * #275 (ADR-0019): 2º gatilho da descoberta na web — acionado por CLIQUE EXPLÍCITO no CTA "buscar na
    * web" ao fim dos resultados (preserva "Busca nunca cria" / fetch-só-por-ação). Reusa a MESMA
-   * `discoverWeb` (allowlist-restrita, degrade-200) — NUNCA dá erro vermelho: o pior caso é o aviso
-   * neutro quando volta vazio. Guarda de reentrância (`loading`) evita duplo-clique. `done` distingue
+   * `discoverWeb` (allowlist-restrita, degrade-200): volta vazia ⇒ aviso neutro; pedido que falha (rede,
+   * 429, 500) ⇒ erro com "Tentar de novo" (B4). Guarda de reentrância (`loading`) evita duplo-clique. `done` distingue
    * "rodou manualmente" de "nunca rodou" (que `webLinks.length` sozinho não diferencia).
    */
   const handleWebManual = useCallback(async () => {
     const term = q.trim()
     if (term === '' || webManualState === 'loading') return
-    // Captura o token DESTA corrida. Só transiciona para `done` se, ao resolver, (a) este ainda for o
-    // último clique (token bate) E (b) a `discoverWeb` COMPLETOU (não foi abortada por uma nova busca).
-    // Corrida superada ⇒ `discoverWeb` devolve `false` e o reset de `doSearch` já devolveu o CTA a
-    // `idle`; sem este guarda, o `done` obsoleto pintaria o aviso "nada na web". NÃO há estado de erro
-    // vermelho — a degradação graciosa (aviso neutro só quando completou vazio) permanece.
+    // Captura o token DESTA corrida: só o último clique escreve o desfecho. Corrida superada por uma nova
+    // busca (`aborted`) volta a `idle`, sem o aviso "nada na web" nem erro.
     const token = (webManualTokenRef.current += 1)
     setWebManualState('loading')
-    const completed = await discoverWeb(term)
-    if (completed && webManualTokenRef.current === token) {
-      setWebManualState('done')
-    }
+    const outcome = await discoverWeb(term)
+    if (webManualTokenRef.current !== token) return
+    setWebManualState(outcome === 'ok' ? 'done' : outcome === 'failed' ? 'error' : 'idle')
   }, [q, webManualState, discoverWeb])
 
   /**
@@ -340,8 +402,22 @@ export function SearchExperience({
       setCooks([])
       setCooksStatus('idle')
       setStatus('idle')
+      keptUrlRef.current = null
       return
     }
+
+    const url = new URL('/api/search', window.location.origin)
+    if (q.trim() !== '') url.searchParams.set('q', q.trim())
+    url.searchParams.set('locale', locale)
+    if (cozinha.length > 0) url.searchParams.set('cozinha', cozinha.join(','))
+    if (categoria.length > 0) url.searchParams.set('categoria', categoria.join(','))
+    if (restricaoExplicita.length > 0) url.searchParams.set('restricao', restricaoExplicita.join(','))
+    if (pedePerfil) url.searchParams.set(PARAM_RESTRICAO_PERFIL, '1')
+    if (sort === 'popularidade') url.searchParams.set('sort', 'popularidade')
+    const requestUrl = url.toString()
+    // Resultados devolvidos pelo voltar (N1) já estão na tela.
+    if (keptUrlRef.current === requestUrl) return
+    keptUrlRef.current = null
 
     // #279: cluster de Cozinheiros em PARALELO (antes do await do /api/search — não-bloqueante). Só com
     // termo >= 3 chars (alinha com o trigrama do índice + corta ruído de 1–2 chars; a rota faz o gate
@@ -365,15 +441,6 @@ export function SearchExperience({
     const controller = new AbortController()
     abortRef.current = controller
 
-    const url = new URL('/api/search', window.location.origin)
-    if (q.trim() !== '') url.searchParams.set('q', q.trim())
-    url.searchParams.set('locale', locale)
-    if (cozinha.length > 0) url.searchParams.set('cozinha', cozinha.join(','))
-    if (categoria.length > 0) url.searchParams.set('categoria', categoria.join(','))
-    if (restricaoExplicita.length > 0) url.searchParams.set('restricao', restricaoExplicita.join(','))
-    if (pedePerfil) url.searchParams.set(PARAM_RESTRICAO_PERFIL, '1')
-    if (sort === 'popularidade') url.searchParams.set('sort', 'popularidade')
-
     setStatus('loading')
     try {
       const res = await fetch(url, { signal: controller.signal })
@@ -383,6 +450,7 @@ export function SearchExperience({
       }
       const body: SearchResponse = await res.json()
       setData(body)
+      dataUrlRef.current = requestUrl
       setDataTerm(q.trim())
       setStatus('done')
 
@@ -454,7 +522,10 @@ export function SearchExperience({
   // busca AGORA (bypassa o debounce de 300ms), preservando o comportamento do `onSubmit` da pílula
   // de antes. Re-registra quando `doSearch` muda de identidade (deps do useCallback).
   useEffect(() => {
-    registerSubmit(() => void doSearch())
+    registerSubmit(() => {
+      keptUrlRef.current = null // Enter pede de novo, mesmo para a busca devolvida pelo voltar.
+      void doSearch()
+    })
   }, [doSearch, registerSubmit])
 
   /**
@@ -465,20 +536,35 @@ export function SearchExperience({
    * O `pathname` corrente é a base: NÃO recompõe o prefixo de locale (o proxy/path já o garante).
    * Guarda no SSR/jsdom-sem-window: sem `window`, não reflete (nada a sincronizar).
    */
-  // Semeia o termo a partir de `?q=` na MONTAGEM, quando o provider ainda está vazio: é o que faz o
+  // Semeia a busca a partir da URL na MONTAGEM (`?q=`, cozinha, categoria, restrição, ordem): é o que faz o
   // `returnTo` do convite "Entrar para buscar na web" (visitante) devolver a pessoa À BUSCA dela, e
-  // recarregar `/?q=…` manter o termo. Roda ANTES do efeito de reflexo abaixo (ordem de declaração) e
-  // marca `skipReflectRef` pra que esse reflexo, que ainda vê `q=''` neste commit, não apague o `?q=`
-  // da URL antes do termo semeado chegar. Só o termo — facetas da URL seguem descartadas, como antes.
+  // recarregar (ou abrir o link) manter os filtros (B3). Roda ANTES do efeito de reflexo abaixo (ordem de
+  // declaração) e marca `skipReflectRef` pra que esse reflexo, que ainda vê o estado vazio neste commit, não
+  // apague a query antes do estado semeado chegar. As restrições do PERFIL nunca estão na URL (ADR-0041).
   const skipReflectRef = useRef(false)
   useEffect(() => {
-    if (typeof window === 'undefined' || q !== '') return
-    const inicial = new URLSearchParams(window.location.search).get('q')?.trim() ?? ''
-    if (inicial === '') return
+    if (typeof window === 'undefined' || kept !== null || q !== '') return
+    const params = new URLSearchParams(window.location.search)
+    const inicial = params.get('q')?.trim() ?? ''
+    const cozinhas = listaDaUrl(params, 'cozinha').filter((v) => cozinhaVocab.some((o) => o.value === v))
+    const categorias = listaDaUrl(params, 'categoria').filter((v) => (CATEGORIAS as readonly string[]).includes(v))
+    const restricoes = normalizarRestricoes(listaDaUrl(params, 'restricao'))
+    const porPopularidade = params.get('sort') === 'popularidade'
+    if (inicial === '' && cozinhas.length + categorias.length + restricoes.length === 0 && !porPopularidade) return
     skipReflectRef.current = true
-    seededTermRef.current = inicial
-    setQ(inicial)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só na montagem: depois o termo vive no provider e a URL o segue
+    // Deferido (setState não roda síncrono no corpo do effect) e num lote só.
+    const t = setTimeout(() => {
+      if (inicial !== '') {
+        seededTermRef.current = inicial
+        setQ(inicial)
+      }
+      if (cozinhas.length > 0) setCozinha(cozinhas)
+      if (categorias.length > 0) setCategoria(categorias)
+      if (restricoes.length > 0) setSelRestricao({ tocada: true, escolhidas: restricoes })
+      if (porPopularidade) setSort('popularidade')
+    }, 0)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só na montagem: depois o estado manda e a URL o segue
   }, [])
 
   useEffect(() => {
@@ -503,8 +589,9 @@ export function SearchExperience({
     // `generateMetadata` lê `searchParams`), então `router.replace` pedia um RSC da home inteira (feed,
     // receita da semana, config) a CADA tecla só para descartar o resultado. Recarregar com `?q=` segue
     // caindo no `noindex` do SSR.
-    if (target !== current) window.history.replaceState(null, '', target)
-  }, [q, cozinha, categoria, restricaoExplicita, sort])
+    // O state leva a marca do voltar (N1); o Next completa com o dele, como faria com `null`.
+    if (target !== current) window.history.replaceState(historyState(), '', target)
+  }, [q, cozinha, categoria, restricaoExplicita, sort, historyState])
 
   useEffect(() => {
     return () => {
@@ -526,9 +613,6 @@ export function SearchExperience({
     [],
   )
 
-  // #317: as opções de cozinha vêm do leitor data-driven via contexto (semeado no layout),
-  // não mais do enum estático `COZINHAS` × `messages.cozinhaLabel`. Já chegam localizadas.
-  const cozinhaVocab = useCozinhaVocab()
   const cozinhaOptions: FacetOption[] = cozinhaVocab.map(({ value, label }) => ({ value, label }))
   // Mapa slug→rótulo p/ o eco da Consulta resolvida (mantém o `?? v` lá: um slug selecionado
   // na URL mas fora do escopo ativo cai no próprio slug).
@@ -581,14 +665,16 @@ export function SearchExperience({
   // gatilhos "Buscar na web" seriam um clique sem resposta. No lugar deles, convite de entrar com
   // `returnTo` para ESTA busca (`?q=`, como a URL refletida). Otimista no pending, como o `GerarComIaCta`
   // (logado nunca vê o convite piscar). `null` ⇒ logado/pending ⇒ os gatilhos de antes.
-  const webSignInHref =
+  const webReturnQuery =
     !authed && !session.isPending
-      ? `/sign-in?returnTo=${encodeURIComponent(
+      ? `?returnTo=${encodeURIComponent(
           // `encodeURIComponent` (não URLSearchParams): é o encoder que `fitEncoded` orça — o form-encoding
           // escapa `!'()~` em 3 chars e estouraria os 512 do `safeInternalPath` (login cairia em `/`).
           `${pathname ?? '/'}?q=${encodeURIComponent(fitEncoded(q.trim()).trim())}`,
         )}`
       : null
+  const webSignInHref = webReturnQuery === null ? null : `/sign-in${webReturnQuery}`
+  const webSignUpHref = webReturnQuery === null ? null : `/sign-up${webReturnQuery}`
 
   // #275: contagem do acervo LOCAL (mesmas 3 seções do gate automático #164, sem `sugestoes`). O CTA
   // manual cobre o caso COMPLEMENTAR do auto-gate (acervo SUFICIENTE: `localCount >= SHALLOW_THRESHOLD`)
@@ -602,7 +688,7 @@ export function SearchExperience({
   // liga p/ logado, em REPOUSO (`!hasCriteria`) e com ≥1 cozinheiro (`shouldShowRecommendedRail`; só 0 esconde).
   // É a ÚNICA chave da largura larga (`xl:max-w-wide`) + da 3ª coluna abaixo — anon/busca ficam no layout
   // 2-col `reading` APROVADO (home indexável byte-idêntica).
-  const { cooks: recommendedCooks } = useRecommendedCooks()
+  const { cooks: recommendedCooks } = useRecommendedCooks(kept?.recommendedCooks)
   const railVisible = home && !hasCriteria && shouldShowRecommendedRail(recommendedCooks.length)
 
   // Publica `railVisible` no header (via HomeSearchProvider) pra ele ALARGAR junto (`xl:max-w-wide`) e a
@@ -612,6 +698,47 @@ export function SearchExperience({
     setWide(railVisible)
     return () => setWide(false)
   }, [railVisible, setWide])
+
+  // Guarda o que o voltar devolve (N1). Uma busca em voo não apaga a última assentada.
+  useEffect(() => {
+    let results = status === 'idle' ? null : resultsRef.current
+    if (status === 'done' && data !== null && dataUrlRef.current !== null && cooksStatus !== 'loading') {
+      results = {
+        requestUrl: dataUrlRef.current,
+        data,
+        dataTerm,
+        webLinks,
+        webManualState: webManualState === 'loading' ? 'idle' : webManualState,
+        webAutoHeld,
+        seededTerm: seededTermRef.current,
+        cooks,
+        cooksStatus,
+      }
+    }
+    resultsRef.current = results
+    keep({
+      search: { q, cozinha, categoria, selRestricao, sort, filtersOpen, recommendedCooks, results },
+      ...(feedKept !== null && { feed: feedKept }),
+    })
+  }, [
+    keep,
+    feedKept,
+    q,
+    cozinha,
+    categoria,
+    selRestricao,
+    sort,
+    filtersOpen,
+    recommendedCooks,
+    status,
+    data,
+    dataTerm,
+    webLinks,
+    webManualState,
+    webAutoHeld,
+    cooks,
+    cooksStatus,
+  ])
 
   return (
     <Container
@@ -759,7 +886,12 @@ export function SearchExperience({
               <>
                 {/* #457: "Receita da semana" — SÓ no repouso, ACIMA do feed. */}
                 {highlight}
-                <DiscoveryFeed initialItems={initialFeed} initialNextCursor={initialNextCursor} />
+                <DiscoveryFeed
+                  initialItems={initialFeed}
+                  initialNextCursor={initialNextCursor}
+                  kept={feedKept}
+                  onKeep={setFeedKept}
+                />
               </>
             ) : (
               <p className="text-muted">{dicaInicial}</p>
@@ -845,6 +977,7 @@ export function SearchExperience({
                       conviteTitulo={messages.minhasCriacoes.convidaEntrarTitulo}
                       conviteTexto={messages.minhasCriacoes.convidaEntrarTexto}
                       signInLabel={messages.nav.signIn}
+                      signUpLabel={messages.auth.criarConta}
                     />
                   )}
                   {/* Card "Buscar na web": SÓ com termo (`handleWebManual` early-returns sem `q` ⇒ na
@@ -862,6 +995,10 @@ export function SearchExperience({
                       nadaLabel={m.webManualNada}
                       signInHref={webSignInHref}
                       signInLabel={m.webEntrarBotao}
+                      signUpHref={webSignUpHref}
+                      signUpLabel={m.webCriarContaBotao}
+                      erroLabel={m.webManualErro}
+                      retryLabel={messages.system.retry}
                     />
                   )}
                 </div>
@@ -990,6 +1127,8 @@ export function SearchExperience({
               nadaLabel={m.webManualNada}
               signInHref={webSignInHref}
               signInLabel={m.webEntrarCta}
+              erroLabel={m.webManualErro}
+              retryLabel={messages.system.retry}
             />
           )}
           </div>
@@ -1084,14 +1223,18 @@ function WebManualCta({
   nadaLabel,
   signInHref,
   signInLabel,
+  erroLabel,
+  retryLabel,
 }: {
-  state: 'idle' | 'loading' | 'done'
+  state: WebManualState
   onSearch: () => void
   ctaLabel: string
   buscandoLabel: string
   nadaLabel: string
   signInHref: string | null
   signInLabel: string
+  erroLabel: string
+  retryLabel: string
 }) {
   if (signInHref !== null) {
     return (
@@ -1104,6 +1247,16 @@ function WebManualCta({
   }
   if (state === 'done') {
     return <p className="text-sm text-muted">{nadaLabel}</p>
+  }
+  if (state === 'error') {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <p className="text-sm text-fg">{erroLabel}</p>
+        <Button variant="secondary" type="button" onClick={onSearch}>
+          {retryLabel}
+        </Button>
+      </div>
+    )
   }
   const loading = state === 'loading'
   return (
@@ -1130,9 +1283,10 @@ function WebManualCta({
  * (gate `webLinks.length === 0`) e a `WebDiscoverySection` abaixo assume — então `done` aqui ⇒ voltou
  * vazio. É um `<div>` (não region/section) com título `<p>`: não aninha landmark/heading dentro da live
  * region (a11y, espelha o `GerarComIaCta`). O botão é gateado no PAI por `q.trim() !== ''`.
- * Visitante (`signInHref`): mesmo cartão, mas o botão vira o link "Entrar para buscar" (a web exige
- * conta), voltando a esta busca depois do login. Rótulo próprio, não `nav.signIn`: o convite do Gerar ao
- * lado já tem um "Entrar", e dois links homônimos com destinos diferentes confundem o leitor de tela.
+ * Visitante (`signInHref`/`signUpHref`): mesmo cartão, mas o botão vira os links "Criar conta para buscar"
+ * e "Entrar para buscar" (a web exige conta), voltando a esta busca depois. Rótulos próprios: o convite do
+ * Gerar ao lado já tem "Criar conta" e "Entrar", e dois links homônimos com destinos diferentes confundem o
+ * leitor de tela.
  */
 function BuscarNaWebCard({
   state,
@@ -1144,8 +1298,12 @@ function BuscarNaWebCard({
   nadaLabel,
   signInHref,
   signInLabel,
+  signUpHref,
+  signUpLabel,
+  erroLabel,
+  retryLabel,
 }: {
-  state: 'idle' | 'loading' | 'done'
+  state: WebManualState
   onSearch: () => void
   titulo: string
   texto: string
@@ -1154,6 +1312,10 @@ function BuscarNaWebCard({
   nadaLabel: string
   signInHref: string | null
   signInLabel: string
+  signUpHref: string | null
+  signUpLabel: string
+  erroLabel: string
+  retryLabel: string
 }) {
   const loading = state === 'loading'
   return (
@@ -1162,12 +1324,24 @@ function BuscarNaWebCard({
         <p className="font-display text-base font-semibold text-fg">{titulo}</p>
         <p className="mt-1 text-sm text-muted">{texto}</p>
       </div>
-      {signInHref !== null ? (
-        <Button variant="outline" asChild className="shrink-0">
-          <Link href={signInHref}>{signInLabel}</Link>
-        </Button>
+      {signInHref !== null && signUpHref !== null ? (
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
+          <Button variant="outline" asChild>
+            <Link href={signUpHref}>{signUpLabel}</Link>
+          </Button>
+          <Button variant="ghost" asChild>
+            <Link href={signInHref}>{signInLabel}</Link>
+          </Button>
+        </div>
       ) : state === 'done' ? (
         <p className="shrink-0 text-sm text-muted">{nadaLabel}</p>
+      ) : state === 'error' ? (
+        <div className="flex flex-col items-start gap-2 sm:shrink-0">
+          <p className="text-sm text-fg">{erroLabel}</p>
+          <Button variant="outline" type="button" onClick={onSearch}>
+            {retryLabel}
+          </Button>
+        </div>
       ) : (
         <Button
           variant="outline"
@@ -1211,6 +1385,7 @@ function GerarComIaCta({
   conviteTitulo,
   conviteTexto,
   signInLabel,
+  signUpLabel,
 }: {
   q: string
   authed: boolean
@@ -1221,6 +1396,7 @@ function GerarComIaCta({
   conviteTitulo: string
   conviteTexto: string
   signInLabel: string
+  signUpLabel: string
 }) {
   // Visitante (sessão resolvida e SEM usuário): convite de entrar. Otimista durante o pending.
   if (!authed && !sessionPending) {
@@ -1237,8 +1413,14 @@ function GerarComIaCta({
           {gerarLabel}
         </p>
         <p className="max-w-[60ch] text-sm text-muted">{conviteTexto}</p>
-        <div>
+        {/* #661: quem chegou agora não tem conta, então criar é a ação principal. */}
+        <div className="flex flex-wrap gap-2">
           <Button asChild>
+            <Link href={`/sign-up?returnTo=${encodeURIComponent(createFromSearchHref(q))}`}>
+              {signUpLabel}
+            </Link>
+          </Button>
+          <Button asChild variant="secondary">
             <Link href={`/sign-in?returnTo=${encodeURIComponent(createFromSearchHref(q))}`}>
               {signInLabel}
             </Link>

@@ -30,9 +30,13 @@ import { useSession } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import type { SearchResult } from '@/domain/recipe-search-read'
 import type { FeedResponse } from '@/domain/recipe-feed-read'
+import { useReturnBox } from '@/lib/use-return-box'
 import { RecipeResultItem, type BadgeLabels } from './recipe-result-item'
 
 type Status = 'loading' | 'idle' | 'error'
+
+/** O que a volta de uma receita encontra (N1). `signature` amarra ao idioma e à conta. */
+type Kept = { signature: string; items: SearchResult[]; nextCursor: string | null }
 
 export function FollowingFeed() {
   const { locale, messages } = useLocale()
@@ -44,19 +48,26 @@ export function FollowingFeed() {
   const returnTo = pathname ?? '/following'
   // Visitante só busca depois que a sessão resolveu E está logado (sem disparar um 401 inútil).
   const authed = !session.isPending && !session.error && !!session.data
+  const signature = `${locale}|${session.data?.user?.id ?? ''}`
 
-  const [items, setItems] = useState<SearchResult[]>([])
-  const [status, setStatus] = useState<Status>('loading')
+  const { saved, keep } = useReturnBox<{ list: Kept }>(`seguindo:${pathname}`)
+  // Lido uma vez, no mount: só vale se for o mesmo idioma e a mesma conta.
+  const [start] = useState(() => (saved.list?.signature === signature ? saved.list : null))
+  // Enquanto idioma e conta forem os da lista devolvida, a página 1 não é refeita.
+  const keptRef = useRef<string | null>(start ? start.signature : null)
+
+  const [items, setItems] = useState<SearchResult[]>(start?.items ?? [])
+  const [status, setStatus] = useState<Status>(start ? 'idle' : 'loading')
   const [loadingMore, setLoadingMore] = useState(false)
   const [loadMoreError, setLoadMoreError] = useState(false)
-  const [endReached, setEndReached] = useState(false)
+  const [endReached, setEndReached] = useState(start ? start.nextCursor === null : false)
   // #462: contador de RETRY da página 1 — bumpar re-dispara o effect de fetch (mesma superfície de
   // reset atômico do [locale, authed], sem duplicar a lógica de busca). A Busca já tem esse botão.
   const [reloadKey, setReloadKey] = useState(0)
 
   // Cursor da próxima página numa ref (lida pelo observer/loadMore SEM stale-closure). `null` ⇒ fim
   // OU página 1 ainda não carregada (o guard do loadMore trata os dois iguais: não pagina).
-  const cursorRef = useRef<string | null>(null)
+  const cursorRef = useRef<string | null>(start?.nextCursor ?? null)
   // UM abortRef compartilhado: página-1 e loadMore. Trocar locale/desmontar aborta o que estiver
   // em voo (incl. um loadMore stale do idioma antigo).
   const abortRef = useRef<AbortController | null>(null)
@@ -68,6 +79,9 @@ export function FollowingFeed() {
   // deferido (não-síncrono no corpo do effect) e limpeza da lista do locale anterior ANTES do refetch.
   useEffect(() => {
     if (!authed) return
+    // Antes de abortar ou zerar o cursor: a lista devolvida segue paginando de onde parou.
+    if (keptRef.current === signature && reloadKey === 0) return
+    keptRef.current = null
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
@@ -114,7 +128,14 @@ export function FollowingFeed() {
       clearTimeout(t)
       controller.abort()
     }
-  }, [locale, authed, reloadKey])
+  }, [locale, authed, reloadKey, signature])
+
+  useEffect(() => () => abortRef.current?.abort(), [])
+
+  // Guarda só a lista assentada (nunca o "carregando" nem um erro da página 1).
+  useEffect(() => {
+    if (status === 'idle' && authed) keep({ list: { signature, items, nextCursor: cursorRef.current } })
+  }, [keep, status, authed, signature, items])
 
   // Próxima página (append). Guard: nada se já carregando OU sem cursor (fim, ou página 1 ainda não
   // semeou). Aborta o in-flight anterior (compartilha o abortRef com a página 1).
@@ -153,8 +174,12 @@ export function FollowingFeed() {
   }, [loadingMore, locale])
 
   // Scroll infinito via IntersectionObserver. Guarda para jsdom (sem IO ⇒ só o botão).
+  // Depois de um erro NÃO observa (B2): cada falha com o sentinela na tela dispararia outra chamada.
+  // `hasSentinel` nas deps: o sentinela só existe depois da página 1, e sem isto o scroll infinito só
+  // começava depois do primeiro clique em "Carregar mais".
+  const hasSentinel = !endReached && items.length > 0
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return
+    if (typeof IntersectionObserver === 'undefined' || loadMoreError) return
     const el = sentinelRef.current
     if (el === null) return
     const obs = new IntersectionObserver((entries) => {
@@ -162,7 +187,7 @@ export function FollowingFeed() {
     })
     obs.observe(el)
     return () => obs.disconnect()
-  }, [loadMore])
+  }, [loadMore, loadMoreError, hasSentinel])
 
   // ── Guard de sessão (Visitante não tem feed Seguindo) ───────────────────────
   if (session.isPending) {
@@ -245,7 +270,7 @@ export function FollowingFeed() {
             disabled={loadingMore}
             aria-busy={loadingMore}
           >
-            {mf.carregarMais}
+            {loadMoreError ? messages.system.retry : mf.carregarMais}
           </Button>
         </div>
       )}

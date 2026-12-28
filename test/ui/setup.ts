@@ -39,3 +39,6 @@ elementProto.releasePointerCapture ??= () => {}
 beforeEach(() => {
   window.history.replaceState(null, '', '/')
 })
+
+// O jsdom não rola: `useReturnBox` chama `scrollTo` na volta (N1). Quem testa a rolagem espiona.
+window.scrollTo = () => {}

@@ -146,7 +146,7 @@ describe('DiscoveryFeed (#236) — feed seeded + paginação', () => {
     // Erro anunciado; o item seeded PERMANECE; o botão segue presente (não encalha).
     await screen.findByText(ptBR.system.error)
     expect(screen.getByText('Feijoada')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: MF.carregarMais })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: ptBR.system.retry })).toBeInTheDocument()
     expect(call).toBe(1)
   })
 
