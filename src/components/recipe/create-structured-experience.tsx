@@ -421,7 +421,8 @@ export function CreateStructuredExperience({
       </div>
     )
   }
-  if (session.error || !session.data) {
+  // Sem `session.data`: um erro passageiro do refetch com a sessão ainda na mão não troca os campos.
+  if (!session.data) {
     return (
       <div className="mx-auto flex max-w-sm flex-col gap-4">
         {!hideIntro && (

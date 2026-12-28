@@ -140,7 +140,8 @@ export function CreateConversaExperience({
   // 401 pré-stream → `dropped` (loop de "queda" enganoso). Espelha os outros 2 caminhos do MESMO
   // drawer (Estruturado/Prompt). CRÍTICO: usa `<p>` (NÃO `<h1>`) p/ preservar a invariante
   // "Conversa idle não tem `<h1>`" do drawer (o `SheetTitle` já é o `<h2>` do diálogo).
-  if (session.error || !session.data) {
+  // Sem `session.data`: um erro passageiro do refetch com a sessão ainda na mão não troca os campos.
+  if (!session.data) {
     return (
       <VisitorInvite message={m.precisaEntrar} returnTo={returnTo} />
     )

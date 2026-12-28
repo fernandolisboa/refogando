@@ -193,8 +193,10 @@ export function RecipeEditForm({
     ])
   const atual = rascunho(draftPublic)
   const [salvo, setSalvo] = useState(atual)
-  useReportFlag(atual !== salvo, onDirtyChange)
-  useReportFlag(saving || deleting, onBusyChange)
+  // Apagada, não há mais o que perder nem o que esperar: a saída para "Minhas criações" não é segurada.
+  const [apagada, setApagada] = useState(false)
+  useReportFlag(!apagada && atual !== salvo, onDirtyChange)
+  useReportFlag(!apagada && (saving || deleting), onBusyChange)
 
   function patchItem(index: number, patch: Partial<ItemDraft>) {
     setItens((prev) => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)))
@@ -449,6 +451,7 @@ export function RecipeEditForm({
         return
       }
       // Apagada: volta para "Minhas criações" (o detalhe desta receita some).
+      setApagada(true)
       router.push(`/${currentLocale}/me/recipes`)
       router.refresh()
     } catch {

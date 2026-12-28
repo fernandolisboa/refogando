@@ -414,7 +414,7 @@ describe('modal "Editar" — edição não salva', () => {
     expect(gaveta()).not.toBeNull()
   })
 
-  it('depois de salvar o conteúdo, a falha só da visibilidade não conta como texto a perder', async () => {
+  it('depois de salvar o conteúdo, só a visibilidade pendente ainda conta como mudança', async () => {
     const user = userEvent.setup()
     vi.stubGlobal(
       'fetch',
@@ -430,6 +430,10 @@ describe('modal "Editar" — edição não salva', () => {
     await screen.findByText(ptBR.visibilidade.erroVisibilidadeParcial)
 
     // Só a visibilidade segue pendente: ainda pergunta, porque a escolha se perderia.
+    await user.keyboard('{Escape}')
+    expect(pergunta()).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: X.continuar }))
+    // Desfeita a escolha, o conteúdo já salvo não conta como texto a perder.
     await user.click(screen.getByRole('checkbox', { name: new RegExp(ptBR.visibilidade.rascunhoTornarPublica) }))
     await user.keyboard('{Escape}')
     expect(pergunta()).toBeNull()

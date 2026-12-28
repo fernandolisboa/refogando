@@ -16,7 +16,8 @@ Achados B1, N5 (criar), A3, T1, T2 e T4 da revisão geral de 2026-12-28.
   guarda de sessão, agora tem.
 - A3: na `/create` o título da gaveta é o `<h1>`; fechada, a página tem título e botão para reabrir.
 - T1: o campo do nome na edição se chama "Título".
-- T2: "Handle", "Prompt aberto" e "destilar" saíram dos textos da interface (pt-BR e en-US, guia incluso).
+- T2: "Handle", "Prompt aberto" e "destilar" saíram dos textos da interface (pt-BR e en-US, guia incluso). A
+  política de privacidade ainda diz "(handle)": mexer nela pede versão nova.
 - T4: sem a introdução repetida no picker e no caminho "Descrever o prato".
 
 ## 2. O que ler primeiro
@@ -44,5 +45,7 @@ Trocar os `window.confirm` pelo `ConfirmDialog`: guarde o alvo em estado (`open=
 ## 5. Limites conhecidos
 
 - Voltar do navegador: onde não há Navigation API, ou num segundo "voltar" seguido sem outro toque na tela, a
-  navegação segue sem pergunta. Entre páginas carregadas por inteiro vale o aviso nativo.
+  navegação acontece; na gaveta do header a pergunta aparece em seguida (a troca de rota não a fecha com texto),
+  no modal "Editar" o texto se perde. Entre páginas carregadas por inteiro vale o aviso nativo.
+- `ConfirmDialog`: se a ação confirmada remove o botão que abriu o diálogo, o foco cai no `body`.
 
