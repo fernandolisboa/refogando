@@ -12,6 +12,7 @@
  * ANTES de emitir; `rel="noopener noreferrer"` + `target="_blank"` em todo link externo.
  */
 import Link from '@/components/locale-link'
+import { BackLink } from '@/components/back-link'
 import { safeHttpUrl } from '@/domain/links'
 import type { PublicProfile, ProfileFollowUser } from '@/domain/recipe-profile-read'
 import type { Messages } from '@/i18n/messages'
@@ -81,10 +82,8 @@ export function PublicProfileView({
 
   return (
     <article className="flex flex-col gap-8">
-      {/* Voltar (protótipo): primeiro elemento, muted; href estável "/". */}
-      <Link href="/" className="text-sm text-muted transition-colors hover:text-fg">
-        ← {mp.voltar}
-      </Link>
+      {/* Voltar (protótipo): primeiro elemento, muted; volta à tela de origem, "/" para quem chega de fora. */}
+      <BackLink label={mp.voltar} className="self-start" />
 
       {/* Header (protótipo): avatar + coluna com nome, @handle, bio e links juntos. */}
       <header className="flex flex-col items-start gap-5 sm:flex-row">

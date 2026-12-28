@@ -14,9 +14,9 @@
  *
  * Status HTTP (handoff 72): esta rota fica FORA do grupo `(com-carregamento)`, como `recipes/`, para o
  * `notFound()` sair como 404 de verdade (antes, 200 com a tela de "não encontrado"). Não pôr
- * Suspense/`loading.tsx` acima do `notFound()`. O `<Suspense>` abaixo fica depois da decisão.
+ * Suspense/`loading.tsx` acima do `notFound()`. O `<Activity>` abaixo fica depois da decisão.
  */
-import { Suspense } from 'react'
+import { Activity } from 'react'
 import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
 import { notFound } from 'next/navigation'
@@ -71,15 +71,15 @@ export default async function PublicProfilePage({
   if (profile === null) notFound()
   const messages = MESSAGES[locale]
 
-  // Suspense sem fallback, só como fronteira de hidratação (o mesmo papel do da página da receita):
-  // nada aqui dentro suspende, então o perfil sai inteiro no HTML, com o status já decidido acima.
+  // `Activity` só como fronteira de hidratação (o mesmo papel da página da receita): o perfil sai inteiro
+  // no HTML, no lugar, com o status já decidido acima.
   // Nada aqui dentro pode chamar `useSearchParams()`: sem o aviso do build, o corpo do perfil (público e
   // indexável) sumiria do HTML em silêncio (ver o comentário do `DetailChrome` da receita).
   return (
-    <Suspense>
+    <Activity>
       <Container as="main" size="reading" className="flex flex-col gap-8 py-8 sm:py-12">
         <PublicProfileView profile={profile} m={messages} locale={locale} />
       </Container>
-    </Suspense>
+    </Activity>
   )
 }

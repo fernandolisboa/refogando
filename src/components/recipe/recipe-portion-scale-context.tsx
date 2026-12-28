@@ -50,3 +50,11 @@ export function usePortionScale(): PortionScaleCtx {
   }
   return ctx
 }
+
+/**
+ * Rendimento da receita na linha do topo: acompanha o ajuste de porções. Sem o provider (prévias de
+ * criação), mostra o rendimento da própria receita.
+ */
+export function PortionYield({ original }: { original: number }) {
+  return <>{useContext(Ctx)?.porcoes ?? original}</>
+}

@@ -34,7 +34,7 @@
  * `onPointerDownOutside` do `SheetContent` chamam `preventDefault()` — o Escape/click-fora só
  * fecha o confirm (camada de cima), nunca o modal.
  */
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
 import {
@@ -58,10 +58,13 @@ export function RecipeEditModal({
   view,
   mode = 'own',
   locale,
+  trigger,
 }: {
   view: RecipeView
   mode?: 'own' | 'derive'
   locale?: string
+  /** Botão que abre o modal, no lugar do padrão (ex.: o "Editar" compacto do topo do detalhe). */
+  trigger?: ReactElement
 }) {
   const { messages } = useLocale()
   const m = messages.edicaoPropria
@@ -74,9 +77,11 @@ export function RecipeEditModal({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button type="button">
-          {isDerive ? messages.minhasCriacoes.criarMinhaVersao : messages.minhasCriacoes.editar}
-        </Button>
+        {trigger ?? (
+          <Button type="button">
+            {isDerive ? messages.minhasCriacoes.criarMinhaVersao : messages.minhasCriacoes.editar}
+          </Button>
+        )}
       </SheetTrigger>
       <SheetContent
         side="center"

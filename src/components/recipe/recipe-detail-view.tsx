@@ -16,10 +16,11 @@
  * Cores: só tokens já AA-verificados na #54.
  *
  * Ordem ESTILO INSTAGRAM (#161, topo→baixo): FOTO em destaque → título (+selo discreto
- * "tradução automática" guiado SÓ pela proveniência, via `view.autoTranslationSignal`) →
- * descrição → ingredientes → passos → notas → (metadados/restrições/tags) → crédito
- * "por <name>" MENOR ao FINAL. A foto e a legenda ficam em foco; o crédito fecha a leitura.
+ * "tradução automática" guiado SÓ pela proveniência, via `view.autoTranslationSignal`) com a linha de
+ * tempo/porções/dificuldade → descrição → ingredientes → passos → notas → (cozinha/categoria, restrições,
+ * tags) → crédito "por <name>" MENOR ao FINAL. A foto e a legenda ficam em foco; o crédito fecha a leitura.
  */
+import type { ReactNode } from 'react'
 import Link from '@/components/locale-link'
 import { classifySection, type SearchSection } from '@/domain/recipe'
 import type { RecipeView } from '@/domain/recipe-read'
@@ -33,7 +34,8 @@ import { RestrictionWarning } from './restriction-warning'
 import { StaleNoticeBanner } from './stale-notice-banner'
 import { RecipePortionScaler } from './recipe-portion-scaler'
 import { RecipeCookMode } from './recipe-cook-mode'
-import { imageSrcSetProps } from '@/domain/image-variants'
+import { PortionYield } from './recipe-portion-scale-context'
+import { imageSrcSetProps, thumbFromSrcSet } from '@/domain/image-variants'
 import { recipeStepAnchorId } from '@/domain/recipe-seo'
 import { resolveCategoriaLabel } from '@/domain/categoria-label'
 
@@ -44,6 +46,16 @@ import { resolveCategoriaLabel } from '@/domain/categoria-label'
  */
 const CHIP_BASE =
   'inline-flex items-center border border-border bg-surface px-2 py-0.5 text-xs font-medium text-muted'
+
+/** Um par rótulo/valor da linha compacta sob o título. */
+function KeyFact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-1.5">
+      <dt className="text-muted">{label}</dt>
+      <dd className="font-medium text-fg">{children}</dd>
+    </div>
+  )
+}
 
 /**
  * Nome de exibição da FONTE (#169, ADR-0019): o `source.name` (publisher legível) quando há; senão
@@ -146,12 +158,16 @@ export function RecipeDetailView({
   }
   const cookModeMessages = { detalhe: m.detalhe }
 
-  const hasScalars =
-    view.porcoes != null ||
-    view.dificuldade != null ||
-    view.tempoTotalMin != null ||
-    cozinhaLabel != null ||
-    categoriaLabel != null
+  // O que se quer saber antes de cozinhar vai sob o título; cozinha e categoria ficam ao fim.
+  const hasKeyFacts =
+    view.porcoes != null || view.dificuldade != null || view.tempoTotalMin != null
+  const hasScalars = cozinhaLabel != null || categoriaLabel != null
+
+  // Prévia da capa (só com derivados): o thumb de ~30 KB aparece como fundo da própria <img> enquanto a
+  // foto de 1280 px (~180 KB) baixa. Vai com um `<link rel="preload">` (o React o leva para o `<head>`):
+  // um fundo CSS só seria descoberto depois do CSS. O `preload()` do `react-dom` não serve aqui: chamado
+  // num Server Component ele só chega ao navegador no payload RSC, depois do JavaScript.
+  const heroPreview = view.imageUrl != null ? thumbFromSrcSet(view.imageSrcSet) : undefined
   const restricoes = view.facets.restricoes
   const tags = view.facets.tags
 
@@ -162,6 +178,9 @@ export function RecipeDetailView({
           #132: selo "✨ gerada por IA" sobreposto quando a imagem é ai_generated (honestidade). */}
       {view.imageUrl != null && (
         <div className="relative">
+          {heroPreview != null && (
+            <link rel="preload" as="image" href={heroPreview} fetchPriority="high" />
+          )}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             // Achado I (0077): `srcset` com os derivados WebP (a capa baixa o de ~1280 px, não o PNG
@@ -170,7 +189,13 @@ export function RecipeDetailView({
             src={view.imageUrl}
             alt={view.name}
             referrerPolicy="no-referrer"
-            className="aspect-video w-full rounded-lg border border-border object-cover"
+            fetchPriority="high"
+            style={
+              heroPreview != null
+                ? { backgroundImage: `url("${heroPreview.replace(/"/g, '%22')}")` }
+                : undefined
+            }
+            className="aspect-video w-full rounded-lg border border-border bg-cover bg-center object-cover"
           />
           {view.imageAiGenerated && (
             <span className="absolute left-2 top-2 rounded-full border border-border bg-surface/90 px-2 py-0.5 text-xs font-medium text-muted">
@@ -203,6 +228,28 @@ export function RecipeDetailView({
             <span className="text-xs font-medium text-muted">{m.busca.traducaoAutomatica}</span>
           )}
         </div>
+        {/* Tempo, porções e dificuldade numa linha compacta: cada par é omitido quando nulo. */}
+        {hasKeyFacts && (
+          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {/* Tempo de preparo (#261, ADR-0023): total quando presente; ativo adicional quando presente.
+                ativo-sozinho é impossível (CHECK do DB). formatDuracao → "1 h 30 min". */}
+            {view.tempoTotalMin != null && (
+              <KeyFact label={m.detalhe.tempoTotal}>{formatDuracao(view.tempoTotalMin)}</KeyFact>
+            )}
+            {view.tempoAtivoMin != null && (
+              <KeyFact label={m.detalhe.tempoAtivo}>{formatDuracao(view.tempoAtivoMin)}</KeyFact>
+            )}
+            {view.porcoes != null && (
+              <KeyFact label={m.detalhe.porcoes}>
+                <PortionYield original={view.porcoes} />
+              </KeyFact>
+            )}
+            {/* Faixa canônica 1–5 (vocabulary.ts): denominador fixo `/5` desambigua o inteiro cru. */}
+            {view.dificuldade != null && (
+              <KeyFact label={m.detalhe.dificuldade}>{view.dificuldade}/5</KeyFact>
+            )}
+          </dl>
+        )}
       </header>
 
       {/* #237 (aviso de catálogo AI-assistido, SEO #187): CORTESIA editorial OPCIONAL — frase discreta
@@ -293,39 +340,10 @@ export function RecipeDetailView({
         </section>
       )}
 
-      {/* Metadados escalares (porções/dificuldade/cozinha/categoria) → <dl>. Cada par é
-          omitido quando nulo (tela limpa). O <dl> inteiro some quando não há escalar.
+      {/* Cozinha e categoria → <dl>. Cada par é omitido quando nulo (tela limpa); o <dl> inteiro some sem nenhum.
           #161: METADADOS/restrições/tags ficam DEPOIS do conteúdo de leitura (foco na receita). */}
       {hasScalars && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm sm:grid-cols-[repeat(2,auto_1fr)] sm:gap-x-8">
-          {view.porcoes != null && (
-            <>
-              <dt className="font-medium text-muted">{m.detalhe.porcoes}</dt>
-              <dd className="text-fg">{view.porcoes}</dd>
-            </>
-          )}
-          {view.dificuldade != null && (
-            <>
-              <dt className="font-medium text-muted">{m.detalhe.dificuldade}</dt>
-              {/* Faixa canônica 1–5 (vocabulary.ts): denominador fixo `/5` desambigua o
-                  inteiro cru (não há rótulo por nível de dificuldade). */}
-              <dd className="text-fg">{view.dificuldade}/5</dd>
-            </>
-          )}
-          {/* Tempo de preparo (#261, ADR-0023): total quando presente; ativo adicional quando
-              presente. ativo-sozinho é impossível (CHECK do DB). formatDuracao → "1 h 30 min". */}
-          {view.tempoTotalMin != null && (
-            <>
-              <dt className="font-medium text-muted">{m.detalhe.tempoTotal}</dt>
-              <dd className="text-fg">{formatDuracao(view.tempoTotalMin)}</dd>
-            </>
-          )}
-          {view.tempoAtivoMin != null && (
-            <>
-              <dt className="font-medium text-muted">{m.detalhe.tempoAtivo}</dt>
-              <dd className="text-fg">{formatDuracao(view.tempoAtivoMin)}</dd>
-            </>
-          )}
           {cozinhaLabel != null && (
             <>
               <dt className="font-medium text-muted">{m.detalhe.cozinha}</dt>

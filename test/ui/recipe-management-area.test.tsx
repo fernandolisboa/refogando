@@ -49,6 +49,10 @@ function setSession(kind: 'logged-in' | 'anon' | 'pending') {
 import { LocaleProvider } from '@/i18n/provider'
 import { ptBR } from '@/i18n/messages/pt-BR'
 import { RecipeManagementArea } from '@/components/recipe/recipe-management-area'
+import {
+  RecipeOwnerEditButton,
+  RecipeOwnershipProvider,
+} from '@/components/recipe/recipe-ownership'
 
 const M = ptBR
 
@@ -95,12 +99,20 @@ function mockFetch(result: FetchResult) {
   return impl
 }
 
-function renderArea(view: RecipeView) {
-  return render(
+/** Como a página monta: o "Editar" no topo e a área ao fim, sob o mesmo provider de posse. */
+function tree(view: RecipeView) {
+  return (
     <LocaleProvider initialLocale="pt-BR">
-      <RecipeManagementArea view={view} locale="pt-BR" reviewImage={false} />
-    </LocaleProvider>,
+      <RecipeOwnershipProvider view={view} locale="pt-BR">
+        <RecipeOwnerEditButton />
+        <RecipeManagementArea view={view} locale="pt-BR" reviewImage={false} />
+      </RecipeOwnershipProvider>
+    </LocaleProvider>
   )
+}
+
+function renderArea(view: RecipeView) {
+  return render(tree(view))
 }
 
 beforeEach(() => setSession('logged-in'))
@@ -195,12 +207,43 @@ describe('RecipeManagementArea', () => {
 
     // A sessão "pisca" pra anônima (refetch on focus devolvendo null/erro) — a gestão NÃO pode sumir.
     setSession('anon')
-    rerender(
-      <LocaleProvider initialLocale="pt-BR">
-        <RecipeManagementArea view={publicView()} locale="pt-BR" reviewImage={false} />
-      </LocaleProvider>,
-    )
+    rerender(tree(publicView()))
     expect(screen.getByRole('button', { name: M.minhasCriacoes.editar })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: M.nav.signIn })).toBeNull()
+  })
+
+  it('o dono tem UM "Editar" só (o do topo), em qualquer dos caminhos', async () => {
+    mockFetch({ status: 200, body: ownerView() })
+    renderArea(publicView())
+    await screen.findByRole('button', { name: M.minhasCriacoes.editar })
+    expect(screen.getAllByRole('button', { name: M.minhasCriacoes.editar })).toHaveLength(1)
+  })
+
+  it('a página releu a receita (router.refresh): busca a view do dono de novo', async () => {
+    const fetchMock = mockFetch({ status: 200, body: ownerView() })
+    const { rerender } = renderArea(publicView())
+    await screen.findByRole('button', { name: M.minhasCriacoes.editar })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    rerender(tree(publicView({ name: 'Bolo editado' })))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  })
+
+  it('releitura que falha mantém a gestão do dono; 404 na releitura a derruba', async () => {
+    mockFetch({ status: 200, body: ownerView() })
+    const { rerender } = renderArea(publicView())
+    await screen.findByRole('button', { name: M.minhasCriacoes.editar })
+
+    const failed = mockFetch({ status: 503, body: {} })
+    rerender(tree(publicView({ name: 'Bolo 2' })))
+    await waitFor(() => expect(failed).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.getByRole('button', { name: M.minhasCriacoes.editar })).toBeInTheDocument()
+
+    mockFetch({ status: 404, body: {} })
+    rerender(tree(publicView({ name: 'Bolo 3' })))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: M.minhasCriacoes.editar })).toBeNull(),
+    )
   })
 })

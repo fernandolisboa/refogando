@@ -38,7 +38,16 @@ import { RecipeDiffView } from './recipe-diff-view'
 import { ClearAttributionButton } from './clear-attribution-button'
 import { RecipeReportButton } from './recipe-report-button'
 
-export function RecipeDetailActions({ view, locale }: { view: RecipeView; locale: string }) {
+export function RecipeDetailActions({
+  view,
+  locale,
+  showEdit = true,
+}: {
+  view: RecipeView
+  locale: string
+  /** `false` na página da receita: o "Editar" do dono fica no topo (`RecipeOwnerEditButton`). */
+  showEdit?: boolean
+}) {
   const { messages } = useLocale()
   const session = useSession()
   const authed = !session.isPending && !session.error && !!session.data
@@ -52,6 +61,8 @@ export function RecipeDetailActions({ view, locale }: { view: RecipeView; locale
     // por `classifySection`, que só separa catálogo de comunidade): catalog/user_edited NÃO são
     // regeneráveis (ADR-0013).
     const isAi = isAiOrigin(view.origin)
+    const hasContent = showEdit || view.derivedDiff || isAi || view.source
+    if (!hasContent) return null
     return (
       <div className="flex flex-col gap-6">
         {/* Diff da derivada (owner-gated pelo servidor: derivedDiff só chega pro dono). */}
@@ -60,9 +71,11 @@ export function RecipeDetailActions({ view, locale }: { view: RecipeView; locale
         )}
         {/* #192/ADR-0021: editar a própria Receita é IN-PLACE num MODAL centrado (a tela de
             detalhe é só-leitura), não mais um form inline. O Apagar acompanha dentro do modal. */}
-        <div>
-          <RecipeEditModal view={view} />
-        </div>
+        {showEdit && (
+          <div>
+            <RecipeEditModal view={view} />
+          </div>
+        )}
         {isAi && <LineageVersionControls recipeId={view.id} />}
         {/* #272 (LGPD): só aparece p/ importada da web com nome de fonte humano (self-gating). */}
         <ClearAttributionButton view={view} />

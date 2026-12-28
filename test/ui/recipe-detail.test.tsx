@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
@@ -467,12 +467,14 @@ describe('RecipeDetailView (#57)', () => {
     // Escala a receita 1 de 4→8 porções (dobra).
     const aumentar = screen.getByRole('button', { name: M.detalhe.porcoesAumentar })
     for (let i = 0; i < 4; i++) await user.click(aumentar)
-    expect(screen.getByText('8')).toBeInTheDocument()
+    // A linha do topo e o contador do escalador mostram o MESMO número.
+    expect(screen.getAllByText('8').length).toBeGreaterThan(0)
+    expect(document.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('Porções: 8')
 
     // Nav in-place pra OUTRA receita (id diferente, porcoes=6): sem `key={view.id}` NO PROVIDER
     // (produção: `DetailChrome`) o estado sobreviveria (mesma identidade React) e mostraria "8"
     // (ou escalaria pelo fator errado) em vez do "6" original da nova receita. Escopado ao
-    // contador `aria-live` (o `<dd>` do fato estático "Porções" TAMBÉM mostra "6" — ambíguo pra um
+    // contador `aria-live` (o `<dd>` de "Porções" na linha do topo TAMBÉM mostra "6" — ambíguo pra um
     // `getByText` sem escopo).
     const v2 = baseView({ id: 'r-2', porcoes: 6 })
     rerender(withScale(v2, <RecipeDetailView view={v2} m={M} locale="pt-BR" />))
@@ -539,5 +541,46 @@ describe('RecipeDetailView — âncoras dos passos (ADR-0060)', () => {
     expect(screen.getByText('Cozinhe').closest('li')).toHaveAttribute('id', 'passo-2')
     rerender(withScale(view, <RecipeDetailView view={view} m={M} locale="pt-BR" />))
     expect(screen.getByText('Refogue').closest('li')).not.toHaveAttribute('id')
+  })
+})
+
+describe('RecipeDetailView — linha de tempo/porções/dificuldade e capa', () => {
+  const thumb = 'https://abc.public.blob.vercel-storage.com/recipes/w400/t.webp'
+  const detail = 'https://abc.public.blob.vercel-storage.com/recipes/w1280/d.webp'
+
+  it('tempo, porções e dificuldade vêm sob o título, antes da descrição e dos ingredientes', () => {
+    renderView(baseView({ tempoTotalMin: 45 }))
+    const titulo = screen.getByRole('heading', { level: 1 })
+    const descricao = screen.getByRole('heading', { name: M.detalhe.descricao })
+    for (const rotulo of [M.detalhe.tempoTotal, M.detalhe.dificuldade]) {
+      const el = screen.getByText(rotulo)
+      expect(titulo.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(el.compareDocumentPosition(descricao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+    const cozinha = screen.getByText(M.detalhe.cozinha)
+    expect(descricao.compareDocumentPosition(cozinha) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('o ajuste de porções tem rótulo visível e o topo acompanha o número', async () => {
+    const user = userEvent.setup()
+    renderView(baseView({ porcoes: 4 }))
+    const grupo = screen.getByRole('group', { name: M.detalhe.porcoes })
+    await user.click(within(grupo).getByRole('button', { name: M.detalhe.porcoesAumentar }))
+    // Linha do topo + rótulo do grupo + prefixo lido pelo leitor de tela.
+    const dt = screen.getAllByText(M.detalhe.porcoes).find((el) => el.tagName === 'DT')!
+    expect(dt.nextElementSibling?.textContent).toBe('5')
+  })
+
+  it('capa: prioridade alta e, com derivados, o thumb como prévia', () => {
+    renderView(baseView({ imageUrl: thumb, imageSrcSet: `${thumb} 400w, ${detail} 1280w` }))
+    const img = screen.getByRole('img', { name: baseView().name })
+    expect(img.getAttribute('fetchpriority')).toBe('high')
+    expect(img.style.backgroundImage).toBe(`url("${thumb}")`)
+    expect(img.getAttribute('srcset')).toBe(`${detail} 1280w`)
+  })
+
+  it('capa sem derivados: sem prévia', () => {
+    renderView(baseView({ imageUrl: detail }))
+    expect(screen.getByRole('img', { name: baseView().name }).style.backgroundImage).toBe('')
   })
 })
