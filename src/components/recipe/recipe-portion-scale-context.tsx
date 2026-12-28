@@ -34,6 +34,13 @@ export function PortionScaleProvider({
   children: ReactNode
 }) {
   const [porcoes, setPorcoes] = useState(originalPorcoes)
+  // Salvar um rendimento novo relê a página com este provider montado: o ajuste volta ao novo original,
+  // senão o topo seguiria no número antigo e os ingredientes sairiam escalados.
+  const [base, setBase] = useState(originalPorcoes)
+  if (base !== originalPorcoes) {
+    setBase(originalPorcoes)
+    setPorcoes(originalPorcoes)
+  }
   const factor = porcoes / originalPorcoes
   return <Ctx.Provider value={{ porcoes, factor, setPorcoes }}>{children}</Ctx.Provider>
 }
@@ -49,4 +56,12 @@ export function usePortionScale(): PortionScaleCtx {
     return { porcoes: 1, factor: 1, setPorcoes: () => {} }
   }
   return ctx
+}
+
+/**
+ * Rendimento da receita na linha do topo: acompanha o ajuste de porções. Fora do provider
+ * (defensivo), mostra o rendimento da própria receita.
+ */
+export function PortionYield({ original }: { original: number }) {
+  return <>{useContext(Ctx)?.porcoes ?? original}</>
 }

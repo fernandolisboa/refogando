@@ -24,23 +24,33 @@ import type { SearchResult } from '@/domain/recipe-search-read'
 import type { FeedResponse } from '@/domain/recipe-feed-read'
 import { RecipeResultItem, type BadgeLabels } from './recipe-result-item'
 
+/** O que já foi carregado, para o pai devolver depois de um voltar ou de limpar a busca. */
+export type FeedKeep = { items: SearchResult[]; nextCursor: string | null }
+
 export function DiscoveryFeed({
   initialItems,
   initialNextCursor,
+  kept = null,
+  onKeep,
 }: {
   /** 1ª página JÁ renderizada no SSR (pool público anônimo). O cliente NÃO a re-busca. */
   initialItems: SearchResult[]
   /** Cursor da 2ª página (null = a 1ª já é o fim). Vem do mesmo `buildFeedResponse` do SSR. */
   initialNextCursor: string | null
+  /** O que o pai guardou de antes: se vier, o feed nasce dele em vez da 1ª página. */
+  kept?: FeedKeep | null
+  /** Avisa o pai do que está carregado. */
+  onKeep?: (feed: FeedKeep) => void
 }) {
   const { locale, messages } = useLocale()
   const m = messages.busca
   const mf = messages.feed
 
-  const [items, setItems] = useState<SearchResult[]>(initialItems)
+  const [start] = useState<FeedKeep>(() => kept ?? { items: initialItems, nextCursor: initialNextCursor })
+  const [items, setItems] = useState<SearchResult[]>(start.items)
   const [loadingMore, setLoadingMore] = useState(false)
   const [loadMoreError, setLoadMoreError] = useState(false)
-  const [endReached, setEndReached] = useState(initialNextCursor === null)
+  const [endReached, setEndReached] = useState(start.nextCursor === null)
 
   // Fim do feed: leva a pessoa à caixa de busca do header (`HomeSearchBar`, id `search-q`). O `focus()`
   // rola até ela; sem a caixa montada (teste que monta só o feed), não faz nada.
@@ -50,7 +60,7 @@ export function DiscoveryFeed({
   }, [])
 
   // Próximo cursor numa ref: o observer/loadMore o leem SEM stale-closure. Seedado com o do SSR.
-  const cursorRef = useRef<string | null>(initialNextCursor)
+  const cursorRef = useRef<string | null>(start.nextCursor)
   const abortRef = useRef<AbortController | null>(null)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
 
@@ -101,9 +111,15 @@ export function DiscoveryFeed({
 
   useEffect(() => () => abortRef.current?.abort(), [])
 
-  // Scroll infinito via IntersectionObserver. Guarda para jsdom (sem IO ⇒ só o botão).
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return
+    onKeep?.({ items, nextCursor: cursorRef.current })
+  }, [items, onKeep])
+
+  // Scroll infinito via IntersectionObserver. Guarda para jsdom (sem IO ⇒ só o botão).
+  // Depois de um erro NÃO observa: o sentinela segue na tela e cada falha dispararia outra chamada.
+  // Quem tenta de novo é a pessoa, pelo botão.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined' || loadMoreError) return
     const el = sentinelRef.current
     if (el === null) return
     const obs = new IntersectionObserver((entries) => {
@@ -111,7 +127,7 @@ export function DiscoveryFeed({
     })
     obs.observe(el)
     return () => obs.disconnect()
-  }, [loadMore])
+  }, [loadMore, loadMoreError])
 
   const hasMore = !endReached
   const isEmpty = endReached && items.length === 0
@@ -165,7 +181,7 @@ export function DiscoveryFeed({
             disabled={loadingMore}
             aria-busy={loadingMore}
           >
-            {mf.carregarMais}
+            {loadMoreError ? messages.system.retry : mf.carregarMais}
           </Button>
         </div>
       )}

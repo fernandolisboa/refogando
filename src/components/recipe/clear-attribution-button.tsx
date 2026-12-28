@@ -18,16 +18,18 @@ import type { RecipeView } from '@/domain/recipe-read'
 
 type State = 'idle' | 'confirming' | 'loading' | 'error'
 
+/** Só importada COM nome humano (≠ host). Espelha o gate do servidor: senão o botão seria um no-op. */
+export function canClearAttribution(view: RecipeView): boolean {
+  return view.origin === 'web_imported' && !sourceNameIsHost(view.source?.name, view.source?.url)
+}
+
 export function ClearAttributionButton({ view }: { view: RecipeView }) {
   const { messages } = useLocale()
   const m = messages.detalhe
   const router = useRouter()
   const [state, setState] = useState<State>('idle')
 
-  // Só p/ importada COM nome humano (≠ host). Espelha o gate do servidor: senão o botão seria um no-op.
-  if (view.origin !== 'web_imported' || sourceNameIsHost(view.source?.name, view.source?.url)) {
-    return null
-  }
+  if (!canClearAttribution(view)) return null
 
   async function remover() {
     setState('loading')

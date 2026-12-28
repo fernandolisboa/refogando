@@ -35,14 +35,14 @@
  * Status HTTP: esta rota fica FORA do grupo `(com-carregamento)` (sem `loading.tsx` acima dela), então
  * nada é enviado antes de o render decidir o desfecho. O 308 sai como 308 com `Location`, e o
  * `notFound()` como 404 de verdade. Não pôr Suspense/`loading.tsx` acima das chamadas de
- * `permanentRedirect`/`notFound` abaixo: o status voltaria a ser 200. O `<Suspense>` dentro do
- * `DetailChrome` fica abaixo da decisão (ver o comentário lá).
+ * `permanentRedirect`/`notFound` abaixo: o status voltaria a ser 200. Dentro do `DetailChrome` há um
+ * `<Activity>`, não um `<Suspense>` (ver o comentário lá).
  */
-import { cache, Suspense } from 'react'
+import { Activity, cache } from 'react'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { notFound, permanentRedirect } from 'next/navigation'
-import Link from '@/components/locale-link'
+import { BackLink } from '@/components/back-link'
 import { Container } from '@/components/container'
 import { RecipeDetailView } from '@/components/recipe/recipe-detail-view'
 import { RecipeEngagementControls } from '@/components/recipe/recipe-engagement-controls'
@@ -55,6 +55,10 @@ import {
   type ReviewViewSerialized,
 } from '@/components/recipe/recipe-review-section'
 import { RecipeManagementArea } from '@/components/recipe/recipe-management-area'
+import {
+  RecipeOwnerEditButton,
+  RecipeOwnershipProvider,
+} from '@/components/recipe/recipe-ownership'
 import { RecipeSimilarRail } from '@/components/recipe/recipe-similar-rail'
 import type { RecipeView } from '@/domain/recipe-read'
 import { resolveRecipeView } from '@/domain/recipe-read'
@@ -397,7 +401,8 @@ async function loadSimilarForDetail(recipeId: string, locale: string): Promise<S
 /**
  * Chrome compartilhada do detalhe — a MESMA tela só-leitura para o caminho público e o do dono. Os
  * controles de gestão (status/imagem) já são gateados por `view.canManage` (presente SÓ pro dono,
- * AUSENTE no caminho público): a vista pública nunca os renderiza. `RecipeEngagementControls`
+ * AUSENTE no caminho público): o HTML público sai sem eles (o dono
+ * os recebe no client, via `RecipeOwnershipProvider`). `RecipeEngagementControls`
  * gateia por `reviews != null` (sinal de pool) OU `view.canManage` (dono monta pra Salvar a própria,
  * inclusive privada); `RecipeDetailActions` (client) resolve a afordância dono/não-dono/visitante
  * pela sessão do cliente.
@@ -439,15 +444,15 @@ function DetailChrome({
   const cozinhaLabel = resolveCozinhaLabel(cozinhaVocab, view.facets.cozinha, {
     unknownAsAbsent: true,
   })
-  // Suspense SEM fallback, só como fronteira de hidratação: nada aqui dentro suspende (as leituras
-  // já rodaram na página), então o conteúdo sai inteiro no HTML, com o status já decidido pela
-  // página. Se a hidratação desta árvore divergir do HTML, o React refaz só ela no client, e não o
-  // documento inteiro (o que recriaria o `<html>` com o tema padrão). Antes era o Suspense do
-  // `loading.tsx` que fazia esse papel.
-  // Nada aqui dentro pode chamar `useSearchParams()`: com este Suspense, o build não acusa mais o
-  // bailout, e o corpo da receita sumiria do HTML em silêncio (renderizado só no client, ruim para SEO).
+  // `Activity` sempre visível, só como fronteira de hidratação: se a hidratação desta árvore divergir do
+  // HTML, o React refaz só ela no client, e não o documento inteiro (o que recriaria o `<html>` com o tema
+  // padrão). Não é um `<Suspense>`: o React manda o conteúdo de um Suspense grande (> ~12 KB) escondido
+  // no fim do HTML e o revela por script, então o rodapé era pintado antes da receita (CLS 0,16) e a foto
+  // esperava a revelação. O `Activity` sai no lugar, com o status já decidido pela página.
+  // Nada aqui dentro pode chamar `useSearchParams()` sem um Suspense próprio.
   return (
-    <Suspense>
+    <Activity>
+    <RecipeOwnershipProvider key={`${view.id}:${locale}`} view={view} locale={locale}>
     <Container as="main" size="reading" className="flex flex-col gap-8 py-8 sm:py-12">
       {/* JSON-LD Recipe (#234): só no caminho público. `dangerouslySetInnerHTML` é a forma idiomática
           de embutir JSON-LD; a string já vem com `<`→`<` (anti-XSS de `</script>`). */}
@@ -464,9 +469,9 @@ function DetailChrome({
           de leitura passada como `children` continua renderizando no servidor (padrão idiomático
           do Next: Server Component como filho de Client Component). */}
       <PortionScaleProvider key={view.id} originalPorcoes={view.porcoes ?? 1}>
-        {/* Topo: "Voltar" (muted, href estável "/" — a home É a busca) à ESQUERDA e, à DIREITA, o
-            botão compartilhar (#453) + o bookmark de SALVAR, acima da foto. `justify-between` dá
-            ao link a largura do conteúdo (antes ele esticava a coluna toda por ser flex-item).
+        {/* Topo: "Voltar" (muted; volta à tela de origem, "/" para quem chegou de fora) à ESQUERDA e, à
+            DIREITA, o "Editar" do dono, o botão compartilhar (#453) e o bookmark de SALVAR, acima da foto.
+            `justify-between` dá ao link a largura do conteúdo. `h-9` no link o alinha com os ícones.
             Compartilhar (#453) monta SEMPRE — funciona pro Visitante anônimo também
             (CONTEXT.md:168), NUNCA gateado por pool/sessão (ao contrário do bookmark). O bookmark
             (#62/#362) monta quando a Receita está no POOL (`reviews != null` — o MESMO sinal de
@@ -475,10 +480,9 @@ function DetailChrome({
             PRECISA do Salvar (AC6). No caminho público `viewerSaved` chega ausente (anônimo,
             resolvido no cliente). */}
         <div className="flex items-start justify-between gap-4">
-          <Link href="/" className="inline-flex min-h-6 items-center text-sm text-muted transition-colors hover:text-fg">
-            ← {messages.detalhe.voltar}
-          </Link>
+          <BackLink label={messages.detalhe.voltar} className="h-9" />
           <div className="flex items-start gap-1">
+            <RecipeOwnerEditButton />
             <RecipeShareButton view={view} />
             {(reviews != null || view.canManage) && (
               <>
@@ -524,24 +528,17 @@ function DetailChrome({
           canManage={view.canManage ?? false}
         />
       )}
-      {/* Gestão + afordâncias (#195/#130/#222/#61) num ÚNICO island client. No caminho do DONO/dinâmico
-          (`view.canManage`) renderiza a gestão direto; no caminho PÚBLICO/cacheável resolve a posse NO
-          CLIENTE (`useSession` + fetch da view do dono) — assim o DONO vendo a PRÓPRIA receita pública
-          pela URL canônica vê Editar/status/imagem em vez de "Criar minha versão", sem quebrar a
-          cacheabilidade (nada de cookie no servidor público). `key` inclui id E locale: remonta por
-          receita (não carrega a view do dono anterior numa nav detalhe→detalhe in-place) E por idioma
-          (a view do dono buscada é localizada — troca de locale in-place busca de novo, sem stale). */}
-      <RecipeManagementArea
-        key={`${view.id}:${locale}`}
-        view={view}
-        locale={locale}
-        reviewImage={reviewImage}
-      />
+      {/* Gestão + afordâncias (#195/#130/#222/#61). A posse vem do `RecipeOwnershipProvider` acima: no
+          caminho do DONO/dinâmico (`view.canManage`) já vem do servidor; no PÚBLICO/cacheável é resolvida
+          NO CLIENTE — o DONO vendo a PRÓPRIA receita pública pela URL canônica vê Editar/status/imagem em
+          vez de "Criar minha versão", sem quebrar a cacheabilidade. */}
+      <RecipeManagementArea view={view} locale={locale} reviewImage={reviewImage} />
       {/* #454: trilho "Receitas semelhantes" ao FIM do detalhe (server-rendered, cacheável — não
           toca cookie/sessão nem chama IA). Omite-se sozinho (retorna `null`) quando `similar` vem
           vazio (sem embedding próprio / nenhum vizinho elegível). */}
       <RecipeSimilarRail results={similar} locale={locale} m={messages} />
     </Container>
-    </Suspense>
+    </RecipeOwnershipProvider>
+    </Activity>
   )
 }

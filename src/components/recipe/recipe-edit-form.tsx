@@ -36,6 +36,7 @@ import { recipeDetailPath } from '@/domain/recipe-detail-route'
 import { readDeriveLimit } from '@/lib/countdown'
 import { formatQuantityInput, parseQuantityInput } from '@/domain/quantity-format'
 import type { RecipeView } from '@/domain/recipe-read'
+import { forgetReturnBoxes } from '@/lib/use-return-box'
 import { NativeSelect } from '@/components/ui/native-select'
 
 /** Rascunho de UM ingrediente no formulário (espelha o create estruturado, sem força). */
@@ -299,6 +300,7 @@ export function RecipeEditForm({
           recipeId: string
           imageReviewSuggested?: boolean
         }
+        forgetReturnBoxes() // a cópia nova tem que aparecer em "Minhas"
         const q = data.imageReviewSuggested ? '?reviewImage=1' : ''
         // #231 (ADR-0020): a derivada nasce privada e o /derive não devolve slug — navega pro fallback
         // canônico por UUID `/{locale}/recipes/<uuid>` (que 308a pro slug). Nunca link nu sem locale.
@@ -353,6 +355,7 @@ export function RecipeEditForm({
           setErrorKey('save')
           return
         }
+        forgetReturnBoxes()
         setDialog('none')
         onSaved?.()
         return
@@ -370,6 +373,7 @@ export function RecipeEditForm({
         return
       }
       const data = (await res.json().catch(() => ({}))) as { imageReviewSuggested?: boolean }
+      forgetReturnBoxes() // listas guardadas mostrariam o texto e a visibilidade antigos
       // O conteúdo está salvo: se a visibilidade falhar abaixo, só ela segue pendente.
       setSalvo(rascunho(initialPublic))
 
@@ -451,6 +455,7 @@ export function RecipeEditForm({
         return
       }
       // Apagada: volta para "Minhas criações" (o detalhe desta receita some).
+      forgetReturnBoxes()
       setApagada(true)
       router.push(`/${currentLocale}/me/recipes`)
       router.refresh()

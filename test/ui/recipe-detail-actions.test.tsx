@@ -8,8 +8,7 @@ import type { RecipeView } from '@/domain/recipe-read'
 /**
  * Teste jsdom das afordâncias do detalhe (#61) APÓS a #192/ADR-0021: a edição IN-PLACE vira um
  * MODAL centrado (o detalhe é SÓ-LEITURA — sem form de edição inline). Para o DONO, o bloco de
- * gestão mostra o GATILHO "Editar" (botão), NÃO os campos do form (eles só aparecem quando o
- * modal abre). `useSession`/`next/navigation`/`next/link` mockados (sem AppRouter/Better Auth).
+ * gestão NÃO mostra os campos do form (o "Editar" fica no topo da página). `useSession`/`next/navigation`/`next/link` mockados (sem AppRouter/Better Auth).
  */
 
 const refresh = vi.fn()
@@ -82,7 +81,7 @@ afterEach(() => {
 })
 
 describe('RecipeDetailActions após #192 (detalhe só-leitura)', () => {
-  it('dono: mostra o GATILHO "Editar" mas NÃO o form de edição inline (campos só aparecem no modal)', () => {
+  it('dono: sem "Editar" aqui (fica no topo da página) e sem form de edição inline', () => {
     sessionState = {
       data: { user: { id: 'u-1' } },
       error: null,
@@ -92,8 +91,7 @@ describe('RecipeDetailActions após #192 (detalhe só-leitura)', () => {
     }
     renderActions(ownerView())
 
-    // O botão "Editar" (gatilho do modal) está presente.
-    expect(screen.getByRole('button', { name: ptBR.minhasCriacoes.editar })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: ptBR.minhasCriacoes.editar })).not.toBeInTheDocument()
 
     // Nenhum dialog/modal montado de saída (fechado por padrão).
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
