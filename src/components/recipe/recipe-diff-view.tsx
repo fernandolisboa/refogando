@@ -54,7 +54,7 @@ export function RecipeDiffView({
   // Linhas de campo textual alteradas (titulo/descricao) — só as presentes.
   const camposAlterados: Array<{ rotulo: string; texto: string }> = []
   if (campos.titulo) {
-    camposAlterados.push({ rotulo: messages.criar.titulo, texto: dePara(campos.titulo.de, campos.titulo.para) })
+    camposAlterados.push({ rotulo: messages.edicaoPropria.campoTitulo, texto: dePara(campos.titulo.de, campos.titulo.para) })
   }
   if (campos.descricao) {
     camposAlterados.push({

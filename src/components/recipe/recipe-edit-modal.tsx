@@ -27,15 +27,13 @@
  * duplicado). O Radix desmonta o `SheetContent` ao fechar, então o form re-prefila da `view`
  * (já atualizada pelo `router.refresh`) a cada reabrir — sem rascunho velho preso.
  *
- * #197 (fix da regressão de perda-de-dados): o diálogo de confirmação INTERNO do form (apagar /
- * editar pública) empilha SOBRE este Sheet. O Radix escuta o Escape em CAPTURE no document e
- * fecharia o Sheet inteiro (descartando o rascunho) ANTES do handler do confirm. Por isso o form
- * sinaliza `onConfirmOpenChange`; enquanto o confirm está aberto, `onEscapeKeyDown` e
- * `onPointerDownOutside` do `SheetContent` chamam `preventDefault()` — o Escape/click-fora só
- * fecha o confirm (camada de cima), nunca o modal.
+ * EDIÇÃO NÃO SALVA (ADR-0067): com algo mudado, Escape, X, clique fora, Cancelar e o voltar do navegador
+ * pedem confirmação antes de descartar. Os diálogos do form (apagar / editar pública) e o de descarte
+ * empilham sobre este Sheet: o Escape fecha só o de cima.
  */
 import { useState } from 'react'
 import { useLocale } from '@/i18n/provider'
+import { useDiscardGuard } from '@/components/discard-guard'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -67,42 +65,38 @@ export function RecipeEditModal({
   const m = messages.edicaoPropria
   const isDerive = mode === 'derive'
   const [open, setOpen] = useState(false)
-  // #197: enquanto o confirm interno do form está aberto, o Sheet IGNORA o Escape/click-fora
-  // (o confirm — camada de cima — os consome), pra não fechar o modal e perder o rascunho.
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const guard = useDiscardGuard({ dirty: open && dirty, busy: open && busy, onDiscard: () => setOpen(false) })
+  const fechar = () => guard.request(() => setOpen(false))
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button type="button">
-          {isDerive ? messages.minhasCriacoes.criarMinhaVersao : messages.minhasCriacoes.editar}
-        </Button>
-      </SheetTrigger>
-      <SheetContent
-        side="center"
-        closeLabel={m.modalFechar}
-        onEscapeKeyDown={(e) => {
-          if (confirmOpen) e.preventDefault()
-        }}
-        onPointerDownOutside={(e) => {
-          if (confirmOpen) e.preventDefault()
-        }}
-      >
-        <SheetHeader>
-          <SheetTitle>{isDerive ? m.modalDerivarTitulo : m.modalTitulo}</SheetTitle>
-          <SheetDescription>
-            {isDerive ? m.modalDerivarDescricao : m.modalDescricao}
-          </SheetDescription>
-        </SheetHeader>
-        <RecipeEditForm
-          view={view}
-          mode={mode}
-          locale={locale}
-          onSaved={() => setOpen(false)}
-          onCancel={() => setOpen(false)}
-          onConfirmOpenChange={setConfirmOpen}
-        />
-      </SheetContent>
-    </Sheet>
+    <>
+      <Sheet open={open} onOpenChange={(next) => (next ? setOpen(true) : fechar())}>
+        <SheetTrigger asChild>
+          <Button type="button">
+            {isDerive ? messages.minhasCriacoes.criarMinhaVersao : messages.minhasCriacoes.editar}
+          </Button>
+        </SheetTrigger>
+        <SheetContent side="center" closeLabel={m.modalFechar}>
+          <SheetHeader>
+            <SheetTitle>{isDerive ? m.modalDerivarTitulo : m.modalTitulo}</SheetTitle>
+            <SheetDescription>
+              {isDerive ? m.modalDerivarDescricao : m.modalDescricao}
+            </SheetDescription>
+          </SheetHeader>
+          <RecipeEditForm
+            view={view}
+            mode={mode}
+            locale={locale}
+            onSaved={() => setOpen(false)}
+            onCancel={fechar}
+            onDirtyChange={setDirty}
+            onBusyChange={setBusy}
+          />
+        </SheetContent>
+      </Sheet>
+      {guard.dialog}
+    </>
   )
 }

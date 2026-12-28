@@ -330,7 +330,7 @@ export const enUS: Messages = {
     titulo: 'Discover cooks',
     subtitulo: 'Find cooks to follow.',
     buscarLabel: 'Search cooks',
-    buscarPlaceholder: 'Name or @handle',
+    buscarPlaceholder: 'Name or @username',
     cozinhaLabel: 'Cuisine',
     vazioBusca: 'No cooks found.',
     vazioLista: 'No cooks to show yet.',
@@ -636,7 +636,7 @@ export const enUS: Messages = {
     descricaoPromptAberto: 'Describe the recipe you want and the AI generates it for you.',
     modoLegenda: 'Creation mode',
     modoEstruturado: 'Structured',
-    modoPromptAberto: 'Open prompt',
+    modoPromptAberto: 'Describe the dish',
     textareaLabel: 'Your recipe idea',
     textareaPlaceholder:
       'e.g. a quick vegan chickpea curry, no chili, for 4 people.',
@@ -732,24 +732,22 @@ export const enUS: Messages = {
     descricaoAcessivel: 'Create a recipe with the help of AI.',
     // Per-step dialog title (becomes the SheetTitle / drawer accessible name).
     tituloPicker: 'How do you want to create?',
-    tituloPrompt: 'Open prompt',
+    tituloPrompt: 'Describe the dish',
     tituloEstruturado: 'Structured form',
     tituloConversa: 'Chat',
     // Method picker (3 cards).
-    pickerIntro:
-      'How do you want to get to your recipe? You can build it by fields, describe it all at once, or chat.',
     metodoEstruturadoTitulo: 'Structured form',
     metodoEstruturadoDesc:
       'Build it by fields — ingredients, cuisine, restrictions. The AI fills in the rest.',
-    metodoPromptTitulo: 'Open prompt',
-    metodoPromptDesc: 'Describe the dish all at once and generate it right away. No back and forth.',
+    metodoPromptTitulo: 'Describe the dish',
+    metodoPromptDesc: 'Say what you want to eat, in your own words. No back and forth.',
     metodoConversaTitulo: 'Chat',
     metodoConversaDesc: 'Chat with the AI until the recipe is just the way you want.',
     // Chat path (#194) — multi-turn chat + "Distill recipe" inside the drawer. The rest of the
     // labels (bubbles, send, result/error/drop, View recipe) REUSE `conversa.*`.
     conversaIntro:
-      'Chat your way to the recipe. Whenever you like, ask to distill everything into a finished recipe.',
-    destilarReceita: 'Distill recipe',
+      'Chat your way to the recipe. Whenever you like, ask for the finished recipe.',
+    destilarReceita: 'Write the recipe',
     // Placeholder for the old not-yet-shipped path (kept for compat). The Structured form is now
     // the real wizard (#193) and Chat is now functional (#194).
     emBreve: 'Coming soon',
@@ -811,7 +809,7 @@ export const enUS: Messages = {
   conversa: {
     titulo: 'Chat with the AI',
     descricao:
-      'Chat your way to the recipe. Whenever you like, ask to distill everything into a finished recipe.',
+      'Chat your way to the recipe. Whenever you like, ask for the finished recipe.',
     precisaEntrar: 'Sign in to chat and create recipes.',
     voce: 'You',
     assistente: 'AI',
@@ -820,21 +818,21 @@ export const enUS: Messages = {
     enviar: 'Send',
     enviando: 'Sending…',
     pensando: 'The AI is replying…',
-    destilando: 'Distilling the recipe…',
+    destilando: 'Writing the recipe…',
     conversaVazia: 'Start the conversation: describe what you want to cook.',
-    resultadoSucesso: 'Recipe distilled from the conversation.',
+    resultadoSucesso: 'Recipe ready from your chat.',
     resultadoDegradado:
-      "We distilled the recipe, but couldn't meet everything the conversation asked for.",
+      "We wrote the recipe, but couldn't meet everything the conversation asked for.",
     playfulTitulo: 'That one was a joke.',
     playfulNota:
       "The AI answered playfully. It's saved only in your private space and can't be published.",
     consultoria: 'The AI noted',
-    resultadoImpossivel: "We couldn't distill a recipe from this conversation.",
+    resultadoImpossivel: "We couldn't write a recipe from this conversation.",
     erroCarregarReceita:
       "The recipe was created and is in your space, but we couldn't load it right now. Please try again.",
     tentarCarregarNovamente: 'Try loading again',
-    erroGeracao: "We couldn't distill the recipe right now.",
-    redestilar: 'Distill again',
+    erroGeracao: "We couldn't write the recipe right now.",
+    redestilar: 'Write it again',
     erroConflito: 'Another action raced with this conversation. Try sending again.',
     erroConexao: 'Could not connect. Please try again.',
     quedaTitulo: 'The connection dropped before finishing.',
@@ -902,7 +900,14 @@ export const enUS: Messages = {
   // Edit IN-PLACE + delete your OWN recipe (#21). Same substance translated (ADR-0001, not
   // byte-identical). Confirm editing the public one (#277), delete with irreversibility warning
   // (#157), and the "link lost" label when a derivative's base was deleted (#289).
+  descarte: {
+    titulo: 'Discard what you wrote?',
+    aviso: 'If you leave now, what you typed will be lost.',
+    continuar: 'Keep writing',
+    descartar: 'Discard',
+  },
   edicaoPropria: {
+    campoTitulo: 'Title',
     editarPublicaTitulo: 'Edit public recipe',
     editarPublicaAviso:
       "This recipe is public. Your changes will be visible to anyone who saved it or is viewing it in the community.",
@@ -982,13 +987,13 @@ export const enUS: Messages = {
     nome: 'Display name',
     email: 'Email',
     emailDica: 'Your email is used to sign in and cannot be changed here.',
-    handle: 'Handle',
+    handle: 'Username',
     // {handle} interpolated in the component via `.replace` (type leaves are strings).
     handleDica: 'The address of your public profile: /u/{handle}. Changing it breaks old links.',
-    handlePlaceholder: 'your-handle',
+    handlePlaceholder: 'your-name',
     handleInvalido: 'Use 3 to 30 lowercase letters, numbers, and hyphens (no accents, spaces, or edge hyphens).',
-    handleReservado: 'That handle is reserved. Pick another one.',
-    handleEmUso: 'That handle is already taken. Pick another one.',
+    handleReservado: 'That username is reserved. Pick another one.',
+    handleEmUso: 'That username is already taken. Pick another one.',
     bio: 'Bio',
     bioPlaceholder: 'Tell us a bit about yourself and what you like to cook.',
     bioContador: '{n}/280',
@@ -1378,7 +1383,7 @@ export const enUS: Messages = {
     usuariosPresetPro: 'Pro',
     usuariosPresetDesativadas: 'Deactivated',
     usuariosBuscaLabel: 'Search users',
-    usuariosBuscaPlaceholder: 'Name, @handle, email or ID',
+    usuariosBuscaPlaceholder: 'Name, @username, email or ID',
     usuariosOrdenarLabel: 'Sort',
     usuariosOrdemRecentes: 'Newest',
     usuariosOrdemAntigos: 'Oldest',
@@ -1480,7 +1485,7 @@ export const enUS: Messages = {
     navUsuarios: 'Users',
     abrirSecoes: 'Open Console sections',
     fechar: 'Close',
-    descUsuarios: 'Every Refogando account. Filter with the presets, search by name, @handle, email or ID, and change the role in the details drawer.',
+    descUsuarios: 'Every Refogando account. Filter with the presets, search by name, @username, email or ID, and change the role in the details drawer.',
     descPlano: 'Pro plan ceilings and granting the plan to an account by hand.',
     descIa: 'Models and settings for each AI task, image generation and cost.',
     descDescoberta: 'Web search, embeddings, batch re-translation, attribution and takedown requests.',
@@ -1509,16 +1514,16 @@ export const enUS: Messages = {
     // Part 2: grant/revoke a user’s plan (manual concierge).
     planoConcederTitulo: 'Grant a plan to a user',
     planoConcederDescricao:
-      'Enter the @handle or email and pick the plan. Granting Pro is a manual unlock (concierge): it charges nothing — automatic billing isn’t live yet.',
-    planoIdentificadorLabel: 'User (@handle or email)',
-    planoIdentificadorPlaceholder: '@handle or email',
+      'Enter the @username or email and pick the plan. Granting Pro is a manual unlock (concierge): it charges nothing — automatic billing isn’t live yet.',
+    planoIdentificadorLabel: 'User (@username or email)',
+    planoIdentificadorPlaceholder: '@username or email',
     planoBotaoPro: 'Grant Pro',
     planoBotaoFree: 'Revert to free',
     planoAplicando: 'Applying…',
     planoPlanoFree: 'free',
     planoPlanoPro: 'Pro',
     planoSucesso: '{user} is now on the {plano} plan.',
-    planoErroNaoEncontrado: 'User not found. Check the @handle or email.',
+    planoErroNaoEncontrado: 'User not found. Check the @username or email.',
     planoErroPlanoInvalido: 'Invalid plan.',
     navModeracao: 'Moderation',
     navTraducoes: 'Translations',
@@ -1828,7 +1833,7 @@ export const enUS: Messages = {
     origemCatalog: 'Catalog',
     origemAiChat: 'AI chat',
     origemAiStructured: 'Structured briefing',
-    origemAiFreeText: 'Open prompt',
+    origemAiFreeText: 'Dish description',
     origemUserEdited: 'Edited by a person',
     origemWebImported: 'Imported from the web',
     tipoSucesso: 'Success',
@@ -2789,7 +2794,7 @@ export const enUS: Messages = {
     ],
     criarTitulo: 'Creating a recipe with AI',
     criarItens: [
-      'Tap “Create” at the top of the screen and pick a way: Structured form (ingredients, cuisine, restrictions), Open prompt (describe the dish in one go) or Chat (refine it until it’s just right, then ask to distill the recipe).',
+      'Tap “Create” at the top of the screen and pick a way: Structured form (ingredients, cuisine, restrictions), Describe the dish (say what you want to eat in one go) or Chat (refine it until it’s just right, then ask for the recipe).',
       'Every recipe starts out private. Publish it to the community whenever you want.',
       'On your recipes you can edit, ask AI for a new version and add a photo (your own or generated with AI).',
       'Like someone else’s recipe but want to change something? “Create my version” makes a copy of your own without touching the original.',

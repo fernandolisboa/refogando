@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { stubReload } from './reload-stub'
+import { isReloadForced, resetForcedReloadForTests } from '@/lib/forced-reload'
 
 /**
  * SessionLossGuard (ADR-0028, Adendo 2026-10-23): ao perder a sessão (Sair aqui ou em outra aba, sessão
@@ -40,6 +41,7 @@ describe('SessionLossGuard', () => {
     restore = s.restore
     refresh.mockReset()
     resetSessionLossGuardForTests()
+    resetForcedReloadForTests()
   })
   afterEach(() => {
     restore()
@@ -61,6 +63,8 @@ describe('SessionLossGuard', () => {
     mockSession = fakeSession({ data: null })
     rerender(<SessionLossGuard />)
     expect(reload).toHaveBeenCalledTimes(1)
+    // Recarga marcada como forçada: o aviso de texto não salvo não a segura (ADR-0067).
+    expect(isReloadForced()).toBe(true)
     rerender(<SessionLossGuard />)
     expect(reload).toHaveBeenCalledTimes(1)
   })
