@@ -190,6 +190,13 @@ describe('UsersSection — lista', () => {
 })
 
 describe('UsersSection — gaveta de detalhes e papel', () => {
+  it('o nome do botão traz tudo o que ele mostra: nome e @handle (review A7)', async () => {
+    mockFetch(() => ok(page([user({})])), [])
+    renderSection()
+    const name = `${A.usuariosAbrirDetalhes.replace('{nome}', 'Ana Souza')} @anasouza`
+    expect((await screen.findAllByRole('button', { name })).length).toBeGreaterThan(0)
+  })
+
   it('abre os detalhes e aplica o papel novo (PUT + recarga da lista)', async () => {
     const fetchMock = mockFetch(() => ok(page([user({})])), [ok({ userId: 'u1', role: 'curador' })])
     renderSection()
@@ -237,7 +244,10 @@ describe('UsersSection — gaveta de detalhes e papel', () => {
     renderSection()
     const u = userEvent.setup()
 
-    const [mine] = await screen.findAllByRole('button', { name: (n) => n.startsWith(A.usuariosAbrirDetalhes.replace('{nome}', 'Ana Souza')) })
+    // A própria linha fala "(você)", que o botão mostra (review A7).
+    const [mine] = await screen.findAllByRole('button', {
+      name: `${A.usuariosAbrirDetalhes.replace('{nome}', 'Ana Souza')} (${A.usuariosVoce}) @anasouza`,
+    })
     await u.click(mine)
     let dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(A.usuariosPapelProprio)).toBeInTheDocument()

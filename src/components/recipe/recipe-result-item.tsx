@@ -186,7 +186,7 @@ export function RecipeResultItem({
       {/* Autoria (#129): link IRMÃO ao perfil público /u/<handle>. */}
       {byline !== null && author !== undefined && (
         <p className="mt-1 text-sm text-muted">
-          <Link href={`/u/${author.handle}`} className="hover:text-fg hover:underline">
+          <Link href={`/u/${author.handle}`} className="inline-block leading-6 hover:text-fg hover:underline">
             {byline}
           </Link>
         </p>

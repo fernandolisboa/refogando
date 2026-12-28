@@ -9,10 +9,14 @@ import { describe, it, expect } from 'vitest'
 const root = join(__dirname, '..', '..')
 const css = readFileSync(join(root, 'src/app/globals.css'), 'utf8')
 
+// Sem comentários, que citam `<select>` e `<input type="checkbox">` em prosa. Só conta o `/*` ou `//` que vem
+// depois de espaço, `{` ou início de linha: `accept="image/*"` não abre comentário.
+const withoutComments = (code: string) =>
+  code.replace(/(?<=^|[\s{])\/\*[\s\S]*?\*\//gm, '').replace(/(?<=^|\s)\/\/.*$/gm, '')
+
 const sources = (readdirSync(join(root, 'src'), { recursive: true }) as string[])
   .filter((f) => f.endsWith('.tsx'))
-  // Sem os blocos de comentário, que citam `<input type="checkbox">` em prosa.
-  .map((f) => ({ file: f, code: readFileSync(join(root, 'src', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }))
+  .map((f) => ({ file: f, code: withoutComments(readFileSync(join(root, 'src', f), 'utf8')) }))
 
 /** Luminância relativa (WCAG) de `oklch(L C H)`. */
 function luminance([L, C, H]: number[]): number {
@@ -62,26 +66,53 @@ describe.each([
   })
 })
 
+/** Só posicionamento: nada que mude o tamanho, a cor ou o desenho do campo de escolha. */
+const LAYOUT_ONLY = /^(sr-only|absolute|relative|(top|right|bottom|left|z)-[\d.]+)$/
+
 describe('um estilo só para os campos de escolha', () => {
   it('nenhum <select> cru fora do NativeSelect', () => {
     const offenders = sources
       .filter((s) => s.file !== join('components', 'ui', 'native-select.tsx'))
-      .filter((s) => /<select\s*\n|<select [a-zA-Z]/.test(s.code))
+      .filter((s) => /<select\b/.test(s.code))
       .map((s) => s.file)
     expect(offenders).toEqual([])
   })
 
-  it('caixa e botão de opção não levam tamanho, margem ou cor próprios', () => {
-    // Um utilitário vence `@layer base` e desfaz o desenho e o alvo de 24px do globals.css.
+  it('caixa e botão de opção só levam classe de posicionamento, escrita por extenso', () => {
+    // Um utilitário vence `@layer base` e desfaz o desenho e o alvo de 24px do globals.css. Classe montada
+    // (`className={…}`) também reprova: o teste não teria como ler o que ela traz.
     const offenders: string[] = []
+    let checked = 0
     for (const { file, code } of sources) {
       // Do `<input` (ou `<Checkbox`) ao `/>` que o fecha.
       for (const [tag] of code.matchAll(/<(input|Checkbox)\b[\s\S]*?\/>/g)) {
-        const choice = tag.startsWith('<Checkbox') || /type="(checkbox|radio)"/.test(tag)
-        if (!choice || /className="sr-only"/.test(tag)) continue
-        if (/className=[^\n]*\b(size-|h-\d|w-\d|m[trblxy]?-|accent-|border-|bg-|rounded)/.test(tag)) offenders.push(`${file}: ${tag}`)
+        const choice = tag.startsWith('<Checkbox') || /type=(\{[^}]*)?["'](checkbox|radio)["']/.test(tag)
+        if (!choice) continue
+        checked++
+        if (!/\bclassName=/.test(tag)) continue
+        const literal = /\bclassName="([^"]*)"/.exec(tag)?.[1]
+        if (literal === undefined || !literal.split(/\s+/).every((c) => LAYOUT_ONLY.test(c))) {
+          offenders.push(`${file}: ${tag}`)
+        }
       }
     }
+    expect(checked).toBeGreaterThan(20)
+    expect(offenders).toEqual([])
+  })
+
+  it('a regra do globals.css mantém o alvo de 24px e a moldura com o token que passa 3:1', () => {
+    expect(css).toMatch(/width: 1\.5rem;\s+height: 1\.5rem;\s+margin: -0\.1875rem;/)
+    expect(css).toContain('box-shadow: inset 0 0 0 1px var(--color-muted);')
+  })
+})
+
+describe('cor', () => {
+  it('nenhum color-mix em oklch (entre cores quase neutras sai rosado)', () => {
+    expect(css).not.toMatch(/color-mix\(in oklch/)
+  })
+
+  it('nenhum <h1> com tinta de marca: o título da página é sempre text-fg', () => {
+    const offenders = sources.filter((s) => /<h1\b[^>]*text-brand/.test(s.code)).map((s) => s.file)
     expect(offenders).toEqual([])
   })
 })

@@ -597,7 +597,7 @@ export function UsersSection() {
                     href={localizeHref(locale, `/u/${selected.handle}`)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-brand-ink hover:underline"
+                    className="inline-flex min-h-6 w-fit items-center gap-1.5 text-sm font-medium text-brand-ink hover:underline"
                   >
                     {m.usuariosVerPerfil}
                     <span className="sr-only"> ({messages.footer.abreEmNovaAba})</span>

@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
  * Não usar `<select>` cru fora daqui (test/unit/form-controls.test.ts). `className` é só para LAYOUT
  * (largura, `shrink`); o tamanho sai de `uiSize`, para casar com o campo do lado:
  *  - `default`: 36px, ao lado de `Input` e botões;
- *  - `field`: a métrica do `fieldClassName` (formulários longos, texto do tamanho do formulário);
+ *  - `field`: sem altura fixa e com o texto do tamanho do formulário (formulários longos);
  *  - `sm`: 32px, linhas densas e rodapé.
  */
 const nativeSelectVariants = cva(

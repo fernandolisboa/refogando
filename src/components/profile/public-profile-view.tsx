@@ -112,7 +112,7 @@ export function PublicProfileView({
                   href={l.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm text-brand-ink hover:underline"
+                  className="inline-block text-sm leading-6 text-brand-ink hover:underline"
                 >
                   {linkTipoLabel[l.tipo] ?? l.tipo} · {linkDisplay(l.url)}
                 </a>

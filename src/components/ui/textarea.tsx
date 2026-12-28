@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * Textarea (shadcn/ui, ADR-0018) — estrutura padrão do shadcn pintada com os tokens
- * quentes da #54. Mesma família visual do `<Input>`/`fieldClassName`, mas de altura
+ * quentes da #54. Mesma família visual do `<Input>`, mas de altura
  * mínima maior (`min-h-16`). NÃO usa `field-sizing-content`: os call-sites legados
  * definem a altura inicial via `rows={N}`, e `field-sizing:content` ignora o `rows`
  * (colapsando campos grandes ao piso de 64px no render inicial).
