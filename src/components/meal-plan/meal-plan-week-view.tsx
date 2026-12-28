@@ -83,7 +83,23 @@ export type MealPlanEntry = MealPlanEntryView
 
 type Status = 'loading' | 'idle' | 'error'
 /** Uma refeição tirada nesta visita à semana: a linha mostra o aviso com "Desfazer" no lugar dela. */
-type Removed = { entry: MealPlanEntry; restoring: boolean }
+type Removed = { entry: MealPlanEntry; restoring: boolean; error?: string }
+/**
+ * A ordem da tela com as tiradas de volta no lugar: a do servidor (`loadMealPlan`), inclusive no empate de
+ * criação (um "copiar semana" insere tudo no mesmo instante): Receitas antes das Anotações, depois pelo id.
+ */
+function compareOnScreen(a: MealPlanEntry, b: MealPlanEntry): number {
+  return (
+    compareMealPlanEntries(a, b) ||
+    Number(a.note != null) - Number(b.note != null) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  )
+}
+/** A mesma refeição de novo no plano (mesmo dia, refeição e Receita ou Anotação): o "Desfazer" antigo caducou. */
+function sameMeal(a: MealPlanEntry, b: MealPlanEntry): boolean {
+  if (a.day !== b.day || a.slot !== b.slot) return false
+  return a.note != null ? a.note === b.note : a.recipe != null && a.recipe.id === b.recipe?.id
+}
 /** Anotação e Receita disponível dá pra planejar de novo; a indisponível não passa no gate do servidor. */
 const canRestore = (e: MealPlanEntry) => e.note != null || e.recipe != null
 const entryName = (e: MealPlanEntry, m: M) => e.note ?? e.recipe?.name ?? m.receitaIndisponivel
@@ -109,6 +125,20 @@ export function MealPlanWeekView() {
   const semanaParam = searchParams?.get('semana') ?? null
   const weekStart = isPlanDate(semanaParam) ? weekStartOf(semanaParam) : currentWeek
   const days = useMemo(() => weekDays(weekStart), [weekStart])
+  // As 28 opções de "mover" são as mesmas em toda linha: montadas uma vez por semana e idioma.
+  const moveOptions = useMemo(
+    () =>
+      days.map((d) => (
+        <optgroup key={d} label={`${capitalizeFirst(formatWeekday(d, locale))} ${formatDayMonth(d, locale)}`}>
+          {MEAL_SLOTS.map((s) => (
+            <option key={s} value={`${d}|${s}`}>
+              {capitalizeFirst(formatWeekdayShort(d, locale))} · {mealSlotLabel(s, m)}
+            </option>
+          ))}
+        </optgroup>
+      )),
+    [days, locale, m],
+  )
   const weekEnd = days[6]
 
   const [entries, setEntries] = useState<MealPlanEntry[]>([])
@@ -142,7 +172,8 @@ export function MealPlanWeekView() {
   // que volta ANTES dela recarrega de novo: a GET em voo pode ter lido o valor anterior ao PATCH.
   const loadInFlight = useRef(false)
 
-  const load = useCallback(async () => {
+  // Devolve o que o servidor mandou, ou `null` (falhou, foi abortada ou a semana mudou).
+  const load = useCallback(async (): Promise<MealPlanEntry[] | null> => {
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
@@ -153,20 +184,22 @@ export function MealPlanWeekView() {
     url.searchParams.set('locale', locale)
     try {
       const res = await fetch(url, { signal: controller.signal })
-      if (weekStart !== weekRef.current) return
+      if (weekStart !== weekRef.current) return null
       if (!res.ok) {
         setStatus('error')
-        return
+        return null
       }
       const body = (await res.json()) as { entries: MealPlanEntry[] }
-      if (weekStart !== weekRef.current) return
+      if (weekStart !== weekRef.current) return null
       const optimistic = porcoesOptimistic.current
       setEntries(
         body.entries.map((e) => (optimistic.has(e.id) ? { ...e, porcoes: optimistic.get(e.id) ?? null } : e)),
       )
       setStatus('idle')
+      return body.entries
     } catch (e) {
       if ((e as { name?: string }).name !== 'AbortError') setStatus('error')
+      return null
     } finally {
       if (abortRef.current === controller) loadInFlight.current = false
     }
@@ -271,10 +304,14 @@ export function MealPlanWeekView() {
   async function handleMove(entry: MealPlanEntry, day: string, slot: MealSlot) {
     if (day === entry.day && slot === entry.slot) return
     const ok = await patchEntry(entry.id, { day, slot })
+    if (ok) {
+      // A linha muda de lugar (remonta) e leva o foco junto. Muda já, sem depender da recarga (outra pode
+      // abortá-la), e o foco volta ao seletor dela.
+      setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, day, slot } : e)))
+      setFocusRequest({ id: moveId(entry.id) })
+    }
     // Sucesso recarrega pra reordenar; falha recarrega pra desfazer o select.
     await loadRef.current()
-    // A linha muda de lugar (remonta) e leva o foco junto: ele volta ao seletor dela.
-    if (ok) setFocusRequest({ id: moveId(entry.id) })
   }
 
   // Copia a semana anterior pras refeições vazias desta (na semana corrente, de hoje em diante — os
@@ -317,14 +354,14 @@ export function MealPlanWeekView() {
     setCopyMessage(null)
     const sameDay = entries
       .filter((e) => e.day === entry.day && (e.id === entry.id || !removed.some((r) => r.entry.id === e.id)))
-      .sort(compareMealPlanEntries)
+      .sort(compareOnScreen)
     const index = sameDay.findIndex((e) => e.id === entry.id)
     const neighbor = sameDay[index + 1] ?? sameDay[index - 1]
     setFocusRequest({
       id: neighbor ? rowId(neighbor.id) : canRestore(entry) ? undoId(entry.id) : addId(entry.day),
     })
     setRemoved((prev) => [...prev, { entry, restoring: false }])
-    setAnnouncement(m.removida.replace('{nome}', () => entryName(entry, m)))
+    setAnnouncement(announce(m.removidaAnuncio, entry))
     deletions.current.set(entry.id, deleteEntry(entry.id))
   }
 
@@ -336,24 +373,38 @@ export function MealPlanWeekView() {
         return true
       }
     } catch {
-      // cai no erro abaixo
+      // cai na conferência abaixo
     }
+    // A resposta pode ter se perdido DEPOIS de o servidor apagar: se a semana recarregada não traz mais a
+    // refeição, ela saiu, e o "Desfazer" fica.
+    const fresh = await loadRef.current()
+    if (fresh != null && !fresh.some((e) => e.id === id)) return true
     setRemoved((prev) => prev.filter((r) => r.entry.id !== id))
     setAnnouncement('')
     setActionError(m.erroSalvar)
-    await loadRef.current()
+    // O foco pode ter ido para o "Desfazer", que some: volta para a refeição.
+    setFocusRequest({ id: rowId(id) })
     return false
+  }
+
+  function announce(template: string, entry: MealPlanEntry): string {
+    // Dia e refeição na frase: a mesma Receita tirada de dois dias precisa ser anunciada duas vezes.
+    return template
+      .replace('{nome}', () => entryName(entry, m))
+      .replace('{dia}', () => formatWeekday(entry.day, locale))
+      .replace('{refeicao}', () => mealSlotLabel(entry.slot, m))
   }
 
   // "Desfazer": planeja de novo o que saiu, no mesmo dia e refeição e com as mesmas porções.
   async function handleUndoRemove(entry: MealPlanEntry) {
     if (restoringIds.current.has(entry.id)) return
     restoringIds.current.add(entry.id)
-    const setRestoring = (restoring: boolean) =>
-      setRemoved((prev) => prev.map((r) => (r.entry.id === entry.id ? { ...r, restoring } : r)))
-    setRestoring(true)
+    const update = (patch: Partial<Removed>) =>
+      setRemoved((prev) => prev.map((r) => (r.entry.id === entry.id ? { ...r, ...patch } : r)))
+    update({ restoring: true, error: undefined })
     setActionError(null)
     setCopyMessage(null)
+    const clickedWeek = weekStart
     try {
       if ((await deletions.current.get(entry.id)) === false) return
       const res = await fetch('/api/me/meal-plan/entries', {
@@ -366,18 +417,21 @@ export function MealPlanWeekView() {
         ),
       })
       const body = (await res.json().catch(() => ({}))) as { error?: string; entryId?: string }
-      if (!res.ok) {
-        setActionError(mealPlanErrorMessage(body.error, m))
-        setRestoring(false)
+      // Trocou de semana com o "Desfazer" em voo: o aviso já sumiu e nada disso é da semana na tela.
+      if (clickedWeek !== weekRef.current) return
+      if (!res.ok || body.entryId == null) {
+        update({ restoring: false, error: mealPlanErrorMessage(body.error, m) })
         return
       }
-      await loadRef.current()
+      // A refeição volta já, na mesma renderização em que o aviso sai; a recarga só acerta a ordem.
+      const restored = { ...entry, id: body.entryId }
+      setEntries((prev) => [...prev.filter((e) => e.id !== restored.id), restored].sort(compareOnScreen))
       setRemoved((prev) => prev.filter((r) => r.entry.id !== entry.id))
-      setAnnouncement(m.restaurada.replace('{nome}', () => entryName(entry, m)))
-      if (body.entryId) setFocusRequest({ id: rowId(body.entryId) })
+      setAnnouncement(announce(m.restaurada, entry))
+      setFocusRequest({ id: rowId(restored.id) })
+      await loadRef.current()
     } catch {
-      setActionError(m.erroSalvar)
-      setRestoring(false)
+      if (clickedWeek === weekRef.current) update({ restoring: false, error: m.erroSalvar })
     } finally {
       restoringIds.current.delete(entry.id)
     }
@@ -408,6 +462,7 @@ export function MealPlanWeekView() {
   // Uma recarga que leu antes do DELETE terminar não traz a refeição tirada de volta pra tela.
   const removedIds = new Set(removed.map((r) => r.entry.id))
   const visible = entries.filter((e) => !removedIds.has(e.id))
+  const notices = removed.filter((r) => !visible.some((e) => sameMeal(r.entry, e)))
   const planned = visible.length
   // Anotações não têm ingredientes: sem nenhuma Receita na semana, não há lista a gerar.
   const plannedRecipes = visible.filter((e) => e.note == null).length
@@ -546,14 +601,14 @@ export function MealPlanWeekView() {
             key={day}
             day={day}
             isToday={day === today}
-            entries={[...visible, ...removed.map((r) => r.entry)]
+            entries={[...visible, ...notices.map((r) => r.entry)]
               .filter((e) => e.day === day)
-              .sort(compareMealPlanEntries)}
-            removed={removed}
+              .sort(compareOnScreen)}
+            removed={notices}
             openId={openId}
             onOpenChange={setOpenId}
             onUndoRemove={handleUndoRemove}
-            weekDaysList={days}
+            moveOptions={moveOptions}
             m={m}
             locale={locale}
             onAdd={() => setPickerDay(day)}
@@ -604,7 +659,7 @@ function DayCard({
   openId,
   onOpenChange,
   onUndoRemove,
-  weekDaysList,
+  moveOptions,
   m,
   locale,
   onAdd,
@@ -618,9 +673,9 @@ function DayCard({
   entries: MealPlanEntry[]
   removed: Removed[]
   openId: string | null
-  onOpenChange: (id: string | null) => void
+  onOpenChange: React.Dispatch<React.SetStateAction<string | null>>
   onUndoRemove: (entry: MealPlanEntry) => void
-  weekDaysList: string[]
+  moveOptions: React.ReactNode
   m: M
   locale: string
   onAdd: () => void
@@ -679,7 +734,7 @@ function DayCard({
                       entry={entry}
                       open={openId === entry.id}
                       onOpenChange={onOpenChange}
-                      weekDaysList={weekDaysList}
+                      moveOptions={moveOptions}
                       m={m}
                       locale={locale}
                       onPorcoes={onPorcoes}
@@ -711,11 +766,18 @@ function DayCard({
 }
 
 function RemovedRow({ removed, m, onUndo }: { removed: Removed; m: M; onUndo: (entry: MealPlanEntry) => void }) {
-  const { entry, restoring } = removed
+  const { entry, restoring, error } = removed
   const name = entryName(entry, m)
   return (
     <li className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border py-1 pr-1 pl-3">
-      <span className="min-w-0 text-xs break-words text-muted">{m.removida.replace('{nome}', () => name)}</span>
+      <span className="min-w-0 text-xs break-words text-muted">
+        {m.removida.replace('{nome}', () => name)}
+        {error != null && (
+          <span role="alert" className="block font-medium text-fg">
+            {error}
+          </span>
+        )}
+      </span>
       {canRestore(entry) && (
         // `aria-disabled` (e não `disabled`): desabilitar de verdade jogaria o foco fora do botão.
         <Button
@@ -739,7 +801,7 @@ function EntryRow({
   entry,
   open,
   onOpenChange,
-  weekDaysList,
+  moveOptions,
   m,
   locale,
   onPorcoes,
@@ -749,8 +811,8 @@ function EntryRow({
   entry: MealPlanEntry
   /** Opções (porções, mover, "Cozinhei") abertas no celular. */
   open: boolean
-  onOpenChange: (id: string | null) => void
-  weekDaysList: string[]
+  onOpenChange: React.Dispatch<React.SetStateAction<string | null>>
+  moveOptions: React.ReactNode
   m: M
   locale: string
   onPorcoes: (entry: MealPlanEntry, next: number) => void
@@ -770,21 +832,27 @@ function EntryRow({
   const moveValue = `${entry.day}|${entry.slot}`
   // "Cozinhei" desta linha (ADR-0042): o resultado vive só na tela, nada é gravado na entrada.
   const cookRef = useRef<HTMLButtonElement>(null)
-  // Depois do "Desfazer" o foco volta ao "Cozinhei", que no celular precisa estar à mostra pra recebê-lo.
-  const cooking = useCookedMeal(entry.id, locale, m, cookRef, () => onOpenChange(entry.id))
+  // Depois do "Desfazer" o foco volta ao "Cozinhei", que no celular precisa estar à mostra pra recebê-lo —
+  // sem fechar as opções de outra refeição que a pessoa tenha aberto enquanto isso.
+  const cooking = useCookedMeal(entry.id, locale, m, cookRef, () => onOpenChange((current) => current ?? entry.id))
   const cooked = cooking.cooked
 
   return (
+    // Grade, e não `order`: a ordem do DOM é a da tela (nome, botões, e então as opções que o botão abre). No
+    // celular com as opções abertas, elas ocupam a largura toda.
     <li
       id={rowId(entry.id)}
       tabIndex={-1}
       aria-labelledby={nameId}
-      className="flex items-start gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_1fr] items-start gap-x-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {note != null ? (
         <span
           aria-hidden
-          className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-dashed border-border text-muted"
+          className={cn(
+            'row-span-2 flex size-12 shrink-0 items-center justify-center rounded-lg border border-dashed border-border text-muted',
+            open && 'max-md:row-span-1',
+          )}
         >
           <NotebookPen className="size-5" />
         </span>
@@ -794,10 +862,10 @@ function EntryRow({
           imageSrcSet={r?.imageSrcSet}
           aiGenerated={r?.imageAiGenerated}
           aiLabel={aiLabel}
-          className="size-12"
+          className={cn('row-span-2 size-12', open && 'max-md:row-span-1')}
         />
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="col-start-2 row-start-1 min-w-0">
         {note != null ? (
           <span id={nameId} className="line-clamp-2 text-sm font-medium italic leading-snug text-fg">
             {note}
@@ -816,6 +884,38 @@ function EntryRow({
             <span className="text-xs font-normal">{m.receitaIndisponivelDica}</span>
           </span>
         )}
+      </div>
+      <div
+        className={cn(
+          'col-start-3 row-span-2 row-start-1 flex shrink-0 items-center gap-1 self-start',
+          open && 'max-md:row-span-1',
+        )}
+      >
+        <button
+          type="button"
+          aria-label={m.opcoesRefeicao.replace('{nome}', () => name)}
+          aria-expanded={open}
+          aria-controls={optionsId}
+          onClick={() => onOpenChange(open ? null : entry.id)}
+          className={cn(ICON_BUTTON, 'md:hidden', open && 'bg-brand/10 text-fg')}
+        >
+          <Ellipsis className="size-4" aria-hidden />
+        </button>
+        <button
+          type="button"
+          aria-label={m.remover.replace('{nome}', () => name)}
+          onClick={() => onRemove(entry)}
+          className={ICON_BUTTON}
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      </div>
+      <div
+        className={cn(
+          'col-start-2 row-start-2 flex min-w-0 flex-col gap-1 pt-1',
+          open && 'max-md:col-[1/-1] max-md:pt-2',
+        )}
+      >
         <div id={optionsId} className="flex flex-wrap items-center gap-2">
           {r != null && porcoes != null && (
             <div className="flex items-center gap-1 text-xs text-muted">
@@ -842,7 +942,8 @@ function EntryRow({
               </button>
             </div>
           )}
-          <label className="sr-only" htmlFor={moveId(entry.id)}>
+          {/* O rótulo some junto do seletor: sozinho, o leitor de tela leria um "Mover…" sem controle. */}
+          <label className={cn('sr-only', hiddenOnPhone)} htmlFor={moveId(entry.id)}>
             {m.moverPara.replace('{nome}', () => name)}
           </label>
           <NativeSelect
@@ -855,15 +956,7 @@ function EntryRow({
             uiSize="sm"
             className={cn('max-w-[12rem]', hiddenOnPhone)}
           >
-            {weekDaysList.map((d) => (
-              <optgroup key={d} label={`${capitalizeFirst(formatWeekday(d, locale))} ${formatDayMonth(d, locale)}`}>
-                {MEAL_SLOTS.map((s) => (
-                  <option key={s} value={`${d}|${s}`}>
-                    {capitalizeFirst(formatWeekdayShort(d, locale))} · {mealSlotLabel(s, m)}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
+            {moveOptions}
           </NativeSelect>
           {r != null && (
             <CookedButton name={name} m={m} cooking={cooking} buttonRef={cookRef} className={hiddenOnPhone} />
@@ -874,26 +967,6 @@ function EntryRow({
           {cooked != null && cookedMessage(cooked, m)}
         </p>
         {cooked != null && <CookedOutcome m={m} cooking={cooking} />}
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <button
-          type="button"
-          aria-label={m.opcoesRefeicao.replace('{nome}', () => name)}
-          aria-expanded={open}
-          aria-controls={optionsId}
-          onClick={() => onOpenChange(open ? null : entry.id)}
-          className={cn(ICON_BUTTON, 'md:hidden', open && 'bg-brand/10 text-fg')}
-        >
-          <Ellipsis className="size-4" aria-hidden />
-        </button>
-        <button
-          type="button"
-          aria-label={m.remover.replace('{nome}', () => name)}
-          onClick={() => onRemove(entry)}
-          className={ICON_BUTTON}
-        >
-          <X className="size-4" aria-hidden />
-        </button>
       </div>
     </li>
   )

@@ -634,6 +634,8 @@ describe('MealPlanWeekView — tirar com "Desfazer" e foco (review geral E5/A4)'
   const removeName = (nome: string) => M.remover.replace('{nome}', nome)
   const undoName = (nome: string) => M.desfazerRemocao.replace('{nome}', nome)
   const goneText = (nome: string) => M.removida.replace('{nome}', nome)
+  const announced = (template: string, nome: string) =>
+    template.replace('{nome}', nome).replace('{dia}', 'quarta-feira').replace('{refeicao}', M.slotJantar)
   const row = (id: string) => document.getElementById(`refeicao-${id}`)
   const posts = (calls: Call[]) => calls.filter((c) => c.url.pathname === '/api/me/meal-plan/entries' && c.method === 'POST')
   const salada = () => entry({ id: 'e2', slot: 'almoco', recipe: { id: 'r2', name: 'Salada', porcoes: 2 } })
@@ -646,9 +648,9 @@ describe('MealPlanWeekView — tirar com "Desfazer" e foco (review geral E5/A4)'
     await waitLoaded(1)
 
     await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
-    // Aviso no lugar da linha (visível + anunciado); o foco vai pro "Desfazer" (era a única do dia).
+    // Aviso no lugar da linha, anunciado com dia e refeição; o foco vai pro "Desfazer" (era a única do dia).
     expect(within(dayCard(TODAY)).getByText(goneText('Feijoada'))).toBeInTheDocument()
-    expect(screen.getAllByText(goneText('Feijoada'))).toHaveLength(2)
+    expect(screen.getByText(announced(M.removidaAnuncio, 'Feijoada'))).toHaveAttribute('role', 'status')
     const undo = screen.getByRole('button', { name: undoName('Feijoada') })
     await waitFor(() => expect(undo).toHaveFocus())
     expect(screen.getByRole('button', { name: M.gerarLista })).toBeDisabled()
@@ -658,7 +660,7 @@ describe('MealPlanWeekView — tirar com "Desfazer" e foco (review geral E5/A4)'
     await waitFor(() => expect(row('novo')).toHaveFocus())
     expect(posts(calls)[0].body).toEqual({ recipeId: 'r1', day: TODAY, slot: 'jantar', porcoes: 6 })
     expect(screen.queryByText(goneText('Feijoada'))).not.toBeInTheDocument()
-    expect(screen.getByText(M.restaurada.replace('{nome}', 'Feijoada'))).toBeInTheDocument()
+    expect(screen.getByText(announced(M.restaurada, 'Feijoada'))).toBeInTheDocument()
   })
 
   it('desfazer uma Anotação manda o texto, sem porções', async () => {
@@ -763,6 +765,8 @@ describe('MealPlanWeekView — tirar com "Desfazer" e foco (review geral E5/A4)'
 
     expect(toggle('Feijoada')).toHaveAttribute('aria-expanded', 'false')
     expect(select('Feijoada')).toHaveClass('max-md:hidden')
+    // O rótulo some junto: sozinho, o leitor de tela leria um "Mover…" sem controle.
+    expect(screen.getByText(M.moverPara.replace('{nome}', 'Feijoada'))).toHaveClass('max-md:hidden')
     await user.click(toggle('Feijoada'))
     expect(toggle('Feijoada')).toHaveAttribute('aria-expanded', 'true')
     expect(select('Feijoada')).not.toHaveClass('max-md:hidden')
@@ -771,5 +775,82 @@ describe('MealPlanWeekView — tirar com "Desfazer" e foco (review geral E5/A4)'
     expect(toggle('Feijoada')).toHaveAttribute('aria-expanded', 'false')
     await user.click(toggle('Salada'))
     expect(select('Salada')).toHaveClass('max-md:hidden')
+  })
+
+  it('DELETE falha na única refeição do dia: o foco volta para ela', async () => {
+    const user = userEvent.setup()
+    mockFetch({ entries: [entry()], del: { status: 500, body: {} } })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    await waitFor(() => expect(row('e1')).toHaveFocus())
+  })
+
+  it('resposta do DELETE perdida, mas a refeição saiu: o "Desfazer" fica', async () => {
+    const user = userEvent.setup()
+    let current = [entry()]
+    mockFetch({
+      entries: () => current,
+      del: { status: 502, body: {} },
+      delGate: async () => {
+        current = []
+      },
+    })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    await screen.findByText(M.vazioSemana)
+    expect(screen.getByRole('button', { name: undoName('Feijoada') })).toBeInTheDocument()
+    expect(screen.queryByText(M.erroSalvar)).not.toBeInTheDocument()
+  })
+
+  it('a mesma refeição planejada de novo: o "Desfazer" antigo sai (não sobrescreve as porções novas)', async () => {
+    const user = userEvent.setup()
+    let current = [entry({ porcoes: 6 })]
+    mockFetch({ entries: () => current, copy: { status: 200, body: { ok: true, addedCount: 1, skippedCount: 0 } } })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    current = [entry({ id: 'e2', porcoes: 2 })]
+    await user.click(screen.getByRole('button', { name: M.copiarSemana }))
+    await waitFor(() => expect(row('e2')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: undoName('Feijoada') })).not.toBeInTheDocument()
+    expect(screen.queryByText(goneText('Feijoada'))).not.toBeInTheDocument()
+  })
+
+  it('o aviso fica no lugar da refeição, mesmo com criação empatada (semana copiada)', async () => {
+    const user = userEvent.setup()
+    const arroz = entry({ id: 'e2', recipe: { id: 'r2', name: 'Arroz', porcoes: 4 } })
+    mockFetch({ entries: [entry(), arroz] })
+    renderView()
+    await waitLoaded(2)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    const [first, second] = within(dayCard(TODAY)).getAllByRole('list')[0].children
+    expect(first).toHaveTextContent(goneText('Feijoada'))
+    expect(second).toHaveTextContent('Arroz')
+  })
+
+  it('a refeição restaurada aparece na hora, sem esperar a recarga da semana', async () => {
+    const user = userEvent.setup()
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let loads = 0
+    const { impl } = mockFetch({ entries: [entry()] })
+    const base = impl.getMockImplementation()!
+    impl.mockImplementation(async (input, init) => {
+      if ((init?.method ?? 'GET') === 'GET' && ++loads > 1) await gate
+      return base(input, init)
+    })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    await user.click(screen.getByRole('button', { name: undoName('Feijoada') }))
+    await waitFor(() => expect(row('novo')).toHaveFocus())
+    release()
   })
 })

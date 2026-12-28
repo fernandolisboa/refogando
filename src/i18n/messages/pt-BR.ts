@@ -2776,7 +2776,8 @@ export const ptBR = {
     remover: 'Tirar {nome} do cardápio',
     opcoesRefeicao: 'Opções de {nome}',
     removida: '“{nome}” saiu do cardápio.',
-    restaurada: '“{nome}” voltou ao cardápio.',
+    restaurada: '“{nome}” voltou ao cardápio: {dia}, {refeicao}.',
+    removidaAnuncio: '“{nome}” saiu do cardápio: {dia}, {refeicao}.',
     desfazerRemocao: 'Desfazer: devolver {nome} ao cardápio',
     receitaIndisponivel: 'Receita indisponível',
     receitaIndisponivelDica: 'Ela deixou de estar disponível para você.',
@@ -2981,7 +2982,7 @@ export const ptBR = {
     ],
     cardapioTitulo: 'Cardápio da semana',
     cardapioItens: [
-      'Em “Planejar”, na aba “Cardápio”, adicione receitas a cada dia e refeição, com o número de porções. Dá para mover e tirar depois.',
+      'Em “Planejar”, na aba “Cardápio”, adicione receitas a cada dia e refeição, com o número de porções. Depois dá para mover ou tirar (tirar tem “Desfazer”). No celular, o botão “…” da refeição abre mover, porções e “Cozinhei”.',
       'Refeição sem receita? Anote um texto livre, como “comer fora” ou “sobras”.',
       'Nada no acervo serve? Em “Adicionar”, “Criar receita nova com IA” abre a criação com o pedido pronto; depois de gerar, um toque põe a receita naquela refeição.',
       '“Sugerir com IA” propõe um cardápio a partir dos seus Salvos, das suas criações e, se você quiser, da comunidade. Nada entra até você aceitar.',
