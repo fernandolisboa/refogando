@@ -38,6 +38,8 @@ import { useEffect } from 'react'
 import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
+import { useReportFlag } from '@/hooks/use-report-flag'
+import { VisitorInvite } from './visitor-invite'
 import { useSession } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -58,9 +60,15 @@ import { RestricoesPedidoChips } from '@/components/profile/restricoes-pedido-ch
 export function CreateConversaExperience({
   resumeSessionId,
   onLoadingChange,
+  onDirtyChange,
+  onRecipeShownChange,
 }: {
   resumeSessionId?: string
   onLoadingChange?: (loading: boolean) => void
+  /** ADR-0066: há mensagem digitada (ou enviada sem virar receita) que se perderia ao fechar. */
+  onDirtyChange?: (dirty: boolean) => void
+  /** Há uma Receita (com o seu `<h1>`) na tela. */
+  onRecipeShownChange?: (shown: boolean) => void
 }) {
   const { locale, messages } = useLocale()
   const m = messages.conversa
@@ -103,6 +111,22 @@ export function CreateConversaExperience({
     onLoadingChange?.(inFlight)
   }, [inFlight, onLoadingChange])
 
+  // ADR-0066: o que está no campo, ou o que foi enviado e não virou receita (erro, queda, impossível).
+  // O turno que deu certo já está salvo com a Receita.
+  const semReceita =
+    status === 'error' ||
+    status === 'dropped' ||
+    (status === 'result' && result?.outcome === 'impossible')
+  useReportFlag(input.trim() !== '' || (semReceita && transcript.length > 0), onDirtyChange)
+  useReportFlag(
+    status === 'result' &&
+      result != null &&
+      result.outcome !== 'impossible' &&
+      !loadFailed &&
+      view != null,
+    onRecipeShownChange,
+  )
+
   // Retomada em andamento OU sessão ainda resolvendo: aguarda (sem piscar o chat vazio nem a CTA
   // de "precisa entrar" antes de saber se há sessão).
   if (resuming || session.isPending) {
@@ -118,12 +142,7 @@ export function CreateConversaExperience({
   // "Conversa idle não tem `<h1>`" do drawer (o `SheetTitle` já é o `<h2>` do diálogo).
   if (session.error || !session.data) {
     return (
-      <div className="flex flex-col gap-4">
-        <p className="text-muted">{m.precisaEntrar}</p>
-        <Button asChild>
-          <Link href={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`}>{messages.nav.signIn}</Link>
-        </Button>
-      </div>
+      <VisitorInvite message={m.precisaEntrar} returnTo={returnTo} />
     )
   }
   // Retomada falhou (404/rede): mensagem clara + saída para uma conversa nova (NÃO um chat vazio

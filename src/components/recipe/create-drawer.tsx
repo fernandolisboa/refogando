@@ -22,10 +22,17 @@
  * voltar/avançar do navegador levam a outra página, e o header (onde a gaveta mora) persiste entre
  * rotas. Sem fechar, a página nova carregava por trás do painel e do fundo borrado. Ver
  * `useFecharAoNavegar`.
+ *
+ * TEXTO DIGITADO NÃO SE PERDE SEM PERGUNTA (ADR-0066): com texto no caminho ativo, Escape, X, clique fora,
+ * `‹` de volta ao picker, link da gaveta, troca de rota e o voltar do navegador pedem confirmação
+ * (`useDiscardGuard`). Sem texto, ou com a Receita já salva na tela, fecham como sempre.
  */
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
+import { useSession } from '@/lib/auth-client'
+import { useDiscardGuard } from '@/components/discard-guard'
+import { VisitorInvite } from './visitor-invite'
 import { splitLocalePrefix } from '@/i18n/locale-path'
 import {
   Sheet,
@@ -54,12 +61,15 @@ export function CreateDrawer({
   initialQ,
   resumeSessionId,
   conversaHint = false,
+  // Na `/create` a gaveta é a página: o título dela é o `<h1>` (enquanto não há Receita, que traz o seu).
+  titleAsHeading = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialQ?: string
   resumeSessionId?: string
   conversaHint?: boolean
+  titleAsHeading?: boolean
 }) {
   const { messages } = useLocale()
   const d = messages.criarDrawer
@@ -78,14 +88,45 @@ export function CreateDrawer({
   const [wizardBack, setWizardBack] = useState<(() => void) | null>(null)
   const [stepNode, setStepNode] = useState<ReactNode>(null)
 
-  // Só REPASSA o dismiss quando NÃO está gerando. O X (`SheetClose`) e qualquer outro caminho
-  // chamam `onOpenChange` — abrir sempre passa; fechar é engolido durante a geração.
+  // ADR-0066: o caminho ativo conta se há texto digitado e se há uma Receita na tela.
+  const [dirty, setDirty] = useState(false)
+  const [recipeShown, setRecipeShown] = useState(false)
+  const session = useSession()
+  const isVisitor = !session.isPending && (session.error != null || !session.data)
+  const pathname = usePathname()
+
+  // Todo caminho que descartaria texto passa por aqui; durante a geração, nada fecha.
+  const guard = useDiscardGuard({
+    dirty: open && dirty,
+    busy: open && generating,
+    onDiscard: () => onOpenChange(false),
+  })
+  const fechar = () => guard.request(() => onOpenChange(false))
+
+  // O X (`SheetClose`), o Escape e o clique fora chegam aqui — abrir sempre passa.
   const handleOpenChange = (next: boolean) => {
-    if (!next && generating) return
-    onOpenChange(next)
+    if (next) onOpenChange(true)
+    else fechar()
   }
 
-  const fecharSeLinkParaEstaPagina = useFecharAoNavegar(open, generating, onOpenChange)
+  const fecharSeLinkParaEstaPagina = useFecharAoNavegar(open, generating, onOpenChange, fechar)
+
+  // Link da gaveta com texto digitado (fase de CAPTURA, antes do `Link` navegar): pergunta primeiro e,
+  // confirmado, repete o clique.
+  const linkConfirmado = useRef(false)
+  function protegerTexto(e: MouseEvent) {
+    if (!dirty || linkConfirmado.current) return
+    const link = linkDeSaida(e)
+    if (!link) return
+    e.preventDefault()
+    e.stopPropagation()
+    guard.request(() => {
+      linkConfirmado.current = true
+      link.click()
+      linkConfirmado.current = false
+      onOpenChange(false)
+    })
+  }
 
   // Método escolhido. Reaberturas re-semeiam o método inicial a partir dos deep-links.
   const seededMethod = (): Method => {
@@ -114,11 +155,13 @@ export function CreateDrawer({
     }
   }
 
-  // Voltar ao método-picker pelo header: zera o estado e o chrome do wizard.
+  // Voltar ao método-picker pelo header: zera o estado e o chrome do wizard (pergunta se há texto).
   function voltarParaPicker() {
-    setMethod(null)
-    setWizardBack(null)
-    setStepNode(null)
+    guard.request(() => {
+      setMethod(null)
+      setWizardBack(null)
+      setStepNode(null)
+    })
   }
 
   // O `‹` do header delega ao back STEP-AWARE do wizard quando ativo; senão volta ao picker.
@@ -134,6 +177,7 @@ export function CreateDrawer({
           : d.tituloConversa
 
   const hasBack = method !== null
+  const Titulo = titleAsHeading && !recipeShown ? 'h1' : 'h2'
 
   const methodCards: { key: Exclude<Method, null>; title: string; desc: string }[] = [
     { key: 'estruturado', title: d.metodoEstruturadoTitulo, desc: d.metodoEstruturadoDesc },
@@ -142,130 +186,147 @@ export function CreateDrawer({
   ]
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent
-        side="right"
-        closeLabel={d.fechar}
-        // Largura: no celular, tela cheia até os 384 px do `max-w-sm` da primitiva; no tablet, 672 px
-        // (`sm:max-w-2xl`); do desktop para cima, 768 px (`lg:max-w-3xl`). Era 512 px (`sm:max-w-lg`)
-        // até o handoff 82 e 448 px até o handoff 70.
-        className="w-full gap-6 overflow-y-auto sm:max-w-2xl lg:max-w-3xl"
-        onClick={fecharSeLinkParaEstaPagina}
-        // Bloqueia o dismiss por ESC / clique fora enquanto a geração roda (ver `generating`).
-        // O `preventDefault` impede o Radix de fechar; o painel segue "aberto e bloqueante".
-        onEscapeKeyDown={(e) => {
-          if (generating) e.preventDefault()
-        }}
-        onPointerDownOutside={(e) => {
-          if (generating) e.preventDefault()
-        }}
-      >
-        <SheetHeader className="flex flex-col gap-0">
-          <div className="flex flex-row items-start gap-3">
-            {hasBack && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={d.voltar}
-                // #193 (ADR-0021 dec.5 "aberto e bloqueante"): o `‹` também trava enquanto a
-                // geração corre — clicar desmontaria o wizard/inner e ORFANARIA o
-                // POST /api/generations (igual ao ESC/scrim/X, já bloqueados via `generating`).
-                disabled={generating}
-                onClick={handleHeaderBack}
-                className="-ml-2 shrink-0"
-              >
-                ‹
-              </Button>
-            )}
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-[0.64rem] font-semibold uppercase tracking-[0.16em] text-brand-ink">
-                {d.kicker}
-              </span>
-              <SheetTitle className="font-display text-xl font-semibold tracking-tight text-fg">
-                {headerTitle}
-              </SheetTitle>
-              <SheetDescription className="sr-only">{d.descricaoAcessivel}</SheetDescription>
+    <>
+      <Sheet open={open} onOpenChange={handleOpenChange}>
+        <SheetContent
+          side="right"
+          closeLabel={d.fechar}
+          // Largura: no celular, tela cheia até os 384 px do `max-w-sm` da primitiva; no tablet, 672 px
+          // (`sm:max-w-2xl`); do desktop para cima, 768 px (`lg:max-w-3xl`). Era 512 px (`sm:max-w-lg`)
+          // até o handoff 82 e 448 px até o handoff 70.
+          className="w-full gap-6 overflow-y-auto sm:max-w-2xl lg:max-w-3xl"
+          onClickCapture={protegerTexto}
+          onClick={fecharSeLinkParaEstaPagina}
+          // Bloqueia o dismiss por ESC / clique fora enquanto a geração roda (ver `generating`).
+          // O `preventDefault` impede o Radix de fechar; o painel segue "aberto e bloqueante".
+          onEscapeKeyDown={(e) => {
+            if (generating) e.preventDefault()
+          }}
+          onPointerDownOutside={(e) => {
+            if (generating) e.preventDefault()
+          }}
+        >
+          <SheetHeader className="flex flex-col gap-0">
+            <div className="flex flex-row items-start gap-3">
+              {hasBack && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={d.voltar}
+                  // #193 (ADR-0021 dec.5 "aberto e bloqueante"): o `‹` também trava enquanto a
+                  // geração corre — clicar desmontaria o wizard/inner e ORFANARIA o
+                  // POST /api/generations (igual ao ESC/scrim/X, já bloqueados via `generating`).
+                  disabled={generating}
+                  onClick={handleHeaderBack}
+                  className="-ml-2 shrink-0"
+                >
+                  ‹
+                </Button>
+              )}
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-[0.64rem] font-semibold uppercase tracking-[0.16em] text-brand-ink">
+                  {d.kicker}
+                </span>
+                <SheetTitle
+                  asChild
+                  className="font-display text-xl font-semibold tracking-tight text-fg"
+                >
+                  <Titulo>{headerTitle}</Titulo>
+                </SheetTitle>
+                <SheetDescription className="sr-only">{d.descricaoAcessivel}</SheetDescription>
+              </div>
             </div>
-          </div>
-          {/* Stepper do wizard estruturado (#193) — reportado pelo componente interno. */}
-          {stepNode}
-        </SheetHeader>
+            {/* Stepper do wizard estruturado (#193) — reportado pelo componente interno. */}
+            {stepNode}
+          </SheetHeader>
 
-        {/* Método-picker (3 cards). Escolher um card troca o estado local — não navega. */}
-        {method === null && (
-          <div className="flex flex-col gap-4">
-            <p className="text-muted">{d.pickerIntro}</p>
-            {methodCards.map((c) => (
-              <button
-                key={c.key}
-                type="button"
-                onClick={() => setMethod(c.key)}
-                className="flex items-center gap-4 rounded-lg border border-border bg-surface p-4 text-left shadow-sm transition-colors hover:border-brand/60 hover:bg-brand/5"
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="font-display text-base font-semibold tracking-tight text-fg">
-                    {c.title}
+          {/* Método-picker (3 cards). Escolher um card troca o estado local — não navega. */}
+          {method === null && (
+            <div className="flex flex-col gap-4">
+              {isVisitor && (
+                <VisitorInvite message={messages.criar.precisaEntrar} returnTo={pathname ?? '/create'} />
+              )}
+              {methodCards.map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() => setMethod(c.key)}
+                  className="flex items-center gap-4 rounded-lg border border-border bg-surface p-4 text-left shadow-sm transition-colors hover:border-brand/60 hover:bg-brand/5"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="font-display text-base font-semibold tracking-tight text-fg">
+                      {c.title}
+                    </span>
+                    <span className="text-sm text-muted">{c.desc}</span>
                   </span>
-                  <span className="text-sm text-muted">{c.desc}</span>
-                </span>
-                <span aria-hidden className="shrink-0 text-muted">
-                  ›
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
+                  <span aria-hidden className="shrink-0 text-muted">
+                    ›
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
 
-        {/* Prompt aberto (free_text) — ponta-a-ponta. Reusa o cérebro de geração existente; o
-            seam de heading/foco (h1 do nome da Receita ao gerar) mora DENTRO dele. `key` remonta
-            a cada abertura/escolha de método (estado limpo). */}
-        {method === 'prompt' && (
-          <CreateStructuredExperience
-            key={`prompt-${nonce}`}
-            forceMode="free_text"
-            hideModeToggle
-            initialFreeText={initialQ}
-            onLoadingChange={setGenerating}
-          />
-        )}
+          {/* Prompt aberto (free_text) — ponta-a-ponta. Reusa o cérebro de geração existente; o
+              seam de heading/foco (h1 do nome da Receita ao gerar) mora DENTRO dele. `key` remonta
+              a cada abertura/escolha de método (estado limpo). */}
+          {method === 'prompt' && (
+            <CreateStructuredExperience
+              key={`prompt-${nonce}`}
+              forceMode="free_text"
+              hideModeToggle
+              hideIntro
+              initialFreeText={initialQ}
+              onLoadingChange={setGenerating}
+              onDirtyChange={setDirty}
+              onRecipeShownChange={setRecipeShown}
+            />
+          )}
 
-        {/* Formulário estruturado (#193) — wizard de 3 passos que monta o Briefing e gera via o
-            caminho `structured` (POST /api/generations). Reusa o motor de geração/result/cap/erro
-            do spine (`useRecipeGeneration` + `GenerationResultRegion`); o `‹` do header delega ao
-            back step-aware do wizard e o stepper sobe pro header. `key` remonta a cada abertura. */}
-        {method === 'estruturado' && (
-          <CreateStructuredWizard
-            key={`estruturado-${nonce}`}
-            onExit={voltarParaPicker}
-            // `setState` com função-valor: embrulha (senão React trataria o handler como updater).
-            // `null` zera o chrome (sem wizard ativo) → o `‹` volta ao método-picker.
-            onBackHandlerChange={(h) => setWizardBack(h ? () => h : null)}
-            onStepLabelChange={setStepNode}
-            onLoadingChange={setGenerating}
-          />
-        )}
-        {/* Conversa (#194) — chat multi-turno + "Destilar receita". REUSA o cérebro do Modo
-            conversa (`useConversationChat`): stream NDJSON, destilação bloqueante, retomada (#15)
-            e cap #167. Conversa IDLE NÃO tem `<h1>` (o `SheetTitle` é o `<h2>` do diálogo); o nome
-            da Receita destilada vira o ÚNICO `<h1>`. `resumeSessionId` reidrata a retomada; `key`
-            remonta a cada abertura/escolha de método (estado limpo). */}
-        {method === 'conversa' && (
-          <CreateConversaExperience
-            key={`conversa-${nonce}`}
-            resumeSessionId={resumeSessionId}
-            onLoadingChange={setGenerating}
-          />
-        )}
-      </SheetContent>
-    </Sheet>
+          {/* Formulário estruturado (#193) — wizard de 3 passos que monta o Briefing e gera via o
+              caminho `structured` (POST /api/generations). Reusa o motor de geração/result/cap/erro
+              do spine (`useRecipeGeneration` + `GenerationResultRegion`); o `‹` do header delega ao
+              back step-aware do wizard e o stepper sobe pro header. `key` remonta a cada abertura. */}
+          {method === 'estruturado' && (
+            <CreateStructuredWizard
+              key={`estruturado-${nonce}`}
+              onExit={voltarParaPicker}
+              // `setState` com função-valor: embrulha (senão React trataria o handler como updater).
+              // `null` zera o chrome (sem wizard ativo) → o `‹` volta ao método-picker.
+              onBackHandlerChange={(h) => setWizardBack(h ? () => h : null)}
+              onStepLabelChange={setStepNode}
+              onLoadingChange={setGenerating}
+              onDirtyChange={setDirty}
+              onRecipeShownChange={setRecipeShown}
+            />
+          )}
+          {/* Conversa (#194) — chat multi-turno + "Destilar receita". REUSA o cérebro do Modo
+              conversa (`useConversationChat`): stream NDJSON, destilação bloqueante, retomada (#15)
+              e cap #167. Conversa IDLE NÃO tem `<h1>` (o `SheetTitle` é o `<h2>` do diálogo); o nome
+              da Receita destilada vira o ÚNICO `<h1>`. `resumeSessionId` reidrata a retomada; `key`
+              remonta a cada abertura/escolha de método (estado limpo). */}
+          {method === 'conversa' && (
+            <CreateConversaExperience
+              key={`conversa-${nonce}`}
+              resumeSessionId={resumeSessionId}
+              onLoadingChange={setGenerating}
+              onDirtyChange={setDirty}
+              onRecipeShownChange={setRecipeShown}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+      {guard.dialog}
+    </>
   )
 }
 
 /**
  * Fecha a gaveta quando a pessoa sai da página por um link dela ou pelo voltar/avançar.
  *
- *  - TROCA DE ROTA: o `pathname` mudou com a gaveta aberta → fecha. O `usePathname` só muda quando
+ *  - TROCA DE ROTA: o `pathname` mudou com a gaveta aberta → fecha (`fechar`: com texto digitado, a
+ *    gaveta fica aberta sobre a página nova e pergunta antes). O `usePathname` só muda quando
  *    a navegação (uma transição do App Router) é montada: na receita, que não tem `loading.tsx`
  *    desde o handoff 71, quando a página chega, então o painel some junto com a página antiga, sem
  *    mostrá-la de novo no meio do caminho; nas rotas de `(com-carregamento)`, quando o esqueleto
@@ -283,29 +344,22 @@ function useFecharAoNavegar(
   open: boolean,
   generating: boolean,
   onOpenChange: (open: boolean) => void,
+  // O fechar que pergunta antes, se há texto (ADR-0066): a troca de rota não joga nada fora sozinha.
+  fechar: () => void,
 ): (e: MouseEvent) => void {
   const pathname = usePathname()
   const lastPathnameRef = useRef(pathname)
   useEffect(() => {
     if (lastPathnameRef.current === pathname) return
     lastPathnameRef.current = pathname
-    if (open && !generating) onOpenChange(false)
-  }, [pathname, open, generating, onOpenChange])
+    if (open && !generating) fechar()
+  }, [pathname, open, generating, fechar])
 
   return (e) => {
-    if (generating || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    const link = e.target instanceof Element ? e.target.closest('a[href]') : null
-    if (!(link instanceof HTMLAnchorElement)) return
-    if ((link.target && link.target !== '_self') || link.hasAttribute('download')) return
-    // `link.href` já é absoluto; um href malformado volta cru e o `new URL` lança. (Sem
-    // `URL.canParse`: falta no Safari 16 e no Chrome 111, que o browserslist do Next cobre.)
-    let destino: URL
-    try {
-      destino = new URL(link.href)
-    } catch {
-      return
-    }
-    if (destino.origin !== window.location.origin || destino.hash !== '') return
+    if (generating) return
+    const link = linkDeSaida(e)
+    if (!link) return
+    const destino = new URL(link.href)
     const atual = splitLocalePrefix(window.location.pathname)
     if (atual.rest === '/create') return
     // Link sem locale (`/me/meal-plan`): o proxy o prefixa com o locale atual, então compara sem o
@@ -316,4 +370,24 @@ function useFecharAoNavegar(
     if (!mesmaPagina) return
     onOpenChange(false)
   }
+}
+
+/**
+ * O link interno que um clique simples vai seguir nesta aba; `null` para nova aba, download, clique com
+ * modificador, âncora (`#…`) e outra origem (essa recarrega a página, e o `beforeunload` cobre).
+ */
+function linkDeSaida(e: MouseEvent): HTMLAnchorElement | null {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null
+  const link = e.target instanceof Element ? e.target.closest('a[href]') : null
+  if (!(link instanceof HTMLAnchorElement)) return null
+  if ((link.target && link.target !== '_self') || link.hasAttribute('download')) return null
+  // `link.href` já é absoluto; um href malformado volta cru e o `new URL` lança. (Sem
+  // `URL.canParse`: falta no Safari 16 e no Chrome 111, que o browserslist do Next cobre.)
+  let destino: URL
+  try {
+    destino = new URL(link.href)
+  } catch {
+    return null
+  }
+  return destino.origin === window.location.origin && destino.hash === '' ? link : null
 }

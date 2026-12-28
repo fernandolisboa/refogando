@@ -8,6 +8,7 @@
  */
 import { useState } from 'react'
 import { useLocale } from '@/i18n/provider'
+import { useDiscardGuard } from '@/components/discard-guard'
 import {
   Sheet,
   SheetContent,
@@ -31,34 +32,29 @@ export function CatalogEditModal({
 }) {
   const { messages } = useLocale()
   const m = messages.curadoria
-  // O form sinaliza confirm-aberto pra cima (#197). No modo catálogo não há confirm (sem publish/
-  // delete), mas mantemos o contrato (no-op funcional — `confirmOpen` fica sempre false).
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  // ADR-0066: com edição não salva, fechar pergunta antes.
+  const [dirty, setDirty] = useState(false)
+  const guard = useDiscardGuard({ dirty: open && dirty, onDiscard: () => onOpenChange(false) })
+  const fechar = () => guard.request(() => onOpenChange(false))
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="center"
-        closeLabel={messages.edicaoPropria.modalFechar}
-        onEscapeKeyDown={(e) => {
-          if (confirmOpen) e.preventDefault()
-        }}
-        onPointerDownOutside={(e) => {
-          if (confirmOpen) e.preventDefault()
-        }}
-      >
-        <SheetHeader>
-          <SheetTitle>{m.filaEditarTitulo}</SheetTitle>
-          <SheetDescription>{m.filaEditarDescricao}</SheetDescription>
-        </SheetHeader>
-        <RecipeEditForm
-          view={view}
-          mode="catalog"
-          onSaved={onSaved}
-          onCancel={() => onOpenChange(false)}
-          onConfirmOpenChange={setConfirmOpen}
-        />
-      </SheetContent>
-    </Sheet>
+    <>
+      <Sheet open={open} onOpenChange={(next) => (next ? onOpenChange(true) : fechar())}>
+        <SheetContent side="center" closeLabel={messages.edicaoPropria.modalFechar}>
+          <SheetHeader>
+            <SheetTitle>{m.filaEditarTitulo}</SheetTitle>
+            <SheetDescription>{m.filaEditarDescricao}</SheetDescription>
+          </SheetHeader>
+          <RecipeEditForm
+            view={view}
+            mode="catalog"
+            onSaved={onSaved}
+            onCancel={fechar}
+            onDirtyChange={setDirty}
+          />
+        </SheetContent>
+      </Sheet>
+      {guard.dialog}
+    </>
   )
 }
