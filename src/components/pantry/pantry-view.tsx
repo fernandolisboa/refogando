@@ -221,6 +221,7 @@ export function PantryView() {
     const res = await fetch('/api/me/pantry', { method: 'DELETE' })
     if (!res.ok) return false
     setItems([])
+    setStale(false)
     return true
   }
 

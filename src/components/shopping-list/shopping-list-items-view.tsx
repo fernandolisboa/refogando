@@ -84,6 +84,8 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
   // Uma recarga que saiu ANTES de um marcar/desmarcar não pode desfazê-lo ao chegar depois.
   const toggleSeq = useRef(0)
   const toggledAt = useRef(new Map<string, number>())
+  // Só a recarga mais recente vale: uma resposta velha traria de volta o que já foi apagado.
+  const loadSeq = useRef(0)
   const removal = useConfirmAction<Removal>()
   const headingRef = useRef<HTMLHeadingElement>(null)
   // Para onde o foco vai quando a remoção leva embora o botão que a pediu (o item vizinho).
@@ -97,19 +99,23 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
   const [editSaving, setEditSaving] = useState(false)
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current
     const fail = () => {
+      if (seq !== loadSeq.current) return
       setStale(true)
       setStatus((prev) => (prev === 'loading' ? 'error' : prev))
     }
     const started = toggleSeq.current
     try {
       const res = await fetch(`/api/me/shopping-lists/${listId}/items`)
+      if (seq !== loadSeq.current) return
       if (res.status === 404) {
         setStatus('notFound')
         return
       }
       if (!res.ok) return fail()
       const body = (await res.json()) as ItemsResponse
+      if (seq !== loadSeq.current) return
       setListName(body.list.name)
       setItems((prev) =>
         body.items.map((item) => {
