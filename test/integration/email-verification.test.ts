@@ -304,7 +304,9 @@ describe('confirmação de email (#470)', () => {
   it('reenvio público: a falha do envio não muda a resposta (só a conta pendente chega ao envio)', async () => {
     await signUp('falha@verify.test')
     mailer.accountSent.splice(0)
-    const spy = vi.spyOn(getAuth().api, 'requestPasswordReset').mockRejectedValue(new Error('falha@verify.test'))
+    // Como o erro do Drizzle: o email vai na mensagem e o SQLSTATE na causa.
+    const failure = new Error('params: falha@verify.test', { cause: { code: '42501', detail: 'falha@verify.test' } })
+    const spy = vi.spyOn(getAuth().api, 'requestPasswordReset').mockRejectedValue(failure)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     const pending = await post('/send-verification-email', { email: 'falha@verify.test' })
@@ -314,7 +316,8 @@ describe('confirmação de email (#470)', () => {
     expect(pending.status).toBe(200)
     expect(missing.status).toBe(200)
     expect(await pending.json()).toEqual(await missing.json())
-    expect(warn.mock.calls.flat().join(' ')).not.toContain('falha@verify.test')
+    // A falha engolida precisa deixar rastro, sem o email.
+    expect(warn.mock.calls).toEqual([['[auth] envio da confirmação falhou: Error 42501']])
     spy.mockRestore()
     warn.mockRestore()
   })
