@@ -42,6 +42,8 @@ const eslintConfig = [
     // Handoff 71: o `useSession` cru do Better Auth quebra a hidratação (snapshot de servidor = valor
     // atual do atom). Use o `useSession` de `@/lib/auth-client`, que embrulha o da lib.
     rules: {
+      // ADR-0067: "tem certeza?" é o `ConfirmDialog`, nunca a janela do navegador.
+      'no-alert': 'error',
       'no-restricted-properties': [
         'error',
         {

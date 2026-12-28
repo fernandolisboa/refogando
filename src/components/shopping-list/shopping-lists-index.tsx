@@ -5,7 +5,7 @@
  * Listas (nome + nº de itens), cria uma nova e apaga (com confirmação). Consome
  * `GET/POST /api/me/shopping-lists` e `DELETE /api/me/shopping-lists/[listId]` (ADR-0032).
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { ShoppingCart, Trash2 } from 'lucide-react'
@@ -14,6 +14,9 @@ import { SHOPPING_LIST_NAME_MAX } from '@/domain/shopping-list'
 import { useSession } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirmAction } from '@/components/ui/use-confirm-action'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 import { shoppingListCreateErrorMessage } from './shopping-list-errors'
 
 type ListSummary = { id: string; name: string; itemCount: number }
@@ -31,6 +34,8 @@ export function ShoppingListsIndex() {
   const [newName, setNewName] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const deletion = useConfirmAction<ListSummary>()
+  const listRef = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
     try {
@@ -54,6 +59,11 @@ export function ShoppingListsIndex() {
     }, 0)
     return () => clearTimeout(t)
   }, [authed, load])
+
+  function retry() {
+    setStatus('loading')
+    void load()
+  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
@@ -80,29 +90,17 @@ export function ShoppingListsIndex() {
     }
   }
 
-  async function handleDelete(list: ListSummary) {
-    if (!window.confirm(m.confirmarApagarLista.replace('{nome}', () => list.name))) return
+  async function remove(list: ListSummary): Promise<boolean> {
     setError(null)
+    const res = await fetch(`/api/me/shopping-lists/${list.id}`, { method: 'DELETE' })
+    // 404: já foi apagada (outra aba). Vale como feito.
+    if (!res.ok && res.status !== 404) return false
     setLists((prev) => prev.filter((l) => l.id !== list.id))
-    try {
-      const res = await fetch(`/api/me/shopping-lists/${list.id}`, { method: 'DELETE' })
-      if (!res.ok && res.status !== 404) {
-        setError(m.erro)
-        await load()
-      }
-    } catch {
-      setError(m.erro)
-      await load()
-    }
+    void load()
+    return true
   }
 
-  if (session.isPending) {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
+  if (session.isPending) return <LoadingSkeleton label={messages.system.loading} />
   if (!authed) {
     const returnTo = pathname ?? '/me/shopping-lists'
     return (
@@ -117,7 +115,8 @@ export function ShoppingListsIndex() {
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={handleCreate} className="flex flex-wrap items-start gap-2">
+      {/* Uma linha só até em 360 px: o campo encolhe, o botão não. */}
+      <form onSubmit={handleCreate} className="flex items-start gap-2">
         <label htmlFor="nova-lista-indice" className="sr-only">
           {m.nomeNovaLista}
         </label>
@@ -130,9 +129,9 @@ export function ShoppingListsIndex() {
           }}
           placeholder={m.nomeNovaLista}
           maxLength={SHOPPING_LIST_NAME_MAX}
-          className="w-64"
+          className="min-w-0 flex-1 sm:max-w-64"
         />
-        <Button type="submit" variant="secondary" disabled={creating || newName.trim() === ''}>
+        <Button type="submit" variant="secondary" className="shrink-0" disabled={creating || newName.trim() === ''}>
           {m.criarLista}
         </Button>
       </form>
@@ -143,14 +142,15 @@ export function ShoppingListsIndex() {
         </p>
       )}
 
-      <div aria-live="polite" className="text-sm text-muted">
-        {status === 'loading' && <p>{messages.system.loading}</p>}
-        {status === 'error' && (
-          <p role="alert" className="font-medium text-fg">
-            {m.erroCarregarListas}
-          </p>
-        )}
-      </div>
+      {status === 'loading' && lists.length === 0 && <LoadingSkeleton label={messages.system.loading} />}
+      {status === 'error' && (
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <p className="text-sm font-medium text-fg">{m.erroCarregarListas}</p>
+          <Button variant="secondary" size="sm" onClick={retry}>
+            {messages.system.retry}
+          </Button>
+        </div>
+      )}
 
       {status === 'idle' && lists.length === 0 && (
         <p className="text-muted">
@@ -161,6 +161,8 @@ export function ShoppingListsIndex() {
         </p>
       )}
 
+      {/* Recebe o foco quando a lista apagada leva junto o botão que a apagou. */}
+      <div ref={listRef} tabIndex={-1}>
       {lists.length > 0 && (
         <ul className="flex flex-col gap-2">
           {lists.map((l) => (
@@ -181,7 +183,7 @@ export function ShoppingListsIndex() {
               <button
                 type="button"
                 aria-label={m.apagarLista.replace('{nome}', () => l.name)}
-                onClick={() => void handleDelete(l)}
+                onClick={() => deletion.ask(l)}
                 className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-brand/10 hover:text-fg"
               >
                 <Trash2 className="size-4" aria-hidden />
@@ -190,6 +192,22 @@ export function ShoppingListsIndex() {
           ))}
         </ul>
       )}
+      </div>
+
+      <ConfirmDialog
+        open={deletion.open}
+        onOpenChange={deletion.onOpenChange}
+        title={m.confirmarApagarLista.replace('{nome}', () => deletion.target?.name ?? '')}
+        description={m.apagarListaConsequencia}
+        confirmLabel={deletion.failed ? messages.system.retry : m.apagarListaConfirmar}
+        cancelLabel={m.cancelar}
+        onConfirm={() => void deletion.run(remove)}
+        destructive
+        pending={deletion.pending}
+        pendingLabel={m.apagando}
+        error={deletion.failed ? m.erroApagarLista : null}
+        fallbackFocus={() => listRef.current}
+      />
     </div>
   )
 }

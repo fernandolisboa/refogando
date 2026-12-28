@@ -257,6 +257,23 @@ describe('PantryView', () => {
     )
   })
 
+  it('"Limpar despensa" confirma no diálogo; cancelar não apaga', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockFetch({ items: [{ id: 'i1', nome: 'ovo' }], matches: [] })
+    renderView()
+    await user.click(await screen.findByRole('button', { name: M.limpar }))
+    await user.click(screen.getByRole('button', { name: M.cancelar }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: M.limpar }))
+    const dialog = screen.getByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: M.limpar }))
+    // O mock responde 404 ao DELETE da Despensa inteira: o diálogo fica e diz o erro.
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(M.erro)
+    expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/me/pantry')).toBe(true)
+    expect(within(dialog).getByRole('button', { name: ptBR.system.retry })).toBeEnabled()
+  })
+
   it('tirar um item chama o DELETE daquele item', async () => {
     const user = userEvent.setup()
     const { calls } = mockFetch({
@@ -361,5 +378,26 @@ describe('PantryView', () => {
     await user.type(screen.getByLabelText(M.basicoAdicionarRotulo), 'alho')
     await user.click(within(form).getByRole('button', { name: M.adicionar }))
     expect(await screen.findByRole('alert')).toHaveTextContent(M.basicosErroDados.replace('{max}', '60').replace('{teto}', '30'))
+  })
+})
+
+describe('PantryView — resultados que falham (revisão geral E2)', () => {
+  it('oferece tentar de novo', async () => {
+    const user = userEvent.setup()
+    let attempts = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: Parameters<typeof fetch>[0]) => {
+        const matches = String(input).includes('/matches')
+        if (matches && ++attempts === 1) throw new TypeError('Failed to fetch')
+        const body = matches ? { matches: [] } : { items: [{ id: 'i1', nome: 'ovo' }] }
+        return { ok: true, status: 200, json: async () => body } as Response
+      }),
+    )
+    authMock.session = { data: { user: { id: 'u1' } }, isPending: false, error: null }
+    renderView()
+    expect(await screen.findByRole('alert')).toHaveTextContent(M.erroCarregarResultados)
+    await user.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(await screen.findByText(M.semResultados)).toBeInTheDocument()
   })
 })

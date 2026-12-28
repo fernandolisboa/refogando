@@ -4,14 +4,14 @@
  * foco inicial em "cancelar" (a saída segura), Escape cancela, clique fora NÃO fecha. Empilha por cima de um
  * `Sheet`: o Escape para na camada de cima (pilha do Radix) e o clique é ignorado pelo `SheetContent`, que
  * reconhece o `data-slot="confirm-dialog"`. É o único
- * diálogo de "tem certeza?" da casa (descartar texto, apagar, publicar mudança); os `window.confirm` que
- * restam migram para ele.
+ * diálogo de "tem certeza?" da casa (descartar texto, apagar, publicar mudança); o ESLint (`no-alert`)
+ * proíbe o `window.confirm`.
  *
  * Controlado, e o confirmar NÃO fecha sozinho: quem chama fecha (na hora, em `onConfirm`, ou depois da
  * resposta do servidor, com `pending` enquanto espera). Os textos chegam já localizados.
  *
  * O foco volta para onde estava quando o diálogo abriu (não há `Trigger`: o Radix sozinho o jogaria no
- * `body`).
+ * `body`). Se a ação confirmada tirou esse botão da tela (ou o desabilitou), vai para `fallbackFocus`.
  */
 import * as React from 'react'
 import { AlertDialog } from 'radix-ui'
@@ -28,6 +28,8 @@ export function ConfirmDialog({
   destructive = false,
   pending = false,
   pendingLabel,
+  error,
+  fallbackFocus,
 }: {
   open: boolean
   /** `false` quando a pessoa desiste (botão de cancelar ou Escape). */
@@ -44,6 +46,10 @@ export function ConfirmDialog({
   pending?: boolean
   /** Rótulo do botão de confirmar enquanto `pending`. */
   pendingLabel?: string
+  /** A última tentativa falhou: a mensagem fica no diálogo, com o confirmar como nova tentativa. */
+  error?: string | null
+  /** Para onde o foco vai quando o botão de origem sumiu ou ficou desabilitado. */
+  fallbackFocus?: () => HTMLElement | null
 }) {
   const returnFocusRef = React.useRef<HTMLElement | null>(null)
 
@@ -62,9 +68,12 @@ export function ConfirmDialog({
           onCloseAutoFocus={(e) => {
             const target = returnFocusRef.current
             returnFocusRef.current = null
-            if (!target?.isConnected) return
+            // `body` = o clique não focou o botão (Safari): conta como sem origem.
+            const usable = target && target !== document.body && target.isConnected && !target.matches(':disabled')
+            const next = usable ? target : fallbackFocus?.()
+            if (!next) return
             e.preventDefault()
-            target.focus()
+            next.focus()
           }}
           onEscapeKeyDown={(e) => {
             if (pending) e.preventDefault()
@@ -77,6 +86,11 @@ export function ConfirmDialog({
             <AlertDialog.Description className="text-sm text-muted">
               {description}
             </AlertDialog.Description>
+          )}
+          {error && (
+            <p role="alert" className="text-sm font-medium text-fg">
+              {error}
+            </p>
           )}
           <div className="flex flex-wrap justify-end gap-3">
             <AlertDialog.Cancel asChild>

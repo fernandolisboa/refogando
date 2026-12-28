@@ -22,6 +22,9 @@ import { recipeDetailPath } from '@/domain/recipe-detail-route'
 import { imageSrcSetProps } from '@/domain/image-variants'
 import { ShoppingListAddBar } from './shopping-list-add-bar'
 import { RecipeLink } from '@/components/recipe/recipe-link'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirmAction } from '@/components/ui/use-confirm-action'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type Summary = { id: string; name: string; createdAt: string; itemCount: number }
 type Selected = 'all' | string // 'all' = "Todos"; senão um collection id
@@ -56,12 +59,23 @@ export function SavedRecipesView() {
 
   const abortRef = useRef<AbortController | null>(null)
 
+  const [collectionsError, setCollectionsError] = useState(false)
+  // "Tentar de novo" das receitas: refaz o efeito sem mudar a seleção.
+  const [reload, setReload] = useState(0)
+  const deletion = useConfirmAction<string>()
+  const chipsRef = useRef<HTMLDivElement>(null)
+
   // Carrega/recarrega as coleções (após mutações). Não depende do `selected`.
   const loadCollections = useCallback(async () => {
-    const res = await fetch('/api/me/collections')
-    if (!res.ok) return
-    const body = (await res.json()) as { collections: Summary[] }
-    setCollections(body.collections)
+    try {
+      const res = await fetch('/api/me/collections')
+      if (!res.ok) return setCollectionsError(true)
+      const body = (await res.json()) as { collections: Summary[] }
+      setCollections(body.collections)
+      setCollectionsError(false)
+    } catch {
+      setCollectionsError(true)
+    }
   }, [])
 
   useEffect(() => {
@@ -93,8 +107,10 @@ export function SavedRecipesView() {
       void (async () => {
         try {
           const res = await fetch(url, { signal: controller.signal })
-          if (res.status === 404) {
+          if (res.status === 404 && selected !== 'all') {
+            // A coleção sumiu (apagada em outra aba): volta a "Todos" e tira o chip dela.
             setSelected('all')
+            void loadCollections()
             return
           }
           if (!res.ok) {
@@ -115,7 +131,7 @@ export function SavedRecipesView() {
       clearTimeout(t)
       controller.abort()
     }
-  }, [authed, selected, locale])
+  }, [authed, selected, locale, reload, loadCollections])
 
   // Trocar de aba ("Todos"/coleção) limpa a seleção em curso (fatia E, #530) — a seleção não
   // sobrevive à troca de view, evita "selecionei aqui, adicionei lá" por engano. Deferido (espelha
@@ -181,22 +197,18 @@ export function SavedRecipesView() {
     }
   }
 
-  async function handleDelete(id: string) {
+  async function remove(id: string): Promise<boolean> {
     const res = await fetch(`/api/me/collections/${id}`, { method: 'DELETE' })
-    if (res.ok) {
-      if (selected === id) setSelected('all')
-      await loadCollections()
-    }
+    // 404: já foi apagada (outra aba). Vale como feito.
+    if (!res.ok && res.status !== 404) return false
+    setCollections((prev) => prev.filter((c) => c.id !== id))
+    if (selected === id) setSelected('all')
+    void loadCollections()
+    return true
   }
 
   // ── Guards de sessão ─────────────────────────────────────────────────────────
-  if (session.isPending) {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
+  if (session.isPending) return <LoadingSkeleton label={messages.system.loading} shape="cards" />
   if (!authed) {
     return (
       <div className="flex flex-col items-start gap-4">
@@ -214,7 +226,7 @@ export function SavedRecipesView() {
     <div className="flex flex-col gap-8">
       {/* Trilha de coleções: "Todos" + cada coleção. `radiogroup` semântico (seleção única). */}
       <nav aria-label={m.colecoes} className="flex flex-col gap-3">
-        <div role="radiogroup" aria-label={m.colecoes} className="flex flex-wrap gap-2">
+        <div ref={chipsRef} role="radiogroup" aria-label={m.colecoes} className="flex flex-wrap gap-2">
           <SelectorChip
             label={m.todos}
             selected={selected === 'all'}
@@ -234,6 +246,15 @@ export function SavedRecipesView() {
             />
           ))}
         </div>
+
+        {collectionsError && (
+          <div role="alert" className="flex flex-wrap items-center gap-3">
+            <p className="text-sm font-medium text-fg">{m.erroCarregarColecoes}</p>
+            <Button type="button" variant="secondary" size="sm" onClick={() => void loadCollections()}>
+              {messages.system.retry}
+            </Button>
+          </div>
+        )}
 
         {/* Criar nova coleção. */}
         <form onSubmit={handleCreate} className="flex flex-wrap items-start gap-2">
@@ -270,7 +291,7 @@ export function SavedRecipesView() {
           collection={collections.find((c) => c.id === selected)}
           m={m}
           onRename={handleRename}
-          onDelete={handleDelete}
+          onDelete={deletion.ask}
         />
       )}
 
@@ -329,7 +350,8 @@ export function SavedRecipesView() {
                     <img
                       {...imageSrcSetProps(item.imageSrcSet, 'listCard')}
                       src={item.imageUrl}
-                      alt={item.name}
+                      // O nome já está no texto do mesmo link: repetido no alt, o leitor o diria duas vezes.
+                      alt=""
                       referrerPolicy="no-referrer"
                       loading="lazy" // #462: lista longa de salvos — thumb baixa só ao aproximar da viewport
                       className="aspect-video w-full rounded-lg border border-border object-cover"
@@ -369,15 +391,39 @@ export function SavedRecipesView() {
         <p className="text-muted">{selected === 'all' ? m.vazio : m.vazioColecao}</p>
       )}
 
-      {/* Live region: loading/erro. */}
-      <div aria-live="polite" className="text-sm text-muted">
-        {status === 'loading' && <p>{messages.system.loading}</p>}
-        {status === 'error' && (
-          <p role="alert" className="font-medium text-fg">
-            {m.erroCarregar}
-          </p>
-        )}
-      </div>
+      {status === 'loading' && <LoadingSkeleton label={messages.system.loading} shape="cards" />}
+      {status === 'error' && (
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <p className="text-sm font-medium text-fg">{m.erroCarregar}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setStatus('loading')
+              setReload((n) => n + 1)
+              void loadCollections()
+            }}
+          >
+            {messages.system.retry}
+          </Button>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={deletion.open}
+        onOpenChange={deletion.onOpenChange}
+        title={m.confirmarApagar}
+        description={m.apagarConsequencia}
+        confirmLabel={deletion.failed ? messages.system.retry : m.apagarConfirmar}
+        cancelLabel={m.cancelar}
+        onConfirm={() => void deletion.run(remove)}
+        destructive
+        pending={deletion.pending}
+        pendingLabel={m.apagando}
+        error={deletion.failed ? m.erroApagar : null}
+        fallbackFocus={() => chipsRef.current?.querySelector<HTMLElement>('[role="radio"]') ?? null}
+      />
     </div>
   )
 }
@@ -519,9 +565,7 @@ function CollectionActions({
       <Button
         type="button"
         variant="ghost"
-        onClick={() => {
-          if (window.confirm(m.confirmarApagar)) onDelete(collection.id)
-        }}
+        onClick={() => onDelete(collection.id)}
       >
         {m.apagar}
       </Button>

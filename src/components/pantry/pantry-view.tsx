@@ -34,6 +34,9 @@ import { Input } from '@/components/ui/input'
 import { MealPlanThumb } from '@/components/meal-plan/meal-plan-thumb'
 import { PlanRecipePopoverButton } from '@/components/meal-plan/plan-recipe-panel'
 import { RecipeLink } from '@/components/recipe/recipe-link'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirmAction } from '@/components/ui/use-confirm-action'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type PantryItem = { id: string; nome: string }
 type PantryMatch = {
@@ -71,6 +74,7 @@ export function PantryView() {
   const [listPending, setListPending] = useState<string | null>(null)
   const [listOutcome, setListOutcome] = useState<ListOutcome | null>(null)
   const matchAbort = useRef<AbortController | null>(null)
+  const clearing = useConfirmAction<true>()
 
   const loadMatches = useCallback(async () => {
     matchAbort.current?.abort()
@@ -193,16 +197,13 @@ export function PantryView() {
     }
   }
 
-  async function handleClear() {
-    if (!window.confirm(m.confirmarLimpar)) return
+  async function clear(): Promise<boolean> {
     setError(null)
-    try {
-      const res = await fetch('/api/me/pantry', { method: 'DELETE' })
-      if (!res.ok) setError(m.erro)
-    } catch {
-      setError(m.erro)
-    }
+    const res = await fetch('/api/me/pantry', { method: 'DELETE' })
+    if (!res.ok) return false
+    setItems([])
     await loadItems()
+    return true
   }
 
   async function handleMissingToList(recipeId: string) {
@@ -238,13 +239,7 @@ export function PantryView() {
     }
   }
 
-  if (session.isPending) {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
+  if (session.isPending) return <LoadingSkeleton label={messages.system.loading} />
   if (!authed) {
     const returnTo = pathname ?? '/me/pantry'
     return (
@@ -256,13 +251,7 @@ export function PantryView() {
       </div>
     )
   }
-  if (status === 'loading') {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
+  if (status === 'loading') return <LoadingSkeleton label={messages.system.loading} />
   if (status === 'error') {
     return (
       <div role="alert" className="flex flex-col items-start gap-3">
@@ -347,7 +336,7 @@ export function PantryView() {
               <p className="text-sm text-muted">
                 {items.length === 1 ? m.itemContagem : m.itensContagem.replace('{n}', String(items.length))}
               </p>
-              <Button variant="ghost" size="sm" onClick={() => void handleClear()}>
+              <Button variant="ghost" size="sm" onClick={() => clearing.ask(true)}>
                 {m.limpar}
               </Button>
             </div>
@@ -401,9 +390,18 @@ export function PantryView() {
             <p className="text-xs text-muted">{m.comoCasa}</p>
           </div>
 
+          {/* Esqueleto só na primeira busca; nas seguintes os resultados ficam na tela (sem pulo). */}
+          {matchStatus === 'loading' && matches.length === 0 && <LoadingSkeleton label={messages.system.loading} />}
+          {matchStatus === 'error' && (
+            <div role="alert" className="flex flex-wrap items-center gap-3">
+              <p className="text-sm font-medium text-fg">{m.erroCarregarResultados}</p>
+              <Button variant="secondary" size="sm" onClick={() => void loadMatches()}>
+                {messages.system.retry}
+              </Button>
+            </div>
+          )}
           <div aria-live="polite" className="text-sm text-muted">
-            {matchStatus === 'loading' && <p>{messages.system.loading}</p>}
-            {matchStatus === 'error' && <p className="font-medium text-fg">{m.erroCarregarResultados}</p>}
+            {matchStatus === 'loading' && matches.length > 0 && <p>{messages.system.loading}</p>}
             {matchStatus === 'idle' && matches.length === 0 && <p>{m.semResultados}</p>}
           </div>
 
@@ -439,6 +437,21 @@ export function PantryView() {
           </div>
         </section>
       )}
+
+      <ConfirmDialog
+        open={clearing.open}
+        onOpenChange={clearing.onOpenChange}
+        title={m.confirmarLimpar}
+        description={m.limparConsequencia}
+        confirmLabel={clearing.failed ? messages.system.retry : m.limpar}
+        cancelLabel={m.cancelar}
+        onConfirm={() => void clearing.run(clear)}
+        destructive
+        pending={clearing.pending}
+        pendingLabel={m.limpando}
+        error={clearing.failed ? m.erro : null}
+        fallbackFocus={() => document.getElementById('despensa-adicionar')}
+      />
     </div>
   )
 }

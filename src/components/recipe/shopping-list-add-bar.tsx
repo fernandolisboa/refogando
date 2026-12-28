@@ -40,6 +40,7 @@ export function ShoppingListAddBar({
   const [newListName, setNewListName] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   // Carrega as Listas do usuário ao montar (a barra só existe enquanto há seleção — ver
   // `SavedRecipesView`). Escolhe a primeira lista existente por padrão; sem nenhuma, cai em
@@ -65,7 +66,7 @@ export function ShoppingListAddBar({
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [attempt])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -116,9 +117,20 @@ export function ShoppingListAddBar({
   }
   if (status === 'error') {
     return (
-      <p role="alert" className="text-sm font-medium text-fg">
-        {m.erroCarregarListas}
-      </p>
+      <div role="alert" className="flex flex-wrap items-center gap-3">
+        <p className="text-sm font-medium text-fg">{m.erroCarregarListas}</p>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            setStatus('loading')
+            setAttempt((n) => n + 1)
+          }}
+        >
+          {messages.system.retry}
+        </Button>
+      </div>
     )
   }
 
