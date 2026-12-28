@@ -87,3 +87,21 @@ ao passar o mouse. Decisão de região tomada por ele no mesmo dia ("Mover para 
   revisita em 5 minutos mostra o estado antigo.
 - Novo link de lista para o detalhe: usar `RecipeLink`.
 - Trocar de região de novo muda a política (item 5) e o texto do consentimento das restrições (CLAUDE.md, Privacidade).
+
+## Adendo 2026-12-28: pintura da página da receita (review geral, parte 5)
+
+Medido em produção, celular simulado em rede lenta: foto em 6,0 a 6,3 s; no desktop, CLS 0,16.
+
+1. **`<Activity>` no lugar do `<Suspense>` sem fallback** (detalhe e perfil). O React manda o conteúdo de uma
+   fronteira de Suspense grande (> ~12 KB) escondido no fim do HTML e o revela por script, mesmo sem nada
+   suspender: o rodapé era pintado antes da receita. O `<Activity>` também é fronteira de hidratação (o motivo de o
+   Suspense existir, handoff 71) e sai no lugar. O status 404/308 continua decidido antes (handoff 71).
+2. **Prévia da capa.** Com derivados, o thumb de 400 px (~30 KB) é o fundo da própria `<img>` e tem
+   `<link rel="preload">`; a foto de 1280 px cobre a prévia quando chega. No celular o LCP passa a ser a prévia
+   (mesma área exibida); no desktop segue sendo a foto grande. `preload()` do `react-dom` num Server Component não
+   serve: só chega no payload RSC.
+3. **Alternativa descartada por ora:** um derivado de ~800 px para telas densas. Precisa de coluna e backfill, e
+   sozinho não chegaria à meta de 2,5 s (a foto ainda disputaria a banda com o JavaScript).
+4. **"Voltar"** (receita e perfil) volta no histórico quando há uma tela anterior do app (Navigation API), senão é o
+   link para a home. Assim a origem volta como estava (rolagem e itens).
+

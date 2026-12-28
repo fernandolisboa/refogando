@@ -35,6 +35,13 @@ describe('rotas da receita e do perfil fora de qualquer loading.tsx', () => {
     expect(layout).not.toMatch(/<Suspense\b/)
   })
 
+  it('as páginas da receita e do perfil não usam <Suspense> (o conteúdo grande sairia depois do rodapé)', () => {
+    for (const page of [['recipes', '[id]'], ['u', '[handle]']]) {
+      const source = readFileSync(path.join(LOCALE, ...page, 'page.tsx'), 'utf8')
+      expect(source, page.join('/')).not.toMatch(/import\s*\{[^}]*\bSuspense\b[^}]*\}\s*from 'react'/)
+    }
+  })
+
   it('o esqueleto continua no grupo (com-carregamento), que não contém recipes/ nem u/', () => {
     const group = path.join(LOCALE, '(com-carregamento)')
     expect(existsSync(path.join(group, 'loading.tsx'))).toBe(true)

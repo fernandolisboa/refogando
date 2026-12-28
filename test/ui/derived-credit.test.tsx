@@ -35,6 +35,7 @@ import { ptBR } from '@/i18n/messages/pt-BR'
 import { RecipeDetailView } from '@/components/recipe/recipe-detail-view'
 import { PortionScaleProvider } from '@/components/recipe/recipe-portion-scale-context'
 import { RecipeManagementArea } from '@/components/recipe/recipe-management-area'
+import { RecipeOwnershipProvider } from '@/components/recipe/recipe-ownership'
 import { DerivativeCreditSection } from '@/components/profile/derivative-credit-section'
 
 const C = ptBR.creditoCopias
@@ -128,7 +129,9 @@ describe('controle do dono da base (área de gestão)', () => {
   function renderArea() {
     return render(
       <LocaleProvider initialLocale="pt-BR">
-        <RecipeManagementArea view={view()} locale="pt-BR" reviewImage={false} />
+        <RecipeOwnershipProvider view={view()} locale="pt-BR">
+          <RecipeManagementArea view={view()} locale="pt-BR" reviewImage={false} />
+        </RecipeOwnershipProvider>
       </LocaleProvider>,
     )
   }
@@ -171,7 +174,9 @@ describe('controle do dono da base (área de gestão)', () => {
     status = 404
     rerender(
       <LocaleProvider initialLocale="pt-BR">
-        <RecipeManagementArea view={view()} locale="en-US" reviewImage={false} />
+        <RecipeOwnershipProvider view={view()} locale="en-US">
+          <RecipeManagementArea view={view()} locale="en-US" reviewImage={false} />
+        </RecipeOwnershipProvider>
       </LocaleProvider>,
     )
     await waitFor(() => expect(screen.queryByRole('button', { name: C.retirar })).toBeNull())

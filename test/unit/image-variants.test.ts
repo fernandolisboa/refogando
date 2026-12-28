@@ -5,6 +5,7 @@ import {
   IMAGE_SLOTS,
   IMAGE_THUMB_WIDTH,
   imageSrcSetProps,
+  thumbFromSrcSet,
   type ImageSlot,
 } from '@/domain/image-variants'
 
@@ -17,7 +18,8 @@ import {
  *    e DUAS regras de escolha, porque a spec deixa a escolha ao navegador: a "menor densidade ≥ DPR" e
  *    a do Chrome (média geométrica entre candidatos vizinhos, que PODE escolher o candidato de densidade
  *    menor que o DPR). O critério: em DPR ≤ 2, nenhuma das duas escolhe um candidato abaixo do necessário
- *    quando há um maior. Por isso os slots que passam de 200 px CSS ficam sem o thumb.
+ *    quando há um maior. Por isso os slots que passam de 200 px CSS ficam sem o thumb. A grade das semelhantes
+ *    declara um `sizes` menor que o card de propósito, para pedir o thumb.
  */
 
 const ORIGINAL = 'https://abc.public.blob.vercel-storage.com/recipes/o.png'
@@ -126,10 +128,10 @@ describe('imageSrcSetProps', () => {
   })
 
   it('slots pequenos oferecem os dois; os grandes só o detail', () => {
-    for (const slot of ['resultList', 'smallThumb', 'galleryThumb'] as const) {
+    for (const slot of ['resultList', 'resultGrid', 'smallThumb', 'galleryThumb'] as const) {
       expect(imageSrcSetProps(srcset, slot)).toEqual({ srcSet: srcset, sizes: IMAGE_SLOTS[slot].sizes })
     }
-    for (const slot of ['detailHero', 'listCard', 'resultGrid'] as const) {
+    for (const slot of ['detailHero', 'listCard'] as const) {
       expect(imageSrcSetProps(srcset, slot)).toEqual({
         srcSet: `${DETAIL} ${IMAGE_DETAIL_WIDTH}w`,
         sizes: IMAGE_SLOTS[slot].sizes,
@@ -188,8 +190,17 @@ describe('escolha do candidato pelo navegador (sizes de cada slot)', () => {
     }
   })
 
-  it('capa do detalhe, cards de Minhas criações/Salvos e a grade das semelhantes: sempre o detail', () => {
-    for (const slot of ['detailHero', 'listCard', 'resultGrid'] as const) {
+  it('grade das semelhantes: sempre o thumb, até DPR 3 (o `sizes` é um teto deliberado)', () => {
+    for (const vw of [320, 412, 768, 1440]) {
+      for (const dpr of [1, 2, 3]) {
+        const { safari, chrome } = pickBoth('resultGrid', vw, dpr)
+        expect([safari.url, chrome.url]).toEqual([THUMB, THUMB])
+      }
+    }
+  })
+
+  it('capa do detalhe e cards de Minhas criações/Salvos: sempre o detail', () => {
+    for (const slot of ['detailHero', 'listCard'] as const) {
       for (const vw of [375, 768, 1440]) {
         for (const dpr of [1, 2, 3]) {
           const { safari, chrome } = pickBoth(slot, vw, dpr)
@@ -201,11 +212,15 @@ describe('escolha do candidato pelo navegador (sizes de cada slot)', () => {
     expect(slotPx(IMAGE_SLOTS.detailHero.sizes, 375)).toBe(343)
     expect(slotPx(IMAGE_SLOTS.listCard.sizes, 1440)).toBe(350)
   })
+})
 
-  it('grade das semelhantes: o sizes desconta o `p-3` e a borda do `li` (26 px da célula)', () => {
-    // ≥52rem: (784 − 3 × 16) / 4 = 184 de célula ⇒ 158; celular: (100vw − 2rem − 1rem) / 2 − 26.
-    expect(slotPx(IMAGE_SLOTS.resultGrid.sizes, 1440)).toBe(158)
-    expect(slotPx(IMAGE_SLOTS.resultGrid.sizes, 390)).toBe(145)
-    expect(slotPx(IMAGE_SLOTS.resultGrid.sizes, 768)).toBe(142)
+describe('thumbFromSrcSet (prévia da capa)', () => {
+  it('devolve a URL do thumb', () => {
+    expect(thumbFromSrcSet(build(THUMB, DETAIL))).toBe(THUMB)
+  })
+
+  it('sem srcset, ou sem o candidato 400w ⇒ undefined', () => {
+    expect(thumbFromSrcSet(undefined)).toBeUndefined()
+    expect(thumbFromSrcSet(`${DETAIL} ${IMAGE_DETAIL_WIDTH}w`)).toBeUndefined()
   })
 })
