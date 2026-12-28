@@ -50,10 +50,10 @@ assertAccountMailInProduction(process.env)
 const DROPPED_LOG_PREFIXES = [
   'Reset Password: User not found',
   'Sign-up attempt for existing email',
-  // #276 (parecer interno de 2026-10-22, achado 20): o login com e-mail e senha que falha loga o e-mail digitado
-  // (`logger.error("User not found" | "Credential account not found" | "Password not found", { email })` em
-  // `better-auth/dist/api/routes/sign-in.mjs`). Os mesmos textos saem no login por username e por telefone, com
-  // o identificador digitado: plugins que o app não usa, descartados igual.
+  // #276 (parecer interno de 2026-10-22, achado 20): na 1.6 o login com e-mail e senha que falha logava o e-mail
+  // digitado junto destes textos (`better-auth/dist/api/routes/sign-in.mjs`). A 1.7 não manda mais o e-mail nessas
+  // linhas (nem na do reset sem conta) e abandonou "Credential account not found"; o filtro fica como segunda
+  // barreira. A do cadastro repetido segue carregando o e-mail, hoje em nível `info`.
   'User not found',
   'Credential account not found',
   'Password not found',
@@ -88,7 +88,10 @@ const ACCOUNT_EMAIL_WINDOW_MS = 15 * 60 * 1000
  * domínio de produção).
  */
 function withTrustedOrigin(url: string): string {
-  const u = new URL(url)
+  // Better Auth 1.7: a base derivada do request não fica mais guardada na instância. Numa chamada de SERVIDOR
+  // (`getAuth().api.requestPasswordReset`, ver `sendFinishAccountLink`) sem `BETTER_AUTH_URL`, o link chega
+  // RELATIVO e sem o basePath (`/reset-password/<token>?…`).
+  const u = new URL(url.startsWith('/') ? `/api/auth${url}` : url, trustedAppOrigin())
   return new URL(`${u.pathname}${u.search}`, trustedAppOrigin()).toString()
 }
 
@@ -133,11 +136,12 @@ async function sendAccountEmail(kind: 'reset' | 'verify' | 'finish', mail: MailI
   if (!sent) console.warn(`[auth] e-mail de conta não enviado (${kind}): confira RESEND_API_KEY e o domínio do remetente no Resend`)
 }
 
+// Passo que não pode derrubar o request: a falha vira um aviso, só com o nome do erro (sem PII).
 // #470 — a cura do handle de espera (e a limpeza do marcador de cadastro pendente) roda em hook `after` de
 // sessão/usuário; o better-auth re-executa o hook que rejeita e propaga o 2º erro pro endpoint (500 no
-// login/confirmação). Nenhuma das duas derruba entrar ou confirmar: falha vira um aviso (sem PII) e a próxima
-// sessão tenta de novo.
-async function pendingAccountCleanup(what: string, run: () => Promise<unknown>): Promise<void> {
+// login/confirmação). Nenhuma das duas derruba entrar ou confirmar, e a próxima sessão tenta de novo.
+// O envio da confirmação também passa por aqui (ver `sendVerificationEmail`).
+async function warnOnFailure(what: string, run: () => Promise<unknown>): Promise<void> {
   try {
     await run()
   } catch (err) {
@@ -175,10 +179,10 @@ function resetEmailLocale(user: { locale?: string | null }, url: string, request
  * anti open-redirect. Origem trocada pela confiável de ENV (`withTrustedOrigin`).
  */
 function verifyEmailLink(url: string, locale: Locale): string {
-  const u = new URL(url)
+  const u = new URL(withTrustedOrigin(url))
   const dest = safeInternalPath(u.searchParams.get('callbackURL'))
   u.searchParams.set('callbackURL', `/${locale}/verify-email?returnTo=${encodeURIComponent(dest)}`)
-  return withTrustedOrigin(u.toString())
+  return u.toString()
 }
 
 /**
@@ -294,7 +298,7 @@ function buildAuth() {
         // `/reset-password/*` NÃO casaria o POST `/reset-password`).
         // Reset de senha é caminho SENSÍVEL: NÃO afrouxar acima do default 3/60 do Better Auth (hardening
         // pós-merge — antes estava 5/60, mais frouxo que o próprio default). 3 tentativas/60s por IP.
-        // #469: o pedido de link é `/request-password-reset` no Better Auth 1.6 (`/forget-password` é o nome
+        // #469: o pedido de link é `/request-password-reset` desde o Better Auth 1.6 (`/forget-password` é o nome
         // antigo, mantido só por garantia caso a lib volte a expô-lo). Cada pedido dispara um e-mail real.
         '/request-password-reset': { window: 60, max: 3 },
         '/forget-password': { window: 60, max: 3 },
@@ -402,34 +406,38 @@ function buildAuth() {
               },
               request?: Request,
             ) => {
-              // Conta soft-deletada não recebe (o gating já a barra).
-              if (user.deletedAt) return
-              const locale = verifyEmailLocale(user, request)
-              // #470 (B1, pré-sequestro): o reenvio PÚBLICO (sem sessão) aceita qualquer email. Se ele mandasse
-              // o link de confirmação, a vítima que cadastrou depois de um atacante apertaria "Reenviar",
-              // confirmaria a conta DO ATACANTE e entraria nela — com a senha que o atacante conhece. Então o
-              // reenvio público manda o link de SENHA ("conclua seu cadastro"). O link de confirmação simples
-              // fica para o cadastro (quem o disparou escolheu a senha). A resposta do endpoint é a mesma nos
-              // três casos (não depende deste callback).
-              if (request && new URL(request.url, 'http://localhost').pathname.endsWith('/send-verification-email')) {
-                const signedIn = await getAuth().api.getSession({ headers: request.headers })
-                if (!signedIn) {
+              // Better Auth 1.7: o `/send-verification-email` ESPERA este callback e devolve o erro dele. Só a conta
+              // existente e não confirmada chega aqui, então um 500 a denunciaria: a falha não sobe.
+              await warnOnFailure('envio da confirmação', async () => {
+                // Conta soft-deletada não recebe (o gating já a barra).
+                if (user.deletedAt) return
+                const locale = verifyEmailLocale(user, request)
+                // #470 (B1, pré-sequestro): o reenvio PÚBLICO (sem sessão) aceita qualquer email. Se ele mandasse
+                // o link de confirmação, a vítima que cadastrou depois de um atacante apertaria "Reenviar",
+                // confirmaria a conta DO ATACANTE e entraria nela — com a senha que o atacante conhece. Então o
+                // reenvio público manda o link de SENHA ("conclua seu cadastro"). O link de confirmação simples
+                // fica para o cadastro (quem o disparou escolheu a senha). A resposta do endpoint é a mesma nos
+                // três casos (o callback nunca lança, ver `warnOnFailure` acima).
+                if (request && new URL(request.url, 'http://localhost').pathname.endsWith('/send-verification-email')) {
+                  const signedIn = await getAuth().api.getSession({ headers: request.headers })
+                  if (!signedIn) {
+                    await sendFinishAccountLink(user.email, locale)
+                    return
+                  }
+                }
+                // Email com cadastro pendente EXPURGADO há pouco (lápide, ver pending-signup-purge.ts): quem pré-registra
+                // o email da vítima não ganha um link de confirmação novo a cada expurgo — o cadastro manda o link de
+                // senha, como o cadastro repetido de conta pendente já faz (`onExistingUserSignUp`).
+                if (await wasPendingSignupPurged(getDb(), user.email, new Date())) {
                   await sendFinishAccountLink(user.email, locale)
                   return
                 }
-              }
-              // Email com cadastro pendente EXPURGADO há pouco (lápide, ver pending-signup-purge.ts): quem pré-registra
-              // o email da vítima não ganha um link de confirmação novo a cada expurgo — o cadastro manda o link de
-              // senha, como o cadastro repetido de conta pendente já faz (`onExistingUserSignUp`).
-              if (await wasPendingSignupPurged(getDb(), user.email, new Date())) {
-                await sendFinishAccountLink(user.email, locale)
-                return
-              }
-              if (!(await takeAccountEmailSlot('verify', user.id))) return
-              await sendAccountEmail(
-                'verify',
-                buildVerifyEmail({ to: user.email, name: user.name, locale, url: verifyEmailLink(url, locale) }),
-              )
+                if (!(await takeAccountEmailSlot('verify', user.id))) return
+                await sendAccountEmail(
+                  'verify',
+                  buildVerifyEmail({ to: user.email, name: user.name, locale, url: verifyEmailLink(url, locale) }),
+                )
+              })
             },
           },
         }
@@ -441,22 +449,23 @@ function buildAuth() {
     // email+senha que tenta o Google recebe o mesmo "account not linked" de hoje.
     account: { accountLinking: { disableImplicitLinking: true } },
     hooks: {
-      // #604 — `image` NUNCA vem do cliente. O Better Auth aceita qualquer string nele em `/update-user` e em
-      // `/sign-up/email` (e em `data.image` nas rotas do admin do plugin); com isso uma conta gravava a URL de um
-      // blob alheio (e o apagava ao trocar o avatar ou eliminar a conta) ou um pixel de rastreamento no próprio
-      // perfil. O avatar só muda por `/api/me/avatar`, que grava a URL no servidor; o Google preenche a foto pelo
-      // fluxo OAuth, que não passa por estes caminhos. Recusado com o mesmo 400 `FIELD_NOT_ALLOWED` de um campo
-      // `input:false` (o caso do `role`).
       before: createAuthMiddleware(async (ctx) => {
+        // Os endpoints do plugin admin (`/api/auth/admin/*`: personificar, remover usuário, trocar senha, banir…)
+        // passam por cima das salvaguardas da app (sessão recente, pipeline de eliminação, auditoria) e o app não
+        // chama nenhum deles por HTTP: fechados para todo mundo, admin incluso. `ctx.request` só existe no request
+        // HTTP; o `getAuth().api.setRole` de `/api/admin/roles` segue funcionando. Vale para o endpoint CASADO
+        // (`ctx.path` é o template), então cobre também os que uma versão nova da lib acrescentar.
+        if (ctx.request && ctx.path.startsWith('/admin/')) {
+          throw APIError.from('NOT_FOUND', { message: 'Not found', code: 'NOT_FOUND' })
+        }
+        // #604 — `image` NUNCA vem do cliente. O Better Auth aceita qualquer string nele em `/update-user` e em
+        // `/sign-up/email`; com isso uma conta gravava a URL de um blob alheio (e o apagava ao trocar o avatar ou
+        // eliminar a conta) ou um pixel de rastreamento no próprio perfil. O avatar só muda por `/api/me/avatar`,
+        // que grava a URL no servidor; o Google preenche a foto pelo fluxo OAuth, que não passa por estes
+        // caminhos. Recusado com o mesmo 400 `FIELD_NOT_ALLOWED` de um campo `input:false` (o caso do `role`).
+        if (ctx.path !== '/update-user' && ctx.path !== '/sign-up/email') return
         const body = ctx.body as Record<string, unknown> | undefined
-        if (!body || typeof body !== 'object') return
-        let image: unknown
-        if (ctx.path === '/update-user' || ctx.path === '/sign-up/email') image = body.image
-        else if (ctx.path === '/admin/update-user' || ctx.path === '/admin/create-user') {
-          const data = body.data as Record<string, unknown> | undefined
-          image = data && typeof data === 'object' ? data.image : undefined
-        } else return
-        if (image === undefined) return
+        if (!body || typeof body !== 'object' || body.image === undefined) return
         throw APIError.from('BAD_REQUEST', { message: 'image is not allowed to be set', code: 'FIELD_NOT_ALLOWED' })
       }),
       // #470 — resposta do cadastro com a MESMA forma exista ou não a conta (ver SIGNUP_USER_FIELDS). Erros
@@ -523,11 +532,11 @@ function buildAuth() {
           // Sessão nova de conta com handle de espera: com o gate ligado só cura se confirmada (conta não
           // confirmada nem entra, mas por garantia); desligado, a conta é normal e cura já.
           after: async (session) => {
-            await pendingAccountCleanup('cura do handle de espera', () =>
+            await warnOnFailure('cura do handle de espera', () =>
               assignNameHandle(session.userId, { requireVerified: verifyEmail }),
             )
             // Alguém entrou na conta: não é mais cadastro abandonado (com o gate ligado, só se confirmada).
-            await pendingAccountCleanup('limpeza do cadastro pendente', () =>
+            await warnOnFailure('limpeza do cadastro pendente', () =>
               clearPendingSignup(session.userId, { requireVerified: verifyEmail }),
             )
           },
@@ -547,7 +556,7 @@ function buildAuth() {
             const u = user as { id: string; emailVerified?: boolean; handle?: string | null } | undefined
             if (!u?.emailVerified) return
             if (u.handle !== undefined && !isPendingHandle(u.handle)) return
-            await pendingAccountCleanup('cura do handle de espera', () => assignNameHandle(u.id))
+            await warnOnFailure('cura do handle de espera', () => assignNameHandle(u.id))
           },
         },
         create: {
