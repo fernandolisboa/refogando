@@ -1,4 +1,4 @@
-# Handoff 112 — Listas, Salvos e Despensa: falhas visíveis e confirmação da casa (revisão geral, parte 4)
+# Handoff 113 — Listas, Salvos e Despensa: falhas visíveis e confirmação da casa (revisão geral, parte 4)
 
 **Data:** 2026-12-28.
 **Base:** `a33eb01`.
