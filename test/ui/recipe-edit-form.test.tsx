@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import type { RecipeView } from '@/domain/recipe-read'
@@ -9,7 +9,7 @@ import type { RecipeView } from '@/domain/recipe-read'
  * REAL: `PATCH /api/recipes/[id]` ({ ok, was_public }) e `DELETE /api/recipes/[id]` (204).
  * `next/navigation` (router.refresh/push) e LocaleProvider reais (locale via provider).
  * Asserções: PATCH na privada (direto), confirmação ANTES de gravar na pública, diálogo de apagar
- * (role=dialog/aria-modal/Escape/foco de volta), en-US, sem âmbar.
+ * (role=alertdialog/Escape/foco de volta), en-US, sem âmbar.
  */
 
 const refresh = vi.fn()
@@ -123,7 +123,7 @@ describe('RecipeEditForm (#21/#61)', () => {
     expect((call[1] as RequestInit).method).toBe('PATCH')
     expect(refresh).toHaveBeenCalled()
     // Nenhum diálogo abriu (privada não confirma).
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
   it('T6 — tempo de preparo (#261): prefilled da view e enviado no PATCH', async () => {
@@ -175,8 +175,8 @@ describe('RecipeEditForm (#21/#61)', () => {
     await user.click(screen.getByRole('button', { name: M.editarPublicaConfirmar }))
     // O PATCH ainda NÃO rodou: abriu o diálogo de confirmação.
     expect(fetchMock).not.toHaveBeenCalled()
-    const dialog = screen.getByRole('dialog')
-    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveAccessibleName(M.editarPublicaTitulo)
     expect(within(dialog).getByText(M.editarPublicaAviso)).toBeInTheDocument()
 
     // Confirmar grava.
@@ -185,7 +185,7 @@ describe('RecipeEditForm (#21/#61)', () => {
     expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('PATCH')
   })
 
-  it('T3 — apagar: diálogo a11y (role/aria-modal), Escape fecha e devolve o foco; confirmar DELETE', async () => {
+  it('T3 — apagar: diálogo a11y (role/nome), Escape fecha e devolve o foco; confirmar DELETE', async () => {
     const user = userEvent.setup()
     const fetchMock = mockFetch((method) =>
       method === 'DELETE' ? { status: 204 } : { status: 200, body: { ok: true, was_public: false } },
@@ -195,20 +195,20 @@ describe('RecipeEditForm (#21/#61)', () => {
     const apagarBtn = screen.getByRole('button', { name: ptBR.minhasCriacoes.apagar })
     await user.click(apagarBtn)
 
-    const dialog = screen.getByRole('dialog')
-    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveAccessibleName(M.apagarTitulo)
     expect(within(dialog).getByText(M.apagarAviso)).toBeInTheDocument()
     semAmbar(container)
 
     // Escape fecha e devolve o foco ao gatilho.
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(apagarBtn).toHaveFocus()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(apagarBtn).toHaveFocus())
 
     // Reabre e confirma o apagar → DELETE + navega pra /me/recipes.
     await user.click(apagarBtn)
     await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: M.apagarConfirmar }),
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: M.apagarConfirmar }),
     )
     const del = fetchMock.mock.calls.find((c) => (c[1] as RequestInit).method === 'DELETE')
     expect(del).toBeDefined()
@@ -221,7 +221,7 @@ describe('RecipeEditForm (#21/#61)', () => {
     mockFetch(() => ({ status: 204 }))
     renderForm(ownerView({ visibility: 'private' }), 'en-US')
     await user.click(screen.getByRole('button', { name: enUS.minhasCriacoes.apagar }))
-    expect(within(screen.getByRole('dialog')).getByText(enUS.edicaoPropria.apagarAviso)).toBeInTheDocument()
+    expect(within(screen.getByRole('alertdialog')).getByText(enUS.edicaoPropria.apagarAviso)).toBeInTheDocument()
   })
 
   it('T5 — PATCH usa o locale ATUAL (trocado no rodapé), não o do render inicial', async () => {
@@ -249,11 +249,11 @@ describe('RecipeEditForm (#21/#61)', () => {
     // Pública: Salvar abre confirmação; confirmar dispara o PATCH (que falha).
     await user.click(screen.getByRole('button', { name: M.editarPublicaConfirmar }))
     await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: M.editarPublicaConfirmar }),
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: M.editarPublicaConfirmar }),
     )
 
     // Diálogo fechou (overlay não esconde mais o erro) e o alerta ficou visível.
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(await screen.findByRole('alert')).toHaveTextContent(ptBR.system.error)
   })
 
@@ -264,10 +264,10 @@ describe('RecipeEditForm (#21/#61)', () => {
 
     await user.click(screen.getByRole('button', { name: ptBR.minhasCriacoes.apagar }))
     await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: M.apagarConfirmar }),
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: M.apagarConfirmar }),
     )
 
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(await screen.findByRole('alert')).toHaveTextContent(M.apagarErro)
   })
 

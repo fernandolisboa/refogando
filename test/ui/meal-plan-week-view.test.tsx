@@ -80,6 +80,10 @@ function mockFetch(opts: {
   /** Segura cada PATCH até a promessa resolver (pra observar requisições em voo). */
   patchGate?: () => Promise<void>
   del?: FetchResult
+  /** Segura o DELETE até a promessa resolver. */
+  delGate?: () => Promise<void>
+  /** `POST /api/me/meal-plan/entries` (o "Desfazer" do tirar). */
+  add?: FetchResult
   copy?: FetchResult
   cooked?: FetchResult
   restore?: FetchResult
@@ -104,7 +108,10 @@ function mockFetch(opts: {
       if (opts.patchGate) await opts.patchGate()
       r = opts.patch ?? { status: 200, body: { ok: true } }
     } else if (url.pathname.startsWith('/api/me/meal-plan/entries/') && method === 'DELETE') {
+      if (opts.delGate) await opts.delGate()
       r = opts.del ?? { status: 200, body: { ok: true } }
+    } else if (url.pathname === '/api/me/meal-plan/entries' && method === 'POST') {
+      r = opts.add ?? { status: 200, body: { ok: true, entryId: 'novo' } }
     } else if (url.pathname === '/api/me/meal-plan/copy-previous-week' && method === 'POST') {
       r = opts.copy ?? { status: 200, body: { ok: true, addedCount: 0, skippedCount: 0 } }
     }
@@ -620,5 +627,266 @@ describe('MealPlanWeekView — "Cozinhei" (ADR-0042)', () => {
     await user.click(cookButton)
     await screen.findByText(M.cozinheiNada)
     expect(cookButton).toBeEnabled()
+  })
+})
+
+describe('MealPlanWeekView — tirar com "Desfazer" e foco (review geral E5/A4)', () => {
+  const removeName = (nome: string) => M.remover.replace('{nome}', nome)
+  const undoName = (nome: string) => M.desfazerRemocao.replace('{nome}', nome)
+  const goneText = (nome: string) => M.removida.replace('{nome}', nome)
+  const announced = (template: string, nome: string) =>
+    template.replace('{nome}', nome).replace('{dia}', 'quarta-feira').replace('{refeicao}', M.slotJantar)
+  const row = (id: string) => document.getElementById(`refeicao-${id}`)
+  const posts = (calls: Call[]) => calls.filter((c) => c.url.pathname === '/api/me/meal-plan/entries' && c.method === 'POST')
+  const salada = () => entry({ id: 'e2', slot: 'almoco', recipe: { id: 'r2', name: 'Salada', porcoes: 2 } })
+
+  it('desfazer planeja de novo no mesmo dia, refeição e porções, e o foco vai pra refeição que voltou', async () => {
+    const user = userEvent.setup()
+    let current = [entry({ porcoes: 6 })]
+    const { calls } = mockFetch({ entries: () => current })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    // Aviso no lugar da linha, anunciado com dia e refeição; o foco vai pro "Desfazer" (era a única do dia).
+    expect(within(dayCard(TODAY)).getByText(goneText('Feijoada'))).toBeInTheDocument()
+    expect(screen.getByText(announced(M.removidaAnuncio, 'Feijoada'))).toHaveAttribute('role', 'status')
+    const undo = screen.getByRole('button', { name: undoName('Feijoada') })
+    await waitFor(() => expect(undo).toHaveFocus())
+    expect(screen.getByRole('button', { name: M.gerarLista })).toBeDisabled()
+
+    current = [entry({ id: 'novo', porcoes: 6 })]
+    await user.click(undo)
+    await waitFor(() => expect(row('novo')).toHaveFocus())
+    expect(posts(calls)[0].body).toEqual({ recipeId: 'r1', day: TODAY, slot: 'jantar', porcoes: 6 })
+    expect(screen.queryByText(goneText('Feijoada'))).not.toBeInTheDocument()
+    expect(screen.getByText(announced(M.restaurada, 'Feijoada'))).toBeInTheDocument()
+  })
+
+  it('desfazer uma Anotação manda o texto, sem porções', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockFetch({ entries: [entry({ id: 'n1', note: 'Jantar fora', recipe: null })] })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Jantar fora') }))
+    await user.click(screen.getByRole('button', { name: undoName('Jantar fora') }))
+    await waitFor(() => expect(posts(calls)).toHaveLength(1))
+    expect(posts(calls)[0].body).toEqual({ note: 'Jantar fora', day: TODAY, slot: 'jantar' })
+  })
+
+  it('"Desfazer" antes de o DELETE voltar: o POST só sai depois dele', async () => {
+    const user = userEvent.setup()
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const { calls } = mockFetch({ entries: [entry()], delGate: () => gate })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    const undo = screen.getByRole('button', { name: undoName('Feijoada') })
+    await user.click(undo)
+    await user.click(undo)
+    expect(undo).toHaveAttribute('aria-disabled', 'true')
+    expect(posts(calls)).toHaveLength(0)
+    release()
+    await waitFor(() => expect(posts(calls)).toHaveLength(1))
+  })
+
+  it('DELETE falha: a refeição volta e o erro aparece', async () => {
+    const user = userEvent.setup()
+    mockFetch({ entries: [entry()], del: { status: 500, body: {} } })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    expect(await screen.findByText(M.erroSalvar)).toHaveAttribute('role', 'alert')
+    expect(await screen.findByRole('button', { name: removeName('Feijoada') })).toBeInTheDocument()
+    expect(screen.queryByText(goneText('Feijoada'))).not.toBeInTheDocument()
+  })
+
+  it('desfazer com o dia cheio: mensagem, e o "Desfazer" continua para tentar de novo', async () => {
+    const user = userEvent.setup()
+    mockFetch({ entries: [entry()], add: { status: 422, body: { error: 'dia_cheio' } } })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    await user.click(screen.getByRole('button', { name: undoName('Feijoada') }))
+    expect(await screen.findByText(M.erroDiaCheio)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: undoName('Feijoada') })).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('Receita indisponível não tem "Desfazer"; o foco vai pro "Adicionar" do dia', async () => {
+    const user = userEvent.setup()
+    mockFetch({ entries: [entry({ recipe: null })] })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName(M.receitaIndisponivel) }))
+    expect(screen.queryByRole('button', { name: undoName(M.receitaIndisponivel) })).not.toBeInTheDocument()
+    await waitFor(() => expect(document.getElementById(`adicionar-${TODAY}`)).toHaveFocus())
+  })
+
+  it('foco: tirar leva à próxima refeição do dia; tirando a última, à anterior', async () => {
+    const user = userEvent.setup()
+    const arroz = entry({ id: 'e3', createdAt: '2026-09-28T10:00:00.000Z', recipe: { id: 'r3', name: 'Arroz', porcoes: 4 } })
+    mockFetch({ entries: [salada(), entry(), arroz] })
+    renderView()
+    await waitLoaded(3)
+
+    await user.click(screen.getByRole('button', { name: removeName('Salada') }))
+    await waitFor(() => expect(row('e1')).toHaveFocus())
+    await user.click(screen.getByRole('button', { name: removeName('Arroz') }))
+    await waitFor(() => expect(row('e1')).toHaveFocus())
+    expect(row('e1')).toHaveAccessibleName(/Feijoada/)
+  })
+
+  it('mover: o foco volta ao seletor da refeição no lugar novo', async () => {
+    const user = userEvent.setup()
+    let current = [entry()]
+    mockFetch({ entries: () => current })
+    renderView()
+    await waitLoaded(1)
+    const select = () => screen.getByRole('combobox', { name: M.moverPara.replace('{nome}', 'Feijoada') })
+
+    current = [entry({ day: '2026-10-02', slot: 'almoco' })]
+    await user.selectOptions(select(), '2026-10-02|almoco')
+    await waitFor(() => expect(within(dayCard('2026-10-02')).getByRole('combobox')).toHaveFocus())
+  })
+
+  it('opções da refeição (celular): abre e fecha, uma de cada vez', async () => {
+    const user = userEvent.setup()
+    mockFetch({ entries: [salada(), entry()] })
+    renderView()
+    await waitLoaded(2)
+    const toggle = (nome: string) => screen.getByRole('button', { name: M.opcoesRefeicao.replace('{nome}', nome) })
+    const select = (nome: string) => screen.getByRole('combobox', { name: M.moverPara.replace('{nome}', nome) })
+
+    expect(toggle('Feijoada')).toHaveAttribute('aria-expanded', 'false')
+    expect(select('Feijoada')).toHaveClass('max-md:hidden')
+    // O rótulo some junto: sozinho, o leitor de tela leria um "Mover…" sem controle.
+    expect(screen.getByText(M.moverPara.replace('{nome}', 'Feijoada'))).toHaveClass('max-md:hidden')
+    await user.click(toggle('Feijoada'))
+    expect(toggle('Feijoada')).toHaveAttribute('aria-expanded', 'true')
+    expect(select('Feijoada')).not.toHaveClass('max-md:hidden')
+
+    await user.click(toggle('Salada'))
+    expect(toggle('Feijoada')).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle('Salada'))
+    expect(select('Salada')).toHaveClass('max-md:hidden')
+  })
+
+  it('DELETE falha na única refeição do dia: o foco volta para ela', async () => {
+    const user = userEvent.setup()
+    mockFetch({ entries: [entry()], del: { status: 500, body: {} } })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    await waitFor(() => expect(row('e1')).toHaveFocus())
+  })
+
+  it('resposta do DELETE perdida, mas a refeição saiu: o "Desfazer" fica', async () => {
+    const user = userEvent.setup()
+    let current = [entry()]
+    mockFetch({
+      entries: () => current,
+      del: { status: 502, body: {} },
+      delGate: async () => {
+        current = []
+      },
+    })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    await screen.findByText(M.vazioSemana)
+    expect(screen.getByRole('button', { name: undoName('Feijoada') })).toBeInTheDocument()
+    expect(screen.queryByText(M.erroSalvar)).not.toBeInTheDocument()
+  })
+
+  it('a mesma refeição planejada de novo: o "Desfazer" antigo sai (não sobrescreve as porções novas)', async () => {
+    const user = userEvent.setup()
+    let current = [entry({ porcoes: 6 })]
+    mockFetch({ entries: () => current, copy: { status: 200, body: { ok: true, addedCount: 1, skippedCount: 0 } } })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    current = [entry({ id: 'e2', porcoes: 2 })]
+    await user.click(screen.getByRole('button', { name: M.copiarSemana }))
+    await waitFor(() => expect(row('e2')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: undoName('Feijoada') })).not.toBeInTheDocument()
+    expect(screen.queryByText(goneText('Feijoada'))).not.toBeInTheDocument()
+  })
+
+  it('o aviso fica no lugar da refeição, mesmo com criação empatada (semana copiada)', async () => {
+    const user = userEvent.setup()
+    const arroz = entry({ id: 'e2', recipe: { id: 'r2', name: 'Arroz', porcoes: 4 } })
+    mockFetch({ entries: [entry(), arroz] })
+    renderView()
+    await waitLoaded(2)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    const [first, second] = within(dayCard(TODAY)).getAllByRole('list')[0].children
+    expect(first).toHaveTextContent(goneText('Feijoada'))
+    expect(second).toHaveTextContent('Arroz')
+  })
+
+  it('a refeição restaurada aparece na hora, sem esperar a recarga da semana', async () => {
+    const user = userEvent.setup()
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let loads = 0
+    const { impl } = mockFetch({ entries: [entry()] })
+    const base = impl.getMockImplementation()!
+    impl.mockImplementation(async (input, init) => {
+      if ((init?.method ?? 'GET') === 'GET' && ++loads > 1) await gate
+      return base(input, init)
+    })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    await user.click(screen.getByRole('button', { name: undoName('Feijoada') }))
+    await waitFor(() => expect(row('novo')).toHaveFocus())
+    release()
+  })
+
+  it('o aviso que caducou não volta: tirar a refeição planejada de novo deixa um "Desfazer" só', async () => {
+    const user = userEvent.setup()
+    let current = [entry({ porcoes: 6 })]
+    mockFetch({ entries: () => current, copy: { status: 200, body: { ok: true, addedCount: 1, skippedCount: 0 } } })
+    renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    current = [entry({ id: 'e2', porcoes: 2 })]
+    await user.click(screen.getByRole('button', { name: M.copiarSemana }))
+    await waitFor(() => expect(row('e2')).not.toBeNull())
+    current = []
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    expect(screen.getAllByRole('button', { name: undoName('Feijoada') })).toHaveLength(1)
+  })
+
+  it('DELETE falha depois de trocar de semana: não passa por sucesso', async () => {
+    const user = userEvent.setup()
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const { calls } = mockFetch({ entries: [entry()], del: { status: 500, body: {} }, delGate: () => gate })
+    const view = renderView()
+    await waitLoaded(1)
+
+    await user.click(screen.getByRole('button', { name: removeName('Feijoada') }))
+    nav.search = 'semana=2026-10-05'
+    view.rerender(
+      <LocaleProvider initialLocale="pt-BR">
+        <MealPlanWeekView />
+      </LocaleProvider>,
+    )
+    await waitFor(() => expect(calls.some((c) => c.url.searchParams.get('from') === '2026-10-05')).toBe(true))
+    release()
+    expect(await screen.findByText(M.erroSalvar)).toBeInTheDocument()
   })
 })

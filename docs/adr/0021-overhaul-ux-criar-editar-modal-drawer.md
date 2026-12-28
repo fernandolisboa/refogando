@@ -59,3 +59,8 @@ Isto é UX reorg, não expansão do modelo de domínio: nenhuma migração de sc
 
 - A gaveta do header atravessava a navegação (o header persiste entre rotas): "Ver receita" carregava a receita por trás do painel e do fundo borrado. Agora a própria `CreateDrawer` fecha quando o `pathname` muda com ela aberta (link de dentro dela ou voltar/avançar do navegador), quando a navegação é montada: na receita, quando a página chega; nas rotas de `(com-carregamento)`, quando o esqueleto aparece. Um link para a própria página (o `pathname` não muda) fecha no clique; na `/create` não, porque lá os links da gaveta a re-semeiam (decisão 2).
 - O bloqueio da decisão 5 vale aqui também: com a geração em voo, a troca de rota não fecha.
+
+## Atualização (2026-12-28, handoff 110): fechar com texto pergunta antes
+
+- Esc, X, clique fora, "voltar ao início", link interno e voltar do navegador perguntam antes de descartar o que foi digitado (ADR-0067). A regra de 2026-10-15 segue valendo sem texto; com texto, a troca de rota deixa de fechar sozinha.
+- Na `/create` o título da gaveta é o `<h1>` enquanto não há Receita na tela, e os caminhos dentro dela não repetem título nem descrição (o foco após gerar vai para um `<h2>` invisível).

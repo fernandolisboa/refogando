@@ -10,18 +10,19 @@
  * allowlist). Confirmação de editar PÚBLICA (história #277): quando a Receita é pública, o Salvar
  * abre o diálogo de confirmação ANTES do PATCH (a mudança fica visível a quem salvou).
  *
- * Diálogo (apagar E confirmar-pública): `role="dialog"` + `aria-modal`, fecha no Escape, foco
- * inicial no botão primário e foco RETORNA ao gatilho ao fechar (trap simples — Tab cicla entre
- * os dois botões do diálogo). Tokens NEUTROS (âmbar é exclusivo do Aviso de restrição, ADR-0004).
+ * Diálogo (apagar E confirmar-pública): o `ConfirmDialog` da casa (ADR-0067). Edição não salva é contada
+ * para quem monta o painel (`onDirtyChange`), que pergunta antes de descartá-la.
  *
  * Sem `<h1>` (o detalhe já o emite): o bloco abre num `<h2>`.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useReportFlag } from '@/hooks/use-report-flag'
 import {
   CATEGORIAS,
   RESTRICOES,
@@ -64,14 +65,6 @@ function itemsFromView(view: RecipeView, locale: string): ItemDraft[] {
  * modal após o PATCH dar certo; `onCancel` é o botão Cancelar do rodapé do modal. Sem essas
  * props o form se auto-renderiza (compat) com o próprio `<h2>`. Apagar navega pra fora (não
  * precisa de `onSaved`).
- *
- * #197 (fix da regressão de perda-de-dados): o diálogo de confirmação INTERNO (apagar / editar
- * pública) é um `role="dialog"` próprio renderizado SOBRE o `Sheet` (Radix Dialog) do modal. O
- * Radix escuta o Escape em CAPTURE no document, então fecharia o Sheet inteiro (descartando o
- * rascunho) ANTES do nosso handler. Por isso o form SINALIZA o estado de confirm-aberto pra cima
- * via `onConfirmOpenChange`: o `RecipeEditModal` usa esse sinal pra `preventDefault()` o
- * Escape/click-fora do `SheetContent` enquanto o confirm está aberto — assim o Escape só fecha o
- * confirm (via `onDialogKeyDown`), nunca o modal. Fora do modal (compat) o callback é no-op.
  */
 export function RecipeEditForm({
   view,
@@ -79,7 +72,8 @@ export function RecipeEditForm({
   locale: deriveLocale,
   onSaved,
   onCancel,
-  onConfirmOpenChange,
+  onDirtyChange,
+  onBusyChange,
 }: {
   view: RecipeView
   /**
@@ -93,7 +87,10 @@ export function RecipeEditForm({
   locale?: string
   onSaved?: () => void
   onCancel?: () => void
-  onConfirmOpenChange?: (open: boolean) => void
+  /** ADR-0067: há edição não salva (quem monta o painel pergunta antes de fechá-lo). */
+  onDirtyChange?: (dirty: boolean) => void
+  /** Há um salvar ou apagar em voo (o painel não fecha: descartar ali não desfaria o pedido). */
+  onBusyChange?: (busy: boolean) => void
 }) {
   // O locale do PATCH é o ATUAL (o usuário pode trocar o idioma no rodapé no meio da edição —
   // a prop estática do servidor ficaria obsoleta e o PATCH atingiria a tradução errada). Espelha
@@ -176,51 +173,30 @@ export function RecipeEditForm({
   const [limiteTempo, setLimiteTempo] = useState('')
   const [dialog, setDialog] = useState<Dialog>('none')
 
-  // Foco do diálogo: guarda o gatilho p/ devolver o foco ao fechar; foca o primário ao abrir.
-  const triggerRef = useRef<HTMLElement | null>(null)
-  const dialogPrimaryRef = useRef<HTMLButtonElement | null>(null)
-  const dialogRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    if (dialog !== 'none') dialogPrimaryRef.current?.focus()
-  }, [dialog])
-
-  // #197: sinaliza confirm-aberto pra cima para o modal consumir o Escape/click-fora do Sheet
-  // enquanto o confirm interno está empilhado (senão o Radix fecharia o Sheet e perderia o
-  // rascunho). `onConfirmOpenChange` é estável (definido no RecipeEditModal por render).
-  useEffect(() => {
-    onConfirmOpenChange?.(dialog !== 'none')
-  }, [dialog, onConfirmOpenChange])
-
-  function fecharDialogo() {
-    setDialog('none')
-    triggerRef.current?.focus()
-    triggerRef.current = null
-  }
-
-  // Escape fecha o diálogo (a11y); Tab cicla entre os dois botões (trap simples).
-  function onDialogKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      fecharDialogo()
-      return
-    }
-    if (e.key === 'Tab') {
-      const root = dialogRef.current
-      if (!root) return
-      const focusables = root.querySelectorAll<HTMLElement>('button:not([disabled])')
-      if (focusables.length === 0) return
-      const first = focusables[0]
-      const last = focusables[focusables.length - 1]
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-  }
+  // ADR-0067: há edição não salva? Compara o que está nos campos com o que o form abriu (linha de
+  // ingrediente em branco não conta).
+  const rascunho = (visibilidade: boolean) =>
+    JSON.stringify([
+      titulo,
+      descricao,
+      passos,
+      notas,
+      outraAtiva ? outra : cozinha,
+      categoria,
+      [...restricoes].sort(),
+      porcoes,
+      dificuldade,
+      tempoAtivoMin,
+      tempoTotalMin,
+      itens.filter((it) => it.rawText !== '' || it.quantidade !== '' || it.unidade !== ''),
+      visibilidade,
+    ])
+  const atual = rascunho(draftPublic)
+  const [salvo, setSalvo] = useState(atual)
+  // Apagada, não há mais o que perder nem o que esperar: a saída para "Minhas criações" não é segurada.
+  const [apagada, setApagada] = useState(false)
+  useReportFlag(!apagada && atual !== salvo, onDirtyChange)
+  useReportFlag(!apagada && (saving || deleting), onBusyChange)
 
   function patchItem(index: number, patch: Partial<ItemDraft>) {
     setItens((prev) => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)))
@@ -394,6 +370,8 @@ export function RecipeEditForm({
         return
       }
       const data = (await res.json().catch(() => ({}))) as { imageReviewSuggested?: boolean }
+      // O conteúdo está salvo: se a visibilidade falhar abaixo, só ela segue pendente.
+      setSalvo(rascunho(initialPublic))
 
       // ── (2) Visibilidade — SÓ se o rascunho mudou ─────────────────────────────
       // O toggle só aparece para Receitas publicáveis; mesmo assim, gateamos por
@@ -453,8 +431,6 @@ export function RecipeEditForm({
     }
     // Pública (#277): confirma antes de gravar — a mudança fica visível na comunidade.
     if (isPublic) {
-      const submitter = (e.nativeEvent as SubmitEvent).submitter
-      triggerRef.current = submitter instanceof HTMLElement ? submitter : null
       setDialog('confirmPublic')
       return
     }
@@ -475,6 +451,7 @@ export function RecipeEditForm({
         return
       }
       // Apagada: volta para "Minhas criações" (o detalhe desta receita some).
+      setApagada(true)
       router.push(`/${currentLocale}/me/recipes`)
       router.refresh()
     } catch {
@@ -505,7 +482,7 @@ export function RecipeEditForm({
           </p>
         )}
         <label className="flex flex-col gap-1.5 text-sm font-medium text-fg">
-          {messages.criar.titulo}
+          {m.campoTitulo}
           <Input
             type="text"
             value={titulo}
@@ -818,7 +795,7 @@ export function RecipeEditForm({
           </Button>
           {/* #192: Cancelar fecha o modal sem gravar (só na variante modal). */}
           {onCancel && (
-            <Button type="button" variant="secondary" onClick={onCancel}>
+            <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
               {m.editarPublicaCancelar}
             </Button>
           )}
@@ -828,10 +805,7 @@ export function RecipeEditForm({
             <Button
               type="button"
               variant="secondary"
-              onClick={(e) => {
-                triggerRef.current = e.currentTarget
-                setDialog('confirmDelete')
-              }}
+              onClick={() => setDialog('confirmDelete')}
             >
               {messages.minhasCriacoes.apagar}
             </Button>
@@ -848,52 +822,21 @@ export function RecipeEditForm({
         </p>
       )}
 
-      {/* Diálogo de confirmação (pública OU apagar) — role=dialog, aria-modal, Escape, trap. */}
-      {dialog !== 'none' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-fg/40 p-4">
-          <div
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="dialog-titulo"
-            aria-describedby="dialog-desc"
-            onKeyDown={onDialogKeyDown}
-            className="flex w-full max-w-md flex-col gap-4 rounded-md border border-border bg-bg px-5 py-4 shadow-md"
-          >
-            <h2 id="dialog-titulo" className="font-display text-lg font-semibold text-fg">
-              {dialog === 'confirmDelete' ? m.apagarTitulo : m.editarPublicaTitulo}
-            </h2>
-            <p id="dialog-desc" className="text-sm text-muted">
-              {dialog === 'confirmDelete' ? m.apagarAviso : m.editarPublicaAviso}
-            </p>
-            <div className="flex flex-wrap justify-end gap-3">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={fecharDialogo}
-              >
-                {dialog === 'confirmDelete' ? m.apagarCancelar : m.editarPublicaCancelar}
-              </Button>
-              <Button
-                ref={dialogPrimaryRef}
-                type="button"
-                onClick={dialog === 'confirmDelete' ? apagar : salvar}
-                disabled={dialog === 'confirmDelete' ? deleting : saving}
-                aria-busy={dialog === 'confirmDelete' ? deleting : saving}
-                className="disabled:cursor-not-allowed disabled:border disabled:border-border disabled:opacity-70"
-              >
-                {dialog === 'confirmDelete'
-                  ? deleting
-                    ? m.apagando
-                    : m.apagarConfirmar
-                  : saving
-                    ? messages.system.loading
-                    : m.editarPublicaConfirmar}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Confirmação (pública OU apagar): o diálogo da casa (ADR-0067), empilhado sobre o modal. */}
+      <ConfirmDialog
+        open={dialog !== 'none'}
+        onOpenChange={(open) => {
+          if (!open) setDialog('none')
+        }}
+        title={dialog === 'confirmDelete' ? m.apagarTitulo : m.editarPublicaTitulo}
+        description={dialog === 'confirmDelete' ? m.apagarAviso : m.editarPublicaAviso}
+        cancelLabel={dialog === 'confirmDelete' ? m.apagarCancelar : m.editarPublicaCancelar}
+        confirmLabel={dialog === 'confirmDelete' ? m.apagarConfirmar : m.editarPublicaConfirmar}
+        pendingLabel={dialog === 'confirmDelete' ? m.apagando : messages.system.loading}
+        pending={dialog === 'confirmDelete' ? deleting : saving}
+        destructive={dialog === 'confirmDelete'}
+        onConfirm={() => void (dialog === 'confirmDelete' ? apagar() : salvar())}
+      />
     </>
   )
 

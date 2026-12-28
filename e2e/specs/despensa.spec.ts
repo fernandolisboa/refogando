@@ -8,7 +8,7 @@ import { expect, fmt, planFromPopover, t, test, waitForHydration } from '../fixt
  * o que falta, e "Cozinhei" no Cardápio tira da Despensa o que a Receita usou.
  */
 
-test('despensa persiste, sugere a Receita do seed e "Cozinhei" consome os itens', async ({ page, account }) => {
+test('despensa persiste, sugere a Receita do seed e "Cozinhei" consome os itens', async ({ page, account, isMobile }) => {
   // Só pede a fixture (conta nova e logada); o valor não é usado.
   void account
   await page.goto('/pt-BR/me/pantry')
@@ -47,6 +47,10 @@ test('despensa persiste, sugere a Receita do seed e "Cozinhei" consome os itens'
   await resultados.getByRole('button', { name: `${t.cardapio.porNoCardapio}: ${SEED_RECIPE.titulo}` }).click()
   await planFromPopover(page, t.cardapio.slotJantar)
 
+  // No celular o "Cozinhei" mora nas opções da refeição.
+  if (isMobile) {
+    await page.getByRole('button', { name: fmt(t.cardapio.opcoesRefeicao, { nome: SEED_RECIPE.titulo }) }).click()
+  }
   await page.getByRole('button', { name: fmt(t.cardapio.cozinheiAria, { nome: SEED_RECIPE.titulo }) }).click()
   // A frase inteira, montada do catálogo: o servidor devolve o que saiu na ordem dos chips (`pantryMatchKey`).
   const removidos = [...PANTRY_HAVE].sort((a, b) => (pantryMatchKey(a) < pantryMatchKey(b) ? -1 : 1))
