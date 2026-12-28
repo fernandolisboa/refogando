@@ -29,6 +29,8 @@ Achados E1, E2, E3, E4, E6, V2, V7, C6 e A5 da revisão geral de 2026-12-28.
 - Recarga que falha com a lista já na tela mantém os itens e mostra um aviso: sem rede no mercado, a lista não
   some. Marcar sem rede volta a caixa e avisa na própria linha.
 - 404 num apagar vale como feito (já foi apagado em outra aba).
+- Nestas quatro telas, `useAccountView` separa "sem rede" de "saiu": revalidação que falha mantém a tela, e
+  primeira busca que falha oferece nova tentativa em vez de "entre na sua conta".
 
 ## 4. Landmines
 
@@ -39,4 +41,8 @@ Achados E1, E2, E3, E4, E6, V2, V7, C6 e A5 da revisão geral de 2026-12-28.
 ## 5. Limites conhecidos
 
 - Não há fila offline: marcar sem rede não é reenviado sozinho.
+- As outras telas pessoais (Cardápio, Minhas receitas, perfil, sino) ainda usam `!session.error` e podem mostrar
+  "entre na sua conta" depois de uma revalidação que falha.
+- Os botões "Tentar de novo" de carregamento somem ao serem usados e o foco cai no `body`.
+- `recipe-result-item.tsx` ainda repete o título no `alt` da miniatura (mesma causa do A5, fora desta parte).
 - Um pedido que fica pendurado (sem erro) mantém o diálogo travado até o navegador desistir.

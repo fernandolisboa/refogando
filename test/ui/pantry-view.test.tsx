@@ -269,9 +269,47 @@ describe('PantryView', () => {
     const dialog = screen.getByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: M.limpar }))
     // O mock responde 404 ao DELETE da Despensa inteira: o diálogo fica e diz o erro.
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(M.erro)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(M.erroLimpar)
     expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/me/pantry')).toBe(true)
-    expect(within(dialog).getByRole('button', { name: ptBR.system.retry })).toBeEnabled()
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: ptBR.system.retry })).toHaveFocus())
+  })
+
+  it('"Limpar despensa" que dá certo esvazia e leva o foco ao campo de adicionar', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+        const matches = String(input).includes('/matches')
+        const body = init?.method === 'DELETE' ? {} : matches ? { matches: [] } : { items: [{ id: 'i1', nome: 'ovo' }] }
+        return { ok: true, status: 200, json: async () => body } as Response
+      }),
+    )
+    renderView()
+    await user.click(await screen.findByRole('button', { name: M.limpar }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: M.limpar }))
+    expect(await screen.findByText(M.vazia)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('textbox', { name: M.adicionarRotulo })).toHaveFocus())
+  })
+
+  it('tirar um item sem rede: o chip volta, a tela fica e há como atualizar (revisão geral E2)', async () => {
+    const user = userEvent.setup()
+    let offline = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: Parameters<typeof fetch>[0]) => {
+        if (offline) throw new TypeError('Failed to fetch')
+        const body = String(input).includes('/matches') ? { matches: [] } : { items: [{ id: 'i1', nome: 'ovo' }] }
+        return { ok: true, status: 200, json: async () => body } as Response
+      }),
+    )
+    renderView()
+    const remover = M.remover.replace('{nome}', 'ovo')
+    await screen.findByRole('button', { name: remover })
+    offline = true
+    await user.click(screen.getByRole('button', { name: remover }))
+    expect(await screen.findByText(M.erroAtualizar)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: remover })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: M.adicionarRotulo })).toBeInTheDocument()
   })
 
   it('tirar um item chama o DELETE daquele item', async () => {

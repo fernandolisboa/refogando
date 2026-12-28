@@ -2,7 +2,7 @@
 /**
  * Vista de UMA Lista de compras — check-off PERSISTENTE (issue #529, ADR-0032 dec.6) + EDIÇÃO À MÃO
  * (issue #528, dec.5: item avulso + editar quantidade + remover linha). Espelha a disciplina de
- * `SavedRecipesView` (guard de sessão no client, estados numa live region). Consome
+ * `SavedRecipesView` (guard de sessão no client, falhas visíveis com nova tentativa). Consome
  * `GET/DELETE /api/me/shopping-lists/[listId]/items` (ver itens + limpar lista), `POST .../items`
  * `{nome,quantidade?,unidade?}` (item avulso), `DELETE .../items/checked` (remover marcados) e
  * `PATCH .../items/[itemId]` (marca/desmarca via `{checked}` OU edita quantidade via `{quantidade}`)
@@ -19,7 +19,8 @@ import Link from '@/components/locale-link'
 import { Pencil, Trash2 } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -67,8 +68,8 @@ function itemErrorMessage(code: string | undefined, m: M): string {
 export function ShoppingListItemsView({ listId }: { listId: string }) {
   const { locale, messages } = useLocale()
   const m = messages.listaDeCompras
-  const session = useSession()
-  const authed = !session.isPending && !session.error && !!session.data
+  const account = useAccountView()
+  const authed = account.view === 'in'
   const pathname = usePathname()
   const returnTo = pathname ?? `/me/shopping-lists/${listId}`
 
@@ -79,7 +80,10 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
   const [bulkPending, setBulkPending] = useState(false)
   // Uma recarga que falha com a lista já na tela (sem rede no mercado) NÃO a troca pela tela de erro.
   const [stale, setStale] = useState(false)
-  const [toggleError, setToggleError] = useState<string | null>(null)
+  const [toggleErrors, setToggleErrors] = useState<Set<string>>(new Set())
+  // Uma recarga que saiu ANTES de um marcar/desmarcar não pode desfazê-lo ao chegar depois.
+  const toggleSeq = useRef(0)
+  const toggledAt = useRef(new Map<string, number>())
   const removal = useConfirmAction<Removal>()
   const headingRef = useRef<HTMLHeadingElement>(null)
   // Para onde o foco vai quando a remoção leva embora o botão que a pediu (o item vizinho).
@@ -97,6 +101,7 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
       setStale(true)
       setStatus((prev) => (prev === 'loading' ? 'error' : prev))
     }
+    const started = toggleSeq.current
     try {
       const res = await fetch(`/api/me/shopping-lists/${listId}/items`)
       if (res.status === 404) {
@@ -106,7 +111,13 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
       if (!res.ok) return fail()
       const body = (await res.json()) as ItemsResponse
       setListName(body.list.name)
-      setItems(body.items)
+      setItems((prev) =>
+        body.items.map((item) => {
+          if ((toggledAt.current.get(item.id) ?? 0) <= started) return item
+          const local = prev.find((p) => p.id === item.id)
+          return local ? { ...item, checkedAt: local.checkedAt } : item
+        }),
+      )
       setStale(false)
       setStatus('idle')
     } catch {
@@ -132,11 +143,18 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
     const before = items.find((i) => i.id === itemId)?.checkedAt ?? null
     const setChecked = (checkedAt: string | null) =>
       setItems((prev) => prev.map((i) => (i.id === itemId ? { ...i, checkedAt } : i)))
+    const touch = () => toggledAt.current.set(itemId, ++toggleSeq.current)
     const fail = () => {
+      toggledAt.current.delete(itemId) // o que vale volta a ser o servidor.
       setChecked(before)
-      setToggleError(itemId)
+      setToggleErrors((prev) => new Set(prev).add(itemId))
     }
-    setToggleError(null)
+    setToggleErrors((prev) => {
+      const next = new Set(prev)
+      next.delete(itemId)
+      return next
+    })
+    touch()
     setPendingIds((prev) => new Set(prev).add(itemId))
     // Otimista: reflete na hora, reconcilia com o servidor (a verdade) ao final.
     setChecked(checked ? new Date().toISOString() : null)
@@ -152,6 +170,7 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
         return
       }
       const body = (await res.json()) as { checkedAt: string | null }
+      touch()
       setChecked(body.checkedAt)
     } catch {
       fail() // sem rede: volta o que estava, sem recarregar.
@@ -180,16 +199,19 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
   async function remove(target: Removal): Promise<boolean> {
     const path = target.kind === 'item' ? `/${target.item.id}` : target.kind === 'checked' ? '/checked' : ''
     const res = await fetch(`/api/me/shopping-lists/${listId}/items${path}`, { method: 'DELETE' })
-    // 404: já não existe (outra aba). Vale como feito; a recarga mostra o que sobrou.
-    if (!res.ok && res.status !== 404) return false
-    if (res.ok) {
-      setItems((prev) =>
-        prev.filter((i) =>
-          target.kind === 'item' ? i.id !== target.item.id : target.kind === 'checked' ? i.checkedAt == null : false,
-        ),
-      )
+    // 404: já não existe (outra aba). Vale como feito, mas só a recarga sabe o que sobrou.
+    if (res.status === 404) {
+      await load()
+      return true
     }
-    await load()
+    if (!res.ok) return false
+    setItems((prev) =>
+      prev.filter((i) =>
+        target.kind === 'item' ? i.id !== target.item.id : target.kind === 'checked' ? i.checkedAt == null : false,
+      ),
+    )
+    // Já saiu da tela: a reconciliação não segura o diálogo numa rede lenta.
+    void load()
     return true
   }
 
@@ -261,11 +283,6 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
     }
   }
 
-  // ── Guards de sessão ─────────────────────────────────────────────────────────
-  // Sessão pendente → loading. Resolvida SEM autenticação → convite de entrar (ANTES de olhar
-  // `status`: o guest nunca dispara o fetch de itens — ver o useEffect acima — então `status`
-  // fica preso em 'loading' pra sempre nesse caso; checar `authed` primeiro evita um loading
-  // eterno pro guest).
   // O `<h1>` da página é o NOME da lista, que só o cliente conhece; por isso ele mora aqui.
   const heading = (title: React.ReactNode) => (
     <h1
@@ -288,7 +305,18 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
     </div>
   )
 
-  if (session.isPending) return loading
+  // ── Guards de sessão ─────────────────────────────────────────────────────────
+  // Sessão pendente → loading. Sem autenticação → convite de entrar ANTES de olhar `status`: o guest
+  // nunca dispara o fetch de itens (ver o useEffect acima), então `status` ficaria em 'loading' pra sempre.
+  if (account.view === 'pending') return loading
+  if (account.view === 'unknown') {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        {heading(m.titulo)}
+        <LoadError message={messages.system.error} onRetry={account.retry} />
+      </div>
+    )
+  }
   if (!authed) {
     return (
       <div className="flex flex-col items-start gap-4">
@@ -316,12 +344,7 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
     return (
       <div className="flex flex-col items-start gap-3">
         {heading(m.titulo)}
-        <p role="alert" className="text-muted">
-          {m.erroCarregarLista}
-        </p>
-        <Button variant="secondary" onClick={retry}>
-          {messages.system.retry}
-        </Button>
+        <LoadError message={m.erroCarregarLista} onRetry={retry} />
       </div>
     )
   }
@@ -338,14 +361,7 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
     <div className="flex flex-col gap-6">
       {heading(listName ?? m.titulo)}
 
-      {stale && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface p-3">
-          <p className="text-sm font-medium text-fg">{m.erroAtualizar}</p>
-          <Button variant="secondary" size="sm" onClick={retry}>
-            {messages.system.retry}
-          </Button>
-        </div>
-      )}
+      {stale && <LoadError message={m.erroAtualizar} onRetry={retry} />}
 
       {/* Tela estreita: grade de 2 colunas ("Guardar…", o rótulo mais longo, ocupa a linha toda)
           em vez de três botões quebrando torto; rótulo pode quebrar em vez de vazar. ≥ sm: linha.
@@ -414,7 +430,7 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
                     id={`item-${item.id}`}
                     checked={checked}
                     disabled={pendingIds.has(item.id)}
-                    aria-label={(checked ? m.itemDesmarcarAria : m.itemMarcarAria).replace('{nome}', item.nome)}
+                    aria-label={(checked ? m.itemDesmarcarAria : m.itemMarcarAria).replace('{nome}', () => item.nome)}
                     onCheckedChange={(next) => void handleToggle(item.id, next === true)}
                   />
                   {/* O texto é o alvo de toque do checkbox: no celular a caixa de 16px sozinha é
@@ -454,7 +470,7 @@ export function ShoppingListItemsView({ listId }: { listId: string }) {
                   )}
                 </div>
 
-                {toggleError === item.id && (
+                {toggleErrors.has(item.id) && (
                   <p role="alert" className="pl-7 text-sm font-medium text-fg">
                     {m.erroSalvarItem}
                   </p>

@@ -1,8 +1,8 @@
 'use client'
 /**
  * "Salvos" (#364) — o cliente que lista os SAVES e as COLEÇÕES do dono. Espelha a disciplina de
- * `MyRecipesList`/`DiscoveryFeed` (guard de sessão no client, estados numa live region, cards FORA
- * dela). Consome os route handlers `/api/me/collections` (lista + CRUD), `/api/me/saved` ("Todos")
+ * `MyRecipesList`/`DiscoveryFeed` (guard de sessão no client, carregamento anunciado numa região viva
+ * própria, cards FORA dela). Consome os route handlers `/api/me/collections` (lista + CRUD), `/api/me/saved` ("Todos")
  * e `/api/me/collections/[id]/items` (itens da coleção). O servidor é a verdade; a UI é afordância.
  *
  * ADR-0015: só tokens brand/neutros — âmbar (`aviso-*`) é exclusivo do Aviso de restrição, e
@@ -13,7 +13,8 @@ import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { Image as ImageIcon } from 'lucide-react'
 import { useLocale } from '@/i18n/provider'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -34,8 +35,8 @@ export function SavedRecipesView() {
   const { locale, messages } = useLocale()
   const m = messages.colecoes
   const mLista = messages.listaDeCompras
-  const session = useSession()
-  const authed = !session.isPending && !session.error && !!session.data
+  const account = useAccountView()
+  const authed = account.view === 'in'
   const pathname = usePathname()
   const returnTo = pathname ?? '/me/saved'
 
@@ -208,7 +209,8 @@ export function SavedRecipesView() {
   }
 
   // ── Guards de sessão ─────────────────────────────────────────────────────────
-  if (session.isPending) return <LoadingSkeleton label={messages.system.loading} shape="cards" />
+  if (account.view === 'pending') return <LoadingSkeleton label={messages.system.loading} shape="cards" />
+  if (account.view === 'unknown') return <LoadError message={messages.system.error} onRetry={account.retry} />
   if (!authed) {
     return (
       <div className="flex flex-col items-start gap-4">
@@ -247,13 +249,9 @@ export function SavedRecipesView() {
           ))}
         </div>
 
-        {collectionsError && (
-          <div role="alert" className="flex flex-wrap items-center gap-3">
-            <p className="text-sm font-medium text-fg">{m.erroCarregarColecoes}</p>
-            <Button type="button" variant="secondary" size="sm" onClick={() => void loadCollections()}>
-              {messages.system.retry}
-            </Button>
-          </div>
+        {/* Se as receitas também falharam, a nova tentativa de baixo recarrega os dois. */}
+        {collectionsError && status !== 'error' && (
+          <LoadError message={m.erroCarregarColecoes} onRetry={() => void loadCollections()} />
         )}
 
         {/* Criar nova coleção. */}
@@ -328,13 +326,13 @@ export function SavedRecipesView() {
         </p>
       )}
 
-      {/* Cards — FORA da live region. */}
+      {/* Cards — FORA da região viva. */}
       {recipes.length > 0 && (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {recipes.map((item) => (
             <li key={item.id} className="relative">
               <Checkbox
-                aria-label={mLista.selecionarReceita.replace('{nome}', item.name)}
+                aria-label={mLista.selecionarReceita.replace('{nome}', () => item.name)}
                 checked={selectedIds.has(item.id)}
                 onCheckedChange={() => toggleSelected(item.id)}
                 onClick={(e) => e.stopPropagation()}
@@ -391,23 +389,20 @@ export function SavedRecipesView() {
         <p className="text-muted">{selected === 'all' ? m.vazio : m.vazioColecao}</p>
       )}
 
-      {status === 'loading' && <LoadingSkeleton label={messages.system.loading} shape="cards" />}
+      {/* Região viva que PERSISTE: trocar de coleção volta a anunciar o carregamento. */}
+      <p role="status" className="sr-only">
+        {status === 'loading' ? messages.system.loading : ''}
+      </p>
+      {status === 'loading' && <LoadingSkeleton shape="cards" />}
       {status === 'error' && (
-        <div role="alert" className="flex flex-wrap items-center gap-3">
-          <p className="text-sm font-medium text-fg">{m.erroCarregar}</p>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setStatus('loading')
-              setReload((n) => n + 1)
-              void loadCollections()
-            }}
-          >
-            {messages.system.retry}
-          </Button>
-        </div>
+        <LoadError
+          message={m.erroCarregar}
+          onRetry={() => {
+            setStatus('loading')
+            setReload((n) => n + 1)
+            void loadCollections()
+          }}
+        />
       )}
 
       <ConfirmDialog

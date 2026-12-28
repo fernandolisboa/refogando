@@ -2593,6 +2593,8 @@ export const enUS: Messages = {
     confirmarLimpar: 'Remove every item from the pantry?',
     limparConsequencia: 'Your basics stay. This cannot be undone.',
     limpando: 'Clearing…',
+    erroLimpar: 'Could not clear the pantry.',
+    erroAtualizar: 'Could not refresh the pantry.',
     cancelar: 'Cancel',
     basicos: 'I have the basics ({lista})',
     basicosLista: 'salt, water, oil, olive oil, and black pepper',

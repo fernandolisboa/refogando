@@ -2744,6 +2744,8 @@ export const ptBR = {
     confirmarLimpar: 'Tirar todos os itens da despensa?',
     limparConsequencia: 'Os seus básicos continuam. Não dá para desfazer.',
     limpando: 'Limpando…',
+    erroLimpar: 'Não foi possível limpar a despensa.',
+    erroAtualizar: 'Não foi possível atualizar a despensa.',
     cancelar: 'Cancelar',
     basicos: 'Tenho o básico ({lista})',
     basicosLista: 'sal, água, óleo, azeite e pimenta-do-reino',

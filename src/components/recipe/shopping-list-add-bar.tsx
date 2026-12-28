@@ -14,6 +14,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { LoadError } from '@/components/ui/load-error'
 import { useLocale } from '@/i18n/provider'
 import { shoppingListCreateErrorMessage } from '@/components/shopping-list/shopping-list-errors'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -117,20 +118,13 @@ export function ShoppingListAddBar({
   }
   if (status === 'error') {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-3">
-        <p className="text-sm font-medium text-fg">{m.erroCarregarListas}</p>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            setStatus('loading')
-            setAttempt((n) => n + 1)
-          }}
-        >
-          {messages.system.retry}
-        </Button>
-      </div>
+      <LoadError
+        message={m.erroCarregarListas}
+        onRetry={() => {
+          setStatus('loading')
+          setAttempt((n) => n + 1)
+        }}
+      />
     )
   }
 

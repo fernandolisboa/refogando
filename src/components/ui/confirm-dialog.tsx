@@ -11,7 +11,8 @@
  * resposta do servidor, com `pending` enquanto espera). Os textos chegam já localizados.
  *
  * O foco volta para onde estava quando o diálogo abriu (não há `Trigger`: o Radix sozinho o jogaria no
- * `body`). Se a ação confirmada tirou esse botão da tela (ou o desabilitou), vai para `fallbackFocus`.
+ * `body`). Se a ação confirmada tirou esse botão da tela (ou o desabilitou), vai para `fallbackFocus`; quem
+ * cancela nunca é mandado para lá.
  */
 import * as React from 'react'
 import { AlertDialog } from 'radix-ui'
@@ -52,9 +53,22 @@ export function ConfirmDialog({
   fallbackFocus?: () => HTMLElement | null
 }) {
   const returnFocusRef = React.useRef<HTMLElement | null>(null)
+  const confirmedRef = React.useRef(false)
+  const confirmRef = React.useRef<HTMLButtonElement>(null)
+
+  // O botão fica desabilitado durante a ação e perde o foco: na falha, ele volta como "tentar de novo".
+  React.useEffect(() => {
+    if (error && !pending) confirmRef.current?.focus()
+  }, [error, pending])
 
   return (
-    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
+    <AlertDialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) confirmedRef.current = false // desistiu (cancelar ou Escape)
+        onOpenChange(next)
+      }}
+    >
       <AlertDialog.Portal>
         <AlertDialog.Overlay data-slot="confirm-dialog" className="fixed inset-0 z-50 bg-fg/40 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <AlertDialog.Content
@@ -62,6 +76,7 @@ export function ConfirmDialog({
           {...(description ? {} : { 'aria-describedby': undefined })}
           className="fixed inset-0 z-50 m-auto flex h-fit max-h-[90vh] w-[calc(100%-2rem)] max-w-md flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-bg p-6 shadow-md data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
           onOpenAutoFocus={() => {
+            confirmedRef.current = false
             returnFocusRef.current =
               document.activeElement instanceof HTMLElement ? document.activeElement : null
           }}
@@ -70,7 +85,7 @@ export function ConfirmDialog({
             returnFocusRef.current = null
             // `body` = o clique não focou o botão (Safari): conta como sem origem.
             const usable = target && target !== document.body && target.isConnected && !target.matches(':disabled')
-            const next = usable ? target : fallbackFocus?.()
+            const next = usable ? target : confirmedRef.current ? fallbackFocus?.() : null
             if (!next) return
             e.preventDefault()
             next.focus()
@@ -99,9 +114,13 @@ export function ConfirmDialog({
               </Button>
             </AlertDialog.Cancel>
             <Button
+              ref={confirmRef}
               type="button"
               variant={destructive ? 'destructive' : 'default'}
-              onClick={onConfirm}
+              onClick={() => {
+                confirmedRef.current = true
+                onConfirm()
+              }}
               disabled={pending}
               aria-busy={pending || undefined}
             >

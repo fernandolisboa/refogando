@@ -24,7 +24,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/me/shopping-lists/list-1',
 }))
 
-type SessionState = { data: unknown; error: unknown; isPending: boolean }
+type SessionState = { data: unknown; error: unknown; isPending: boolean; refetch?: () => void }
 let sessionState: SessionState
 vi.mock('@/lib/auth-client', () => ({
   useSession: () => sessionState,
@@ -587,6 +587,42 @@ describe('ShoppingListItemsView — falhas visíveis (revisão geral E1, E2, E3)
     expect(await screen.findByRole('alert')).toHaveTextContent(M.erroSalvarItem)
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     expect(screen.getByText('Farinha')).toBeInTheDocument()
+  })
+
+  it('duas marcações que falham: cada linha avisa a sua', async () => {
+    mockQueue({ GET: [ok([ITEM, OTHER])], PATCH: ['offline'] })
+    renderView()
+    const [first, second] = await screen.findAllByRole('checkbox')
+    fireEvent.click(first!)
+    fireEvent.click(second!)
+    await waitFor(() => expect(screen.getAllByText(M.erroSalvarItem)).toHaveLength(2))
+  })
+
+  it('marcar recusado pelo servidor: a caixa volta e a linha avisa', async () => {
+    mockQueue({ GET: [ok([ITEM])], PATCH: [{ status: 500 }] })
+    renderView()
+    fireEvent.click(await screen.findByRole('checkbox'))
+    expect(await screen.findByText(M.erroSalvarItem)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+  })
+
+  it('revalidação da sessão que falha sem rede não troca a lista por "entre na sua conta"', async () => {
+    mockQueue({ GET: [ok([ITEM])] })
+    sessionState = { ...authed(), error: { status: 0 } }
+    renderView()
+    expect(await screen.findByText('Farinha')).toBeInTheDocument()
+    expect(screen.queryByText(M.precisaEntrar)).not.toBeInTheDocument()
+  })
+
+  it('sessão que nem chegou a responder: nova tentativa, não convite de entrar', async () => {
+    const impl = mockQueue({})
+    const refetch = vi.fn()
+    sessionState = { data: null, error: { status: 0 }, isPending: false, refetch } as SessionState
+    renderView()
+    fireEvent.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(refetch).toHaveBeenCalled()
+    expect(screen.queryByText(M.precisaEntrar)).not.toBeInTheDocument()
+    expect(impl).not.toHaveBeenCalled()
   })
 
   it.each([

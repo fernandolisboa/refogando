@@ -11,7 +11,8 @@ import { usePathname } from 'next/navigation'
 import { ShoppingCart, Trash2 } from 'lucide-react'
 import { useLocale } from '@/i18n/provider'
 import { SHOPPING_LIST_NAME_MAX } from '@/domain/shopping-list'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -25,8 +26,8 @@ type Status = 'loading' | 'idle' | 'error'
 export function ShoppingListsIndex() {
   const { messages } = useLocale()
   const m = messages.listaDeCompras
-  const session = useSession()
-  const authed = !session.isPending && !session.error && !!session.data
+  const account = useAccountView()
+  const authed = account.view === 'in'
   const pathname = usePathname()
 
   const [lists, setLists] = useState<ListSummary[]>([])
@@ -100,7 +101,8 @@ export function ShoppingListsIndex() {
     return true
   }
 
-  if (session.isPending) return <LoadingSkeleton label={messages.system.loading} />
+  if (account.view === 'pending') return <LoadingSkeleton label={messages.system.loading} />
+  if (account.view === 'unknown') return <LoadError message={messages.system.error} onRetry={account.retry} />
   if (!authed) {
     const returnTo = pathname ?? '/me/shopping-lists'
     return (
@@ -142,56 +144,49 @@ export function ShoppingListsIndex() {
         </p>
       )}
 
-      {status === 'loading' && lists.length === 0 && <LoadingSkeleton label={messages.system.loading} />}
-      {status === 'error' && (
-        <div role="alert" className="flex flex-wrap items-center gap-3">
-          <p className="text-sm font-medium text-fg">{m.erroCarregarListas}</p>
-          <Button variant="secondary" size="sm" onClick={retry}>
-            {messages.system.retry}
-          </Button>
-        </div>
-      )}
+      {/* Recebe o foco (com nome) quando a lista apagada leva junto o botão que a apagou. */}
+      <div ref={listRef} tabIndex={-1} role="group" aria-label={m.indiceTitulo} className="flex flex-col gap-3">
+        {status === 'loading' && lists.length === 0 && <LoadingSkeleton label={messages.system.loading} />}
+        {status === 'error' && <LoadError message={m.erroCarregarListas} onRetry={retry} />}
 
-      {status === 'idle' && lists.length === 0 && (
-        <p className="text-muted">
-          {m.vazioIndice}{' '}
-          <Link href="/me/meal-plan" className="font-medium text-brand-ink underline-offset-4 hover:underline">
-            {messages.cardapio.titulo}
-          </Link>
-        </p>
-      )}
+        {status === 'idle' && lists.length === 0 && (
+          <p className="text-muted">
+            {m.vazioIndice}{' '}
+            <Link href="/me/meal-plan" className="font-medium text-brand-ink underline-offset-4 hover:underline">
+              {messages.cardapio.titulo}
+            </Link>
+          </p>
+        )}
 
-      {/* Recebe o foco quando a lista apagada leva junto o botão que a apagou. */}
-      <div ref={listRef} tabIndex={-1}>
-      {lists.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {lists.map((l) => (
-            <li
-              key={l.id}
-              className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3 shadow-sm"
-            >
-              <ShoppingCart className="size-5 shrink-0 text-brand-ink" strokeWidth={1.5} aria-hidden />
-              <Link
-                href={`/me/shopping-lists/${l.id}`}
-                className="flex min-w-0 flex-1 flex-col hover:text-brand-ink"
+        {lists.length > 0 && (
+          <ul className="flex flex-col gap-2">
+            {lists.map((l) => (
+              <li
+                key={l.id}
+                className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3 shadow-sm"
               >
-                <span className="truncate font-medium text-fg">{l.name}</span>
-                <span className="text-xs text-muted">
-                  {l.itemCount === 1 ? m.itemContagem : m.itensContagem.replace('{n}', String(l.itemCount))}
-                </span>
-              </Link>
-              <button
-                type="button"
-                aria-label={m.apagarLista.replace('{nome}', () => l.name)}
-                onClick={() => deletion.ask(l)}
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-brand/10 hover:text-fg"
-              >
-                <Trash2 className="size-4" aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+                <ShoppingCart className="size-5 shrink-0 text-brand-ink" strokeWidth={1.5} aria-hidden />
+                <Link
+                  href={`/me/shopping-lists/${l.id}`}
+                  className="flex min-w-0 flex-1 flex-col hover:text-brand-ink"
+                >
+                  <span className="truncate font-medium text-fg">{l.name}</span>
+                  <span className="text-xs text-muted">
+                    {l.itemCount === 1 ? m.itemContagem : m.itensContagem.replace('{n}', String(l.itemCount))}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  aria-label={m.apagarLista.replace('{nome}', () => l.name)}
+                  onClick={() => deletion.ask(l)}
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-brand/10 hover:text-fg"
+                >
+                  <Trash2 className="size-4" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <ConfirmDialog

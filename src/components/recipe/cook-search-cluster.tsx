@@ -41,7 +41,8 @@ export function CookSearchCluster({ cooks }: { cooks: ProfileFollowUser[] }) {
               href={`/u/${cook.handle}`}
               className="flex items-center gap-3 rounded-md px-2 py-1.5 text-fg hover:bg-surface"
             >
-              <Avatar src={cook.image} name={cook.name} alt={cook.name} size="sm" />
+              {/* Decorativa: o nome está ao lado, no mesmo link. */}
+              <Avatar src={cook.image} name={cook.name} alt="" size="sm" />
               <span className="flex min-w-0 flex-col">
                 <span className="line-clamp-1 font-display text-sm font-semibold">{cook.name}</span>
                 <span className="line-clamp-1 text-xs text-muted">@{cook.handle}</span>
