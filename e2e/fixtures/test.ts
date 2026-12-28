@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { test as base, expect, type Locator, type Page } from '@playwright/test'
 import { ptBR } from '../../src/i18n/messages/pt-BR'
 import { tourStorageKey, type TourState } from '../../src/domain/onboarding-tour'
@@ -143,6 +143,13 @@ type Fixtures = {
 }
 
 export const test = base.extend<Fixtures>({
+  // Um IP por teste, como o `x-real-ip` que a borda da Vercel põe: sem ele o Better Auth 1.7 junta todos os
+  // pedidos num balde só por caminho e o teto de cadastro (5/60 s) derruba a suíte.
+  extraHTTPHeaders: async ({ extraHTTPHeaders }, use) => {
+    const ip = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`
+    await use({ ...extraHTTPHeaders, 'x-real-ip': ip })
+  },
+
   _consoleGuard: [
     async ({ page }, use) => {
       const problems: string[] = []

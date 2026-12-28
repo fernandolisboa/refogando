@@ -1018,6 +1018,9 @@ export const session = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
+    // Exigida pelo plugin admin do Better Auth 1.7 (a checagem de schema da lib recusa todo request de auth sem
+    // ela). Fica SEMPRE NULL: a personificação é endpoint `/admin/*`, fechado por HTTP em `src/lib/auth.ts`.
+    impersonatedBy: uuid('impersonated_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
