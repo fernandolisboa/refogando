@@ -180,6 +180,18 @@ describe('RecipeEditForm (#21/#61)', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/pt-BR/recipes/r-1'))
   })
 
+  it('salvar vendo o original volta à tradução editada', async () => {
+    replace.mockClear()
+    window.history.replaceState(null, '', '/en-US/recipes/bolo-simples?original=pt-BR')
+    const user = userEvent.setup()
+    mockFetch(() => ({ status: 200, body: { ok: true, was_public: false } }))
+    renderForm(ownerView({ visibility: 'private' }))
+
+    await user.click(screen.getByRole('button', { name: M.editarPublicaConfirmar }))
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/en-US/recipes/bolo-simples'))
+  })
+
   it('salvar sem revisão de foto só relê a página: navegar remontaria o detalhe e perderia o foco', async () => {
     replace.mockClear()
     refresh.mockClear()

@@ -283,7 +283,8 @@ export function RecipeEditForm({
       const base = recipeDetailPath(currentLocale, view.id)
       router.replace(reviewSuggested ? `${base}?reviewImage=1` : base)
     } else if (reviewSuggested && !ficaPublica) router.replace(`${pathname}?reviewImage=1`)
-    else if (search.includes('reviewImage')) router.replace(pathname)
+    // `?original=` sai junto: a tela mostraria o texto de origem, e a edição gravada pareceria perdida.
+    else if (/[?&](reviewImage|original)=/.test(search)) router.replace(pathname)
     // Mudar a visibilidade pode remontar a página (a URL muda): o "Editar" novo retoma o foco.
     if (ficaPublica !== initialPublic) focusOwnerEditOnNextMount()
     router.refresh()
