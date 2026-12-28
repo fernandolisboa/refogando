@@ -276,7 +276,8 @@ export function SiteHeader() {
             </SheetHeader>
             {/* ADR-0043: as abas de cada seção, agrupadas sob o título da seção (role=group rotulado,
                 como a SectionNav do Console). "Painel" saiu da nav (#267): vive no menu da conta abaixo. */}
-            <div className="flex min-h-0 flex-col gap-6 overflow-y-auto">
+            {/* `-m-1 p-1`: folga para o anel de foco (4 px para fora do elemento) não ser cortado pela rolagem. */}
+            <div className="-m-1 flex min-h-0 flex-col gap-6 overflow-y-auto p-1">
               <nav className="flex flex-col items-start gap-5 text-base font-medium text-muted">
                 {sections.map((s) => {
                   const labelId = `menu-secao-${s.id}`

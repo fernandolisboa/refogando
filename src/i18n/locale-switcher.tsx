@@ -25,6 +25,19 @@ export const LANGUAGES: { value: Locale; name: string }[] = [
   { value: 'en-US', name: 'English' },
 ]
 
+/** Um `returnTo` já prefixado passa para o idioma novo; senão quem troca e entra volta ao idioma antigo. */
+function switchReturnTo(search: string, next: Locale): string {
+  const params = new URLSearchParams(search)
+  const returnTo = params.get('returnTo')
+  if (!returnTo) return search
+  const cut = returnTo.search(/[?#]/)
+  const path = cut === -1 ? returnTo : returnTo.slice(0, cut)
+  const { locale, rest } = splitLocalePrefix(path)
+  if (!locale) return search
+  params.set('returnTo', localePrefixedPath(next, rest) + returnTo.slice(path.length))
+  return `?${params}`
+}
+
 /** A troca de idioma, compartilhada pelo seletor e pelo menu da conta (review geral N8). */
 export function useSwitchLocale() {
   const { locale, setLocale } = useLocale()
@@ -41,7 +54,7 @@ export function useSwitchLocale() {
     // cai no `rest` inteiro, então prefixamos do zero — nunca duplica.
     const { rest } = splitLocalePrefix(pathname || '/')
     // Query e hash vão junto: `?reauth=1&returnTo=…` e `?q=…` fazem parte da tela em que a pessoa está.
-    router.push(localePrefixedPath(next, rest) + window.location.search + window.location.hash)
+    router.push(localePrefixedPath(next, rest) + switchReturnTo(window.location.search, next) + window.location.hash)
   }
 }
 
