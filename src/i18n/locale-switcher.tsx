@@ -2,7 +2,7 @@
 /**
  * Seletor de idioma (issue #4, #4.AC1; revisto p/ locale-no-caminho #228/ADR-0020). <select>
  * NATIVO: acessível por teclado de graça e testável por getByRole('combobox')/selectOptions
- * (seam de teste de UI, #54). Vive no FOOTER (ao lado do ThemeToggle, #162).
+ * (seam de teste de UI, #54). Vive no FOOTER (ao lado do ThemeToggle, #162) e no menu do celular.
  *
  * Locale-no-caminho (ADR-0020 Consequências): a URL é a FONTE DA VERDADE do idioma exibido, então
  * trocar de idioma NAVEGA pra URL irmã (`/{novoLocale}{resto}`) — não basta setar o cookie e
@@ -15,16 +15,36 @@
  */
 import { useRouter, usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
-import { SUPPORTED_LOCALES } from '@/i18n/locale'
+import type { Locale } from '@/i18n/locale'
 import { splitLocalePrefix, localePrefixedPath } from '@/i18n/locale-path'
 import { NativeSelect } from '@/components/ui/native-select'
 
-export function LocaleSwitcher() {
-  const { locale, setLocale, messages } = useLocale()
+/** Cada idioma no próprio idioma, para quem não lê o atual. */
+export const LANGUAGES: { value: Locale; name: string }[] = [
+  { value: 'pt-BR', name: 'Português' },
+  { value: 'en-US', name: 'English' },
+]
+
+/** Um `returnTo` já prefixado passa para o idioma novo; senão quem troca e entra volta ao idioma antigo. */
+function switchReturnTo(search: string, next: Locale): string {
+  const params = new URLSearchParams(search)
+  const returnTo = params.get('returnTo')
+  if (!returnTo) return search
+  const cut = returnTo.search(/[?#]/)
+  const path = cut === -1 ? returnTo : returnTo.slice(0, cut)
+  const { locale, rest } = splitLocalePrefix(path)
+  if (!locale) return search
+  params.set('returnTo', localePrefixedPath(next, rest) + returnTo.slice(path.length))
+  return `?${params}`
+}
+
+/** A troca de idioma, compartilhada pelo seletor e pelo menu da conta (review geral N8). */
+export function useSwitchLocale() {
+  const { locale, setLocale } = useLocale()
   const router = useRouter()
   const pathname = usePathname()
 
-  function onChange(next: (typeof SUPPORTED_LOCALES)[number]) {
+  return function switchLocale(next: Locale) {
     if (next === locale) return
     // Persiste o cookie + sincroniza a chrome (mesmos efeitos de antes). O cookie ainda importa:
     // decide o redirect da raiz `/` no proxy.
@@ -33,19 +53,28 @@ export function LocaleSwitcher() {
     // já vem prefixado (`/pt-BR/...`); um path sem prefixo (não deveria ocorrer sob `[locale]`)
     // cai no `rest` inteiro, então prefixamos do zero — nunca duplica.
     const { rest } = splitLocalePrefix(pathname || '/')
-    router.push(localePrefixedPath(next, rest))
+    // Query e hash vão junto: `?reauth=1&returnTo=…` e `?q=…` fazem parte da tela em que a pessoa está.
+    router.push(localePrefixedPath(next, rest) + switchReturnTo(window.location.search, next) + window.location.hash)
   }
+}
+
+export function LocaleSwitcher() {
+  const { locale, messages } = useLocale()
+  const switchLocale = useSwitchLocale()
 
   return (
     <NativeSelect
       aria-label={messages.locale.label}
       value={locale}
-      onChange={(e) => onChange(e.target.value as (typeof SUPPORTED_LOCALES)[number])}
+      onChange={(e) => switchLocale(e.target.value as Locale)}
       uiSize="sm"
       className="hover:border-brand-strong"
     >
-      <option value="pt-BR">PT-BR</option>
-      <option value="en-US">EN-US</option>
+      {LANGUAGES.map((l) => (
+        <option key={l.value} value={l.value} lang={l.value}>
+          {l.name}
+        </option>
+      ))}
     </NativeSelect>
   )
 }

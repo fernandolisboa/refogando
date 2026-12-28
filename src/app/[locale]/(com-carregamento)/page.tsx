@@ -66,7 +66,7 @@ export async function generateMetadata({
   const locale = resolvePageLocale({ urlLocale: pathLocale })
   const baseUrl = getBaseUrlFromEnv()
   const m = MESSAGES[locale]
-  return buildHomeMetadata({
+  const metadata = buildHomeMetadata({
     locale,
     baseUrl,
     title: m.app.tituloHome,
@@ -74,6 +74,8 @@ export async function generateMetadata({
     brandName: m.app.name,
     refined: isRefinedHomeParams(sp),
   })
+  // O título da home já traz a marca: fica fora do template "Página — Refogando".
+  return { ...metadata, title: { absolute: m.app.tituloHome } }
 }
 
 export default async function Home({

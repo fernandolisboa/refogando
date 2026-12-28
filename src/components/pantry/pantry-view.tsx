@@ -28,12 +28,16 @@ import {
 } from '@/domain/pantry'
 import { createFromSearchHref } from '@/domain/generate-from-search'
 import { recipeDetailPath } from '@/domain/recipe-detail-route'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MealPlanThumb } from '@/components/meal-plan/meal-plan-thumb'
 import { PlanRecipePopoverButton } from '@/components/meal-plan/plan-recipe-panel'
 import { RecipeLink } from '@/components/recipe/recipe-link'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirmAction } from '@/components/ui/use-confirm-action'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type PantryItem = { id: string; nome: string }
 type PantryMatch = {
@@ -53,8 +57,8 @@ type ListOutcome = { recipeId: string; listId: string; listName: string } | { re
 export function PantryView() {
   const { locale, messages } = useLocale()
   const m = messages.despensa
-  const session = useSession()
-  const authed = !session.isPending && !session.error && !!session.data
+  const account = useAccountView()
+  const authed = account.view === 'in'
   const pathname = usePathname()
 
   const [items, setItems] = useState<PantryItem[]>([])
@@ -71,6 +75,10 @@ export function PantryView() {
   const [listPending, setListPending] = useState<string | null>(null)
   const [listOutcome, setListOutcome] = useState<ListOutcome | null>(null)
   const matchAbort = useRef<AbortController | null>(null)
+  const clearing = useConfirmAction<true>()
+  // Uma recarga que falha com a Despensa já na tela não a troca pela tela de erro.
+  const [stale, setStale] = useState(false)
+  const [searched, setSearched] = useState(false)
 
   const loadMatches = useCallback(async () => {
     matchAbort.current?.abort()
@@ -88,6 +96,7 @@ export function PantryView() {
       }
       const body = (await res.json()) as { matches: PantryMatch[] }
       setMatches(body.matches)
+      setSearched(true)
       setMatchStatus('idle')
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setMatchStatus('error')
@@ -95,22 +104,29 @@ export function PantryView() {
   }, [basics, locale])
 
   const loadItems = useCallback(async () => {
+    const fail = () => {
+      setStale(true)
+      setStatus((prev) => (prev === 'loading' ? 'error' : prev))
+    }
     try {
       const res = await fetch('/api/me/pantry')
-      if (!res.ok) {
-        setStatus('error')
-        return
-      }
+      if (!res.ok) return fail()
       const body = (await res.json()) as { items: PantryItem[]; basics?: string[]; basicsCustom?: boolean }
       setItems(body.items)
       // A rota sempre manda os básicos; sem eles (resposta antiga em cache), a lista padrão — nunca "nenhum".
       setBasicsList(body.basics ?? PANTRY_BASICS)
       setBasicsCustom(body.basicsCustom === true)
+      setStale(false)
       setStatus('idle')
     } catch {
-      setStatus('error')
+      fail()
     }
   }, [])
+
+  function retry() {
+    setStatus((prev) => (prev === 'error' ? 'loading' : prev))
+    void loadItems()
+  }
 
   useEffect(() => {
     if (!authed) return
@@ -172,6 +188,11 @@ export function PantryView() {
 
   async function handleRemove(item: PantryItem) {
     setError(null)
+    const index = items.findIndex((i) => i.id === item.id)
+    const restore = () =>
+      setItems((prev) =>
+        prev.some((i) => i.id === item.id) ? prev : [...prev.slice(0, index), item, ...prev.slice(index)],
+      )
     setItems((prev) => prev.filter((i) => i.id !== item.id))
     // O botão focado some com o chip: devolve o foco ao campo de adicionar (senão cai no <body>).
     document.getElementById('despensa-adicionar')?.focus()
@@ -181,6 +202,7 @@ export function PantryView() {
       })
       if (!res.ok && res.status !== 404) {
         setError(m.erro)
+        restore()
         await loadItems()
         return
       }
@@ -189,20 +211,18 @@ export function PantryView() {
       void loadMatches()
     } catch {
       setError(m.erro)
+      restore()
       await loadItems()
     }
   }
 
-  async function handleClear() {
-    if (!window.confirm(m.confirmarLimpar)) return
+  async function clear(): Promise<boolean> {
     setError(null)
-    try {
-      const res = await fetch('/api/me/pantry', { method: 'DELETE' })
-      if (!res.ok) setError(m.erro)
-    } catch {
-      setError(m.erro)
-    }
-    await loadItems()
+    const res = await fetch('/api/me/pantry', { method: 'DELETE' })
+    if (!res.ok) return false
+    setItems([])
+    setStale(false)
+    return true
   }
 
   async function handleMissingToList(recipeId: string) {
@@ -238,13 +258,8 @@ export function PantryView() {
     }
   }
 
-  if (session.isPending) {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
+  if (account.view === 'pending') return <LoadingSkeleton label={messages.system.loading} />
+  if (account.view === 'unknown') return <LoadError message={messages.system.error} onRetry={account.retry} />
   if (!authed) {
     const returnTo = pathname ?? '/me/pantry'
     return (
@@ -256,23 +271,8 @@ export function PantryView() {
       </div>
     )
   }
-  if (status === 'loading') {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
-  if (status === 'error') {
-    return (
-      <div role="alert" className="flex flex-col items-start gap-3">
-        <p className="text-muted">{m.erroCarregar}</p>
-        <Button variant="secondary" onClick={() => void loadItems()}>
-          {messages.system.retry}
-        </Button>
-      </div>
-    )
-  }
+  if (status === 'loading') return <LoadingSkeleton label={messages.system.loading} />
+  if (status === 'error') return <LoadError message={m.erroCarregar} onRetry={retry} />
 
   const presentKeys = new Set(items.map((i) => pantryMatchKey(i.nome)))
   const basicsLabel = !basicsCustom
@@ -287,6 +287,7 @@ export function PantryView() {
   return (
     <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-4">
+        {stale && <LoadError message={m.erroAtualizar} onRetry={retry} />}
         <form onSubmit={handleSubmit} className="flex flex-col gap-2">
           <label htmlFor="despensa-adicionar" className="text-sm font-medium text-fg">
             {m.adicionarRotulo}
@@ -347,7 +348,7 @@ export function PantryView() {
               <p className="text-sm text-muted">
                 {items.length === 1 ? m.itemContagem : m.itensContagem.replace('{n}', String(items.length))}
               </p>
-              <Button variant="ghost" size="sm" onClick={() => void handleClear()}>
+              <Button variant="ghost" size="sm" onClick={() => clearing.ask(true)}>
                 {m.limpar}
               </Button>
             </div>
@@ -401,9 +402,11 @@ export function PantryView() {
             <p className="text-xs text-muted">{m.comoCasa}</p>
           </div>
 
+          {/* Esqueleto só antes da primeira resposta; depois os resultados ficam na tela (sem pulo). */}
+          {matchStatus === 'loading' && !searched && <LoadingSkeleton />}
+          {matchStatus === 'error' && <LoadError message={m.erroCarregarResultados} onRetry={() => void loadMatches()} />}
           <div aria-live="polite" className="text-sm text-muted">
-            {matchStatus === 'loading' && <p>{messages.system.loading}</p>}
-            {matchStatus === 'error' && <p className="font-medium text-fg">{m.erroCarregarResultados}</p>}
+            {matchStatus === 'loading' && <p className={searched ? undefined : 'sr-only'}>{messages.system.loading}</p>}
             {matchStatus === 'idle' && matches.length === 0 && <p>{m.semResultados}</p>}
           </div>
 
@@ -439,6 +442,21 @@ export function PantryView() {
           </div>
         </section>
       )}
+
+      <ConfirmDialog
+        open={clearing.open}
+        onOpenChange={clearing.onOpenChange}
+        title={m.confirmarLimpar}
+        description={m.limparConsequencia}
+        confirmLabel={clearing.failed ? messages.system.retry : m.limpar}
+        cancelLabel={m.cancelar}
+        onConfirm={() => void clearing.run(clear)}
+        destructive
+        pending={clearing.pending}
+        pendingLabel={m.limpando}
+        error={clearing.failed ? m.erroLimpar : null}
+        fallbackFocus={() => document.getElementById('despensa-adicionar')}
+      />
     </div>
   )
 }

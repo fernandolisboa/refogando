@@ -23,7 +23,11 @@ type Snapshot = {
 
 const EMPTY: Snapshot = { notifications: [], unreadCount: 0, nextCursor: null }
 
-export type UseNotifications = Snapshot & { markAllRead: () => void }
+export type UseNotifications = Snapshot & {
+  markAllRead: () => void
+  /** Busca de novo (abrir o menu do celular); sem sessão não faz nada. */
+  reload: () => void
+}
 
 export function useNotifications(): UseNotifications {
   const session = useSession()
@@ -92,5 +96,9 @@ export function useNotifications(): UseNotifications {
     })()
   }, [])
 
-  return { ...snapshot, markAllRead }
+  const reload = useCallback(() => {
+    if (authed) void load(controllerRef.current?.signal)
+  }, [authed, load])
+
+  return { ...snapshot, markAllRead, reload }
 }

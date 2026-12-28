@@ -28,6 +28,8 @@ vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   usePathname: () => nav.pathname,
   useSearchParams: () => new URLSearchParams(nav.search),
+  // O menu do celular troca idioma pelo router (review geral N8).
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }))
 
 vi.mock('next/link', () => ({

@@ -19,6 +19,8 @@ vi.mock('next/link', () => ({
 let mockPathname = '/pt-BR'
 vi.mock('next/navigation', () => ({
   usePathname: () => mockPathname,
+  // O menu da conta troca idioma pelo router (review geral N8).
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }))
 
 // Factory de mock de sessão — shape COMPLETO de useSession (data/error/isPending/

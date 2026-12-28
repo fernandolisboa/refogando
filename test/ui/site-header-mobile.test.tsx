@@ -4,6 +4,12 @@ import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
 
+// O menu do celular e o da conta trocam idioma pelo router (review geral N8).
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}))
+
 /**
  * Menu mobile do header (#163) — seam de FRONTEND (issue #54), acima da seam de servidor.
  * jsdom NÃO mede viewport: provamos o COMPORTAMENTO interativo (gatilho hambúrguer abre o

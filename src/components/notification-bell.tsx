@@ -3,7 +3,7 @@
  * Sininho da Caixa de Notificações (#371, ADR-0028) na chrome. SÓ-LOGADO + Modelo B: gateia por
  * `useSession` e retorna `null` no SSR / p/ Visitante / enquanto pendente (a home anon/indexável segue
  * byte-idêntica — nada semeado no servidor). Badge com o contador de não-lidas (some quando 0). O painel
- * é um `DropdownMenu modal={false}` (espelha o AuthSlot — zero primitiva nova): abrir dispara
+ * é um `DropdownMenu` (não-modal no desktop, espelhando o AuthSlot — zero primitiva nova): abrir dispara
  * `markAllRead()` (limpa o badge + reconcilia o contador com o server). Cada item compõe avatar do ator
  * + o texto LOCALIZADO via `renderNotification` (dado estruturado → frase no locale do leitor).
  *
@@ -34,13 +34,22 @@ import {
 import { Avatar } from '@/components/profile/avatar'
 import { renderNotification, notificationHref, notificationAppealHref } from '@/domain/notification'
 import { formatDateTime, formatRelativeTime } from '@/domain/relative-time'
-import { useNotifications } from '@/components/use-notifications'
+import type { UseNotifications } from '@/components/use-notifications'
+import { cn } from '@/lib/utils'
 
-export function NotificationBell() {
+export function NotificationBell({
+  inbox,
+  inSheet = false,
+}: {
+  /** A caixa vem do header: o sino do desktop, o do menu do celular e o ponto do hambúrguer leem a MESMA. */
+  inbox: UseNotifications
+  /** Dentro do menu do celular o painel abre para cima e cabe na largura da gaveta (review geral C5). */
+  inSheet?: boolean
+}) {
   const { locale, messages } = useLocale()
   const session = useSession()
   const authed = !session.isPending && !session.error && !!session.data
-  const { notifications, unreadCount, markAllRead } = useNotifications()
+  const { notifications, unreadCount, markAllRead } = inbox
   // "Agora" de referência dos tempos relativos: atualizado a cada abertura do painel.
   const [now, setNow] = useState(() => Date.now())
 
@@ -61,7 +70,8 @@ export function NotificationBell() {
 
   return (
     <DropdownMenu
-      modal={false}
+      // Na gaveta o menu é modal: não-modal, o bloqueio de rolagem da gaveta engole o toque na lista.
+      modal={inSheet}
       onOpenChange={(open) => {
         if (!open) return
         setNow(Date.now())
@@ -82,7 +92,15 @@ export function NotificationBell() {
           </span>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-[70vh] w-80 overflow-y-auto p-0">
+      <DropdownMenuContent
+        side={inSheet ? 'top' : 'bottom'}
+        align={inSheet ? 'start' : 'end'}
+        className={cn(
+          'max-h-[min(70vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto p-0',
+          // A gaveta tem 3/4 da tela (teto 24rem) e 1.5rem de respiro de cada lado.
+          inSheet ? 'w-[min(20rem,calc(75vw-3rem))]' : 'w-80',
+        )}
+      >
         <div className="border-b border-border px-3 py-2 text-sm font-semibold text-fg">
           {m.tituloPainel}
         </div>

@@ -7,11 +7,11 @@ import { stubReload } from './reload-stub'
 
 /**
  * Login/cadastro × SessionLossGuard (ADR-0028, Adendo 2026-10-23). Entrar como OUTRA conta estando logado
- * troca a sessão; o guard não pode recarregar a tela de login por cima do `router.push(dest)`. O AuthForm
+ * troca a sessão; o guard não pode recarregar a tela de login por cima do `router.replace(dest)`. O AuthForm
  * segura a recarga do envio até sair da tela; ao soltar, a troca vista no meio recarrega o destino.
  * `useSession` é um store de verdade: o `signIn.email` mockado troca a conta como o de verdade.
  */
-const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }))
+const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 vi.mock('next/link', () => ({
   useLinkStatus: () => ({ pending: false }),
@@ -84,7 +84,7 @@ describe('AuthForm segura o SessionLossGuard na troca de conta', () => {
 
   beforeEach(() => {
     resetSessionLossGuardForTests()
-    router.push.mockClear()
+    router.replace.mockClear()
     router.refresh.mockClear()
     signInEmail.mockReset()
     const s = stubReload()
@@ -102,7 +102,7 @@ describe('AuthForm segura o SessionLossGuard na troca de conta', () => {
     })
     const { unmount } = renderLogin()
     await submit()
-    expect(router.push).toHaveBeenCalledWith('/pt-BR')
+    expect(router.replace).toHaveBeenCalledWith('/pt-BR')
     expect(reload).not.toHaveBeenCalled()
     unmount()
     expect(reload).toHaveBeenCalledTimes(1)
@@ -129,7 +129,7 @@ describe('AuthForm segura o SessionLossGuard na troca de conta', () => {
     })
     renderLogin()
     await submit()
-    expect(router.push).not.toHaveBeenCalled()
+    expect(router.replace).not.toHaveBeenCalled()
     act(() => sessionStore.set(session(null)))
     expect(reload).toHaveBeenCalledTimes(1)
   })

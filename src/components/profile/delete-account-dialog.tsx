@@ -80,7 +80,8 @@ const SESSION_CHECK_TIMEOUT_MS = 8_000
 const MINHAS_RECEITAS_HREF = '/me/recipes'
 
 /** Entrar de novo (#602) e voltar à seção "Seus dados" do perfil (`id` da seção em `AccountDataSection`). */
-const REAUTENTICAR_HREF = `/sign-in?returnTo=${encodeURIComponent('/me/profile#seus-dados')}`
+// `reauth=1`: mostra o formulário mesmo com sessão aberta (sem ele a tela de entrar manda quem já entrou ao destino).
+const REAUTENTICAR_HREF = `/sign-in?reauth=1&returnTo=${encodeURIComponent('/me/profile#seus-dados')}`
 
 const LINK = 'font-medium text-brand-ink hover:underline'
 

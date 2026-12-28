@@ -35,7 +35,9 @@ test('adiciona a Receita ao cardápio e gera a lista da semana inteira', async (
   await abrir.click()
 
   await expect(page).toHaveURL(/\/pt-BR\/me\/shopping-lists\/[0-9a-f-]{36}$/)
-  await expect(page.getByRole('heading', { level: 1, name: t.listaDeCompras.titulo })).toBeVisible()
+  // O `<h1>` da tela é o nome da lista (aqui o sugerido pelo Cardápio, com a data da semana).
+  const prefixo = t.cardapio.nomeListaPadrao.split('{data}')[0]!
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(prefixo)
   await expect(page.getByRole('checkbox')).toHaveCount(SEED_RECIPE.ingredientes.length)
   for (const ing of SEED_RECIPE.ingredientes) {
     await expect(

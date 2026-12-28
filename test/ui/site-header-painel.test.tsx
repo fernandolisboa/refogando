@@ -4,6 +4,12 @@ import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
 
+// O menu do celular e o da conta trocam idioma pelo router (review geral N8).
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}))
+
 /**
  * Afordância "Painel" (#125) — atalho para o Console, visível só a curador+. A partir do #267 ela
  * NÃO vive mais na nav: migrou para o MENU DA CONTA (dropdown do avatar, dentro do AuthSlot). Então

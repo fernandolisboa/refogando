@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 /**
  * Teste jsdom do índice das Listas de compras (`ShoppingListsIndex`, `/me/shopping-lists`, ADR-0035
  * Consequências). `fetch` roteado por URL/método: `GET/POST /api/me/shopping-lists` e
- * `DELETE /api/me/shopping-lists/[id]`. `window.confirm` mockado (apagar confirma antes).
+ * `DELETE /api/me/shopping-lists/[id]`. Apagar confirma no `ConfirmDialog` (ADR-0067).
  */
 
 vi.mock('next/link', () => ({
@@ -60,7 +60,11 @@ function mockFetch(lists: ListSummary[], opts: { create?: FetchResult; del?: Fet
     else if (url === '/api/me/shopping-lists' && method === 'POST') {
       r = opts.create ?? { status: 201, body: { list: { id: 'nova', name: body.name } } }
       if (r.status < 300) lists.push({ id: 'nova', name: body.name, itemCount: 0 })
-    } else if (url.startsWith('/api/me/shopping-lists/') && method === 'DELETE') r = opts.del ?? { status: 200, body: {} }
+    } else if (url.startsWith('/api/me/shopping-lists/') && method === 'DELETE') {
+      r = opts.del ?? { status: 200, body: {} }
+      const index = lists.findIndex((l) => url.endsWith(`/${l.id}`))
+      if (r.status < 300 && index >= 0) lists.splice(index, 1)
+    }
     return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => r.body } as Response
   })
   vi.stubGlobal('fetch', impl)
@@ -150,8 +154,6 @@ describe('ShoppingListsIndex (ADR-0035)', () => {
 
   it('apagar: confirma com o nome, DELETE e some da tela', async () => {
     const user = userEvent.setup()
-    const confirm = vi.fn(() => true)
-    vi.stubGlobal('confirm', confirm)
     const { calls } = mockFetch([
       { id: 'l1', name: 'Mercado', itemCount: 1 },
       { id: 'l2', name: 'Feira', itemCount: 2 },
@@ -160,27 +162,54 @@ describe('ShoppingListsIndex (ADR-0035)', () => {
     await screen.findByRole('link', { name: /Mercado/ })
 
     await user.click(screen.getByRole('button', { name: M.apagarLista.replace('{nome}', 'Mercado') }))
-    expect(confirm).toHaveBeenCalledWith(M.confirmarApagarLista.replace('{nome}', 'Mercado'))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(M.confirmarApagarLista.replace('{nome}', 'Mercado'))
+    await user.click(within(dialog).getByRole('button', { name: M.apagarListaConfirmar }))
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
     expect(calls.find((c) => c.method === 'DELETE')?.url).toBe('/api/me/shopping-lists/l1')
-    expect(screen.queryByRole('link', { name: /Mercado/ })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Mercado/ })).not.toBeInTheDocument())
     expect(screen.getByRole('link', { name: /Feira/ })).toBeInTheDocument()
   })
 
-  it('apagar cancelado no confirm: nada acontece', async () => {
+  it('apagar cancelado: nada acontece', async () => {
     const user = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => false))
     const { calls } = mockFetch([{ id: 'l1', name: 'Mercado', itemCount: 1 }])
     renderIndex()
     await screen.findByRole('link', { name: /Mercado/ })
     await user.click(screen.getByRole('button', { name: M.apagarLista.replace('{nome}', 'Mercado') }))
+    await user.click(screen.getByRole('button', { name: M.cancelar }))
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
     expect(screen.getByRole('link', { name: /Mercado/ })).toBeInTheDocument()
   })
 
-  it('falha ao carregar: alerta', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }) as Response))
+  it('apagar falha: a lista fica, o diálogo mostra o erro', async () => {
+    const user = userEvent.setup()
+    mockFetch([{ id: 'l1', name: 'Mercado', itemCount: 1 }], { del: { status: 500, body: {} } })
     renderIndex()
-    expect(await screen.findByText(M.erroCarregarListas)).toHaveAttribute('role', 'alert')
+    await user.click(await screen.findByRole('button', { name: M.apagarLista.replace('{nome}', 'Mercado') }))
+    await user.click(screen.getByRole('button', { name: M.apagarListaConfirmar }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(M.erroApagarLista)
+    expect(within(dialog).getByRole('button', { name: ptBR.system.retry })).toBeEnabled()
+    await user.click(within(dialog).getByRole('button', { name: M.cancelar }))
+    expect(screen.getByRole('link', { name: /Mercado/ })).toBeInTheDocument()
+  })
+
+  it('falha ao carregar: alerta, e tentar de novo traz as listas', async () => {
+    const user = userEvent.setup()
+    let attempts = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        attempts++
+        if (attempts === 1) throw new TypeError('Failed to fetch')
+        const body = { lists: [{ id: 'l1', name: 'Mercado', itemCount: 1 }] }
+        return { ok: true, status: 200, json: async () => body } as Response
+      }),
+    )
+    renderIndex()
+    expect(await screen.findByRole('alert')).toHaveTextContent(M.erroCarregarListas)
+    await user.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(await screen.findByRole('link', { name: /Mercado/ })).toBeInTheDocument()
   })
 })
