@@ -14,12 +14,12 @@ import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { fieldClassName } from '@/components/button'
 import {
   TAKEDOWN_REQUEST_TYPES,
   normalizeTakedownIntake,
   type TakedownRequestType,
 } from '@/domain/takedown'
+import { NativeSelect } from '@/components/ui/native-select'
 
 type Status = 'idle' | 'sending' | 'success' | 'error'
 /** Erro inline específico (chave de i18n) OU o genérico de envio. */
@@ -110,18 +110,18 @@ export function TakedownForm() {
         <label htmlFor="takedown-type" className="text-sm font-medium text-fg">
           {m.formTipoRotulo}
         </label>
-        <select
+        <NativeSelect
           id="takedown-type"
           value={requestType}
           onChange={(e) => setRequestType(e.target.value as TakedownRequestType)}
-          className={fieldClassName}
+          uiSize="field"
         >
           {TAKEDOWN_REQUEST_TYPES.map((t) => (
             <option key={t} value={t}>
               {requestTypeLabel(m, t)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
 
       <div className="flex flex-col gap-1.5">

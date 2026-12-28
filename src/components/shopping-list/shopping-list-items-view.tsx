@@ -24,12 +24,11 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { fieldClassName } from '@/components/button'
-import { cn } from '@/lib/utils'
 import { UNIDADES } from '@/domain/vocabulary'
 import { formatIngredientLine } from '@/domain/ingredient-line'
 import { formatQuantityInput, parseQuantityInput } from '@/domain/quantity-format'
 import type { Messages } from '@/i18n/messages'
+import { NativeSelect } from '@/components/ui/native-select'
 
 type ItemView = {
   id: string
@@ -536,10 +535,9 @@ function AdhocItemForm({
       <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-fg sm:w-40">
         {m.unidade}
         {/* Mesma altura do `<Input>` ao lado (no celular os dois dividem a linha). */}
-        <select
+        <NativeSelect
           value={unidade}
           onChange={(e) => setUnidade(e.target.value)}
-          className={cn(fieldClassName, 'h-9 py-1 text-sm')}
         >
           <option value="">{m.unidadeNenhuma}</option>
           {UNIDADES.map((u) => (
@@ -547,7 +545,7 @@ function AdhocItemForm({
               {messages.unidadeLabel[u]}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <Button type="submit" variant="secondary" disabled={adding || nome.trim() === ''} className="col-span-2">
         {adding ? m.adicionando : m.adicionarBotao}

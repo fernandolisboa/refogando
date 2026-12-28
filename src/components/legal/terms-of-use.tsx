@@ -83,7 +83,7 @@ export function TermsOfUse() {
 
   return (
     <Container as="main" size="reading" className="py-10">
-      <h1 className="font-display text-3xl font-semibold text-brand-ink">{m.titulo}</h1>
+      <h1 className="font-display text-3xl font-semibold text-fg">{m.titulo}</h1>
       <p className="mt-2 leading-relaxed text-fg">{m.intro}</p>
 
       {sections(m).map((s) => (

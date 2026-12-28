@@ -317,7 +317,7 @@ export function SavedRecipesView() {
                 checked={selectedIds.has(item.id)}
                 onCheckedChange={() => toggleSelected(item.id)}
                 onClick={(e) => e.stopPropagation()}
-                className="absolute top-3 left-3 z-10 border-border bg-surface"
+                className="absolute top-3 left-3 z-10"
               />
               <RecipeLink
                 href={recipeDetailPath(locale, item.slug ?? item.id)}

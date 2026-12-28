@@ -24,7 +24,6 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
-import { fieldClassName } from '@/components/button'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -40,6 +39,7 @@ import { useCozinhaVocab } from '@/components/i18n/cozinha-vocab-provider'
 import { SUPPORTED_LOCALES } from '@/i18n/locale'
 import { parseQuantityInput } from '@/domain/quantity-format'
 import type { Messages } from '@/i18n/messages'
+import { NativeSelect } from '@/components/ui/native-select'
 
 /**
  * Os valores de `SUPPORTED_LOCALES` são 'pt-BR'/'en-US', mas as chaves de label em
@@ -293,20 +293,20 @@ export function CatalogRecipeForm({
             </label>
             <label className={`${labelCls} sm:w-56`}>
               {m.criarReceitaIdiomaOriginal}
-              <select
+              <NativeSelect
                 value={originalLocale}
                 onChange={(e) => {
                   clearSuccess()
                   setOriginalLocale(e.target.value)
                 }}
-                className={fieldClassName}
+                uiSize="field"
               >
                 {SUPPORTED_LOCALES.map((l) => (
                   <option key={l} value={l}>
                     {messages.locale[LOCALE_LABEL_KEY[l]]}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           </div>
 
@@ -356,10 +356,10 @@ export function CatalogRecipeForm({
                   </label>
                   <label className={`${labelCls} sm:w-40`}>
                     {m.criarReceitaUnidade}
-                    <select
+                    <NativeSelect
                       value={item.unidade}
                       onChange={(e) => patchItem(index, 'unidade', e.target.value)}
-                      className={fieldClassName}
+                      uiSize="field"
                     >
                       <option value="">{m.criarReceitaUnidadeNenhuma}</option>
                       {UNIDADES.map((u) => (
@@ -367,7 +367,7 @@ export function CatalogRecipeForm({
                           {messages.unidadeLabel[u]}
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </label>
                   <Button
                     type="button"
@@ -392,13 +392,13 @@ export function CatalogRecipeForm({
           <div className="flex flex-col gap-4 sm:flex-row">
             <label className={`${labelCls} sm:flex-1`}>
               {m.criarReceitaCozinha}
-              <select
+              <NativeSelect
                 value={cozinha}
                 onChange={(e) => {
                   clearSuccess()
                   setCozinha(e.target.value)
                 }}
-                className={fieldClassName}
+                uiSize="field"
               >
                 <option value="">{m.criarReceitaCozinhaNenhuma}</option>
                 {/* #317: opções de cozinha do leitor data-driven (contexto), já localizadas. */}
@@ -407,17 +407,17 @@ export function CatalogRecipeForm({
                     {label}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className={`${labelCls} sm:flex-1`}>
               {m.criarReceitaCategoria}
-              <select
+              <NativeSelect
                 value={categoria}
                 onChange={(e) => {
                   clearSuccess()
                   setCategoria(e.target.value)
                 }}
-                className={fieldClassName}
+                uiSize="field"
               >
                 <option value="">{m.criarReceitaCategoriaNenhuma}</option>
                 {CATEGORIAS.map((c) => (
@@ -425,7 +425,7 @@ export function CatalogRecipeForm({
                     {messages.categoriaLabel[c]}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           </div>
 

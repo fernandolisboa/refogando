@@ -38,6 +38,7 @@ import { passesOwnRecipeBarriers } from '@/domain/recipe-pool'
 import type { RecipeListItem } from '@/domain/recipe-list-read'
 import { formatShortDay, mealPlanErrorMessage, mealSlotLabel, slotForNow } from './meal-plan-format'
 import { MealPlanThumb } from './meal-plan-thumb'
+import { NativeSelect } from '@/components/ui/native-select'
 
 type Candidate = Pick<RecipeListItem, 'id' | 'name' | 'imageUrl' | 'imageSrcSet' | 'imageAiGenerated'>
 /** Marca de "enviando uma Anotação" em `busyId` (nunca colide com um uuid de Receita). */
@@ -222,30 +223,28 @@ function PickerBody({
     void submit(NOTE_BUSY, { note: parsed })
   }
 
-  const selectClass = 'h-9 rounded-md border border-border bg-surface px-2 text-sm text-fg shadow-sm'
-
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-col gap-1 text-xs font-medium text-muted">
           {m.dia}
-          <select value={day} onChange={(e) => setDay(e.target.value)} className={selectClass}>
+          <NativeSelect value={day} onChange={(e) => setDay(e.target.value)}>
             {days.map((d) => (
               <option key={d} value={d}>
                 {formatShortDay(d, locale)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-muted">
           {m.refeicao}
-          <select value={slot} onChange={(e) => setSlot(e.target.value as MealSlot)} className={selectClass}>
+          <NativeSelect value={slot} onChange={(e) => setSlot(e.target.value as MealSlot)}>
             {MEAL_SLOTS.map((s) => (
               <option key={s} value={s}>
                 {mealSlotLabel(s, m)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       </div>
 

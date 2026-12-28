@@ -186,7 +186,6 @@ function CookModeOverlay({
               type="checkbox"
               checked={completed.has(stepIndex)}
               onChange={() => toggleCompleted(stepIndex)}
-              className="size-5 accent-brand"
             />
             {m.detalhe.modoCozinhaConcluir}
           </label>

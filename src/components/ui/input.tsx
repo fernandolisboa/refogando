@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 /**
  * Input — primitiva shadcn/ui (ADR-0018): estrutura + a11y do shadcn, pele 100% Refogando.
  * É só um <input> nativo estilizado (sem Radix → sem "use client"). A base é o
- * `fieldClassName` da #54 portado pros nomes de token do shadcn (border-input, bg-card,
+ * estilo de campo da #54 portado pros nomes de token do shadcn (border-input, bg-card,
  * text-foreground, placeholder:text-muted-foreground) — mesmo contraste AA, dark herdado
  * via @theme inline (sem `dark:`). Transição na família dos botões (duration-150 ease-out).
  * Sem classe de foco própria: o :focus-visible global pinta o anel de páprica.

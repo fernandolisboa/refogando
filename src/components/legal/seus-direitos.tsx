@@ -47,8 +47,9 @@ const H2 = ({ children }: { children: ReactNode }) => (
     {children}
   </h2>
 )
-const H3 = ({ children }: { children: ReactNode }) => (
-  <h3 className="mt-6 text-lg font-semibold text-fg">{children}</h3>
+// "Quem é o titular" vem direto sob o <h1>: é h2 (sem pular nível), com o desenho discreto de subtítulo.
+const Titular = ({ children }: { children: ReactNode }) => (
+  <h2 className="mt-6 font-sans text-lg font-semibold text-fg">{children}</h2>
 )
 const P = ({ children }: { children: ReactNode }) => (
   <p className="mt-2 leading-relaxed text-fg">{children}</p>
@@ -65,14 +66,14 @@ export function SeusDireitos() {
 
   return (
     <Container as="main" size="reading" className="py-10">
-      <h1 className="font-display text-3xl font-semibold text-brand-ink">{m.titulo}</h1>
+      <h1 className="font-display text-3xl font-semibold text-fg">{m.titulo}</h1>
 
       <P>{ph(m.intro)}</P>
 
       {/* Quem é o titular: usuário com conta (A) × autor externo sem conta (B). */}
-      <H3>{m.titularATitulo}</H3>
+      <Titular>{m.titularATitulo}</Titular>
       <P>{ph(m.titularACorpo)}</P>
-      <H3>{m.titularBTitulo}</H3>
+      <Titular>{m.titularBTitulo}</Titular>
       <P>{ph(m.titularBCorpo)}</P>
 
       {/* Fluxo do pedido (Art. 18/19; prazo de 15 dias). */}

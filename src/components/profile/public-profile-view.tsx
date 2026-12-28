@@ -82,7 +82,7 @@ export function PublicProfileView({
   return (
     <article className="flex flex-col gap-8">
       {/* Voltar (protótipo): primeiro elemento, muted; href estável "/". */}
-      <Link href="/" className="text-sm text-muted transition-colors hover:text-fg">
+      <Link href="/" className="inline-flex min-h-6 w-fit items-center text-sm text-muted transition-colors hover:text-fg">
         ← {mp.voltar}
       </Link>
 
@@ -112,7 +112,7 @@ export function PublicProfileView({
                   href={l.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm text-brand-ink hover:underline"
+                  className="inline-block text-sm leading-6 text-brand-ink hover:underline"
                 >
                   {linkTipoLabel[l.tipo] ?? l.tipo} · {linkDisplay(l.url)}
                 </a>

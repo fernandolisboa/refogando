@@ -294,7 +294,6 @@ export function DeleteAccountDialog({
             checked={entendo}
             onCheckedChange={(v) => setEntendo(v === true)}
             disabled={busy}
-            className="mt-0.5"
           />
           <Label htmlFor="excluir-conta-entendo" className="font-normal leading-snug">
             {m.entendo}
