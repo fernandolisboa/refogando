@@ -60,7 +60,8 @@ const DROPPED_LOG_PREFIXES = [
 ]
 
 /**
- * Log do Better Auth (#469). Descarta as linhas que carregam um email digitado por terceiro: o do reset sem conta,
+ * Log do Better Auth (#469). Descarta as linhas que carregam (ou carregavam na 1.6) um email digitado por
+ * terceiro: o do reset sem conta,
  * (#470) o da tentativa de cadastro com email já existente — que, além de PII, registraria exatamente o fato
  * que a resposta do cadastro esconde — e (#276) as três do login que falha (conta inexistente, conta sem senha,
  * senha ausente). O resto sai como antes.
@@ -136,7 +137,7 @@ async function sendAccountEmail(kind: 'reset' | 'verify' | 'finish', mail: MailI
   if (!sent) console.warn(`[auth] e-mail de conta não enviado (${kind}): confira RESEND_API_KEY e o domínio do remetente no Resend`)
 }
 
-// Passo que não pode derrubar o request: a falha vira um aviso, só com o nome do erro (sem PII).
+// Passo que não pode derrubar o request: a falha vira um aviso, só com o nome do erro e o código da causa (sem PII).
 // #470 — a cura do handle de espera (e a limpeza do marcador de cadastro pendente) roda em hook `after` de
 // sessão/usuário; o better-auth re-executa o hook que rejeita e propaga o 2º erro pro endpoint (500 no
 // login/confirmação). Nenhuma das duas derruba entrar ou confirmar, e a próxima sessão tenta de novo.
@@ -145,8 +146,15 @@ async function warnOnFailure(what: string, run: () => Promise<unknown>): Promise
   try {
     await run()
   } catch (err) {
-    console.warn(`[auth] ${what} falhou: ${err instanceof Error ? err.name : 'erro'}`)
+    console.warn(`[auth] ${what} falhou: ${err instanceof Error ? err.name : 'erro'}${causeCode(err)}`)
   }
+}
+
+// O erro do Drizzle tem `name` genérico; o que diz o motivo é o código da causa (SQLSTATE `42501`, `ECONNRESET`).
+// Só o código, e só nesse formato: `message` do Drizzle carrega os parâmetros da query, e o email vai neles.
+function causeCode(err: unknown): string {
+  const code = (err as { cause?: { code?: unknown } } | null)?.cause?.code
+  return typeof code === 'string' && /^[A-Z0-9_]{1,32}$/.test(code) ? ` ${code}` : ''
 }
 
 /**
@@ -264,8 +272,8 @@ function buildAuth() {
             },
           }),
     },
-    // #469 (LGPD): o Better Auth loga em nível error o email digitado quando não há conta ("Reset Password:
-    // User not found", { email }). Email de terceiro não vai pro log da função; o resto segue o default.
+    // #469 (LGPD): email de terceiro não vai pro log da função. `authLog` descarta as linhas que o carregam
+    // (ver `DROPPED_LOG_PREFIXES`); o resto segue o default.
     logger: { log: authLog },
     session: {
       // cookieCache OFF (SEC-1, E5): o gating relê role/deletedAt VIVOS do DB a cada
