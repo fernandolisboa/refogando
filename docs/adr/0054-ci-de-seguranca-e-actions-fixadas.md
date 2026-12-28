@@ -21,7 +21,7 @@ relatório propôs um workflow de segurança contínua; o painel de revisores do
      (`// nosemgrep: <regra> -- motivo`) ou por caminho no `.gitleaks.toml`, nunca desligando a regra no repo e
      nunca por fingerprint (o fingerprint leva o SHA do commit e o squash-merge o invalida).
    - **osv-scanner** sobre o `package-lock.json` só **reporta** por enquanto: sobram advisories de ferramentas de dev
-     e os da better-auth 1.6 aceitos (REPORT L-1, L-15). Passa a reprovar quando a lista zerar ou ganhar um
+     (REPORT L-15; os da better-auth 1.6 saíram com a 1.7.32, 2026-12-28). Passa a reprovar quando a lista zerar ou ganhar um
      `osv-scanner.toml` com cada exceção justificada.
    - Os binários (gitleaks, osv-scanner) vêm das releases com o **SHA-256 fixado no workflow**. O job não recebe
      secret nenhum (`contents: read`), então roda igual em PR de fork.

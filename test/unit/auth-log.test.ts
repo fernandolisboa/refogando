@@ -20,7 +20,7 @@ describe('authLog (#469)', () => {
   it.each(['User not found', 'Credential account not found', 'Password not found'])(
     'descarta o login que falha com o email digitado (#276): "%s"',
     (message) => {
-      // Mesmo shape de `better-auth/dist/api/routes/sign-in.mjs`: `logger.error(<mensagem>, { email })`.
+      // O shape da 1.6 (`logger.error(<mensagem>, { email })`); a 1.7 não manda o e-mail, o filtro é a segunda barreira.
       const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
       authLog('error', message, { email: 'x@y.z' })
       expect(spy).not.toHaveBeenCalled()
