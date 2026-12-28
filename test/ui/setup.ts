@@ -6,6 +6,13 @@
  */
 import { beforeEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
+import { registerMessages } from '@/i18n/catalog'
+import { enUS } from '@/i18n/messages/en-US'
+import { ptBR } from '@/i18n/messages/pt-BR'
+
+// No app cada página registra só o seu idioma; os testes montam `LocaleProvider` direto, nos dois.
+registerMessages('pt-BR', ptBR)
+registerMessages('en-US', enUS)
 
 /**
  * Polyfills de jsdom para as primitivas do Radix (shadcn/ui — ADR-0018). O jsdom não

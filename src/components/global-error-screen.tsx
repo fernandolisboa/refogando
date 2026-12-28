@@ -13,9 +13,15 @@ import { Container } from '@/components/container'
 import { Button } from '@/components/ui/button'
 import { DEFAULT_LOCALE, type Locale } from '@/i18n/locale'
 import { splitLocalePrefix } from '@/i18n/locale-path'
-import { MESSAGES } from '@/i18n/messages'
 import { isChunkLoadError, reloadForAppUpdate } from '@/lib/app-update-reload'
 import { reportClientError } from '@/lib/client-error-report'
+
+// Só estes dois textos: importar o catálogo aqui poria os dois idiomas inteiros em TODA página (o
+// `global-error` vai no bundle raiz). `global-error.test.tsx` confere que são os do catálogo.
+const TEXTOS: Record<Locale, { error: string; retry: string }> = {
+  'pt-BR': { error: 'Algo deu errado.', retry: 'Tentar de novo' },
+  'en-US': { error: 'Something went wrong.', retry: 'Try again' },
+}
 
 const noopSubscribe = () => () => {}
 
@@ -37,7 +43,7 @@ export function GlobalErrorScreen({
 }) {
   // Fallback defensivo: o locale vem do pathname (texto do usuário); um locale sem mensagens não pode
   // derrubar a tela que existe justamente para quando tudo o mais caiu.
-  const { system } = MESSAGES[useLocaleFromPath()] ?? MESSAGES[DEFAULT_LOCALE]
+  const textos = TEXTOS[useLocaleFromPath()] ?? TEXTOS[DEFAULT_LOCALE]
   useEffect(() => {
     // Mesmo trato da boundary de `[locale]/error.tsx`: chunk velho pós-deploy ⇒ reload quieto e one-shot
     // (ADR-0028 dec 5); o resto vira uma linha no log do servidor (ADR-0048).
@@ -46,9 +52,9 @@ export function GlobalErrorScreen({
   }, [error])
   return (
     <Container as="main" className="flex flex-col items-start gap-5 py-24">
-      <h1 className="font-display text-3xl font-semibold text-fg">{system.error}</h1>
+      <h1 className="font-display text-3xl font-semibold text-fg">{textos.error}</h1>
       <Button type="button" onClick={retry}>
-        {system.retry}
+        {textos.retry}
       </Button>
     </Container>
   )

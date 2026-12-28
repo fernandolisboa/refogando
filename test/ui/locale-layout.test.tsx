@@ -63,6 +63,7 @@ vi.mock('@/components/i18n/cozinha-vocab-provider', () => ({
 }))
 
 import LocaleLayout from '@/app/[locale]/layout'
+import { LocaleTexts } from '@/i18n/locale-texts'
 import { ptBR } from '@/i18n/messages/pt-BR'
 import { enUS } from '@/i18n/messages/en-US'
 import { THEME_INIT_SCRIPT } from '@/lib/theme-script'
@@ -71,11 +72,11 @@ type ElementWithProps = { props: Record<string, unknown> }
 /** Acha o 1º nó cujo props casa o predicado, BFS na árvore de elementos React devolvida. */
 function findNode(
   node: unknown,
-  match: (props: Record<string, unknown>) => boolean,
+  match: (props: Record<string, unknown>, type: unknown) => boolean,
 ): ElementWithProps | null {
   if (!node || typeof node !== 'object') return null
-  const el = node as { props?: Record<string, unknown> }
-  if (el.props && match(el.props)) return el as ElementWithProps
+  const el = node as { type?: unknown; props?: Record<string, unknown> }
+  if (el.props && match(el.props, el.type)) return el as ElementWithProps
   const children = el.props?.children
   const arr = Array.isArray(children) ? children : children != null ? [children] : []
   for (const c of arr) {
@@ -122,7 +123,7 @@ describe('LocaleLayout (#228)', () => {
     expect(html?.props.lang).toBe('en-US')
   })
 
-  it('canoniza o case do segmento de path no <html lang> e no initialLocale do provider', async () => {
+  it('canoniza o case do segmento de path no <html lang> e no provider de textos', async () => {
     // (Mesmo o proxy já normalizando o case, o layout canoniza por dentro — nunca emite 'EN-us'.)
     const tree = await LocaleLayout({
       children: <span>x</span>,
@@ -132,9 +133,9 @@ describe('LocaleLayout (#228)', () => {
     const html = findNode(tree, (p) => typeof p.lang === 'string')
     expect(html?.props.lang).toBe('en-US')
 
-    // initialLocale do LocaleProvider vem do PATH (não do cookie), na forma canônica.
-    const provider = findNode(tree, (p) => 'initialLocale' in p)
-    expect(provider?.props.initialLocale).toBe('en-US')
+    // Os textos vêm do PATH (não do cookie), na forma canônica.
+    const textos = findNode(tree, (_, type) => type === LocaleTexts)
+    expect(textos?.props.locale).toBe('en-US')
   })
 
   // #461 (a11y): skip-link localizado antes do header + alvo `#conteudo` focável (tabIndex -1).

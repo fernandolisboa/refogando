@@ -13,6 +13,7 @@
  * sibling-por-slug do detalhe é #231 — aqui trocamos só o PREFIXO de locale, preservando o resto
  * do path e a query (um link bare→canônico que o proxy resolveria de qualquer forma).
  */
+import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import type { Locale } from '@/i18n/locale'
@@ -61,12 +62,19 @@ export function useSwitchLocale() {
 export function LocaleSwitcher() {
   const { locale, messages } = useLocale()
   const switchLocale = useSwitchLocale()
+  // A chrome só troca quando a navegação chega (os textos do outro idioma vêm com ela): até lá o select
+  // mostra o que a pessoa escolheu.
+  const [escolha, setEscolha] = useState<{ de: Locale; para: Locale } | null>(null)
 
   return (
     <NativeSelect
       aria-label={messages.locale.label}
-      value={locale}
-      onChange={(e) => switchLocale(e.target.value as Locale)}
+      value={escolha?.de === locale ? escolha.para : locale}
+      onChange={(e) => {
+        const next = e.target.value as Locale
+        setEscolha({ de: locale, para: next })
+        switchLocale(next)
+      }}
       uiSize="sm"
       className="hover:border-brand-strong"
     >

@@ -126,15 +126,18 @@ function mockDrawerChunk(opts: { gate?: Promise<void>; fail?: boolean } = {}) {
 }
 
 async function renderHeader(locale: Locale = 'pt-BR', page?: ReactNode) {
-  const { LocaleProvider } = await import('@/i18n/provider')
+  const Textos =
+    locale === 'en-US'
+      ? (await import('@/i18n/locale-provider-en-us')).LocaleProviderEnUs
+      : (await import('@/i18n/locale-provider-pt-br')).LocaleProviderPtBr
   const { SiteHeader } = await import('@/components/site-header')
   const { AppUpdateGuard } = await import('@/components/app-update-guard')
   const tree = () => (
-    <LocaleProvider initialLocale={locale}>
+    <Textos>
       <AppUpdateGuard />
       <SiteHeader />
       {page}
-    </LocaleProvider>
+    </Textos>
   )
   const view = render(tree())
   /** Navegação client-side: o header persiste e o `usePathname` passa a devolver `pathname`. */
@@ -527,12 +530,12 @@ describe('Rota /create: a gaveta do bundle da página semeia o store (handoff 70
 
 describe('Largura da gaveta (handoffs 70 e 82)', () => {
   it('tela cheia no celular, 672 px no tablet e 768 px no desktop', async () => {
-    const { LocaleProvider } = await import('@/i18n/provider')
+    const { LocaleProviderPtBr } = await import('@/i18n/locale-provider-pt-br')
     const { CreateDrawer } = await import('@/components/recipe/create-drawer')
     render(
-      <LocaleProvider initialLocale="pt-BR">
+      <LocaleProviderPtBr>
         <CreateDrawer open onOpenChange={() => {}} />
-      </LocaleProvider>,
+      </LocaleProviderPtBr>,
     )
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveClass('w-full', 'max-w-sm', 'sm:max-w-2xl', 'lg:max-w-3xl')
