@@ -10,7 +10,7 @@
  * allowlist). Confirmação de editar PÚBLICA (história #277): quando a Receita é pública, o Salvar
  * abre o diálogo de confirmação ANTES do PATCH (a mudança fica visível a quem salvou).
  *
- * Diálogo (apagar E confirmar-pública): o `ConfirmDialog` da casa (ADR-0066). Edição não salva é contada
+ * Diálogo (apagar E confirmar-pública): o `ConfirmDialog` da casa (ADR-0067). Edição não salva é contada
  * para quem monta o painel (`onDirtyChange`), que pergunta antes de descartá-la.
  *
  * Sem `<h1>` (o detalhe já o emite): o bloco abre num `<h2>`.
@@ -73,6 +73,7 @@ export function RecipeEditForm({
   onSaved,
   onCancel,
   onDirtyChange,
+  onBusyChange,
 }: {
   view: RecipeView
   /**
@@ -86,8 +87,10 @@ export function RecipeEditForm({
   locale?: string
   onSaved?: () => void
   onCancel?: () => void
-  /** ADR-0066: há edição não salva (quem monta o painel pergunta antes de fechá-lo). */
+  /** ADR-0067: há edição não salva (quem monta o painel pergunta antes de fechá-lo). */
   onDirtyChange?: (dirty: boolean) => void
+  /** Há um salvar ou apagar em voo (o painel não fecha: descartar ali não desfaria o pedido). */
+  onBusyChange?: (busy: boolean) => void
 }) {
   // O locale do PATCH é o ATUAL (o usuário pode trocar o idioma no rodapé no meio da edição —
   // a prop estática do servidor ficaria obsoleta e o PATCH atingiria a tradução errada). Espelha
@@ -170,7 +173,7 @@ export function RecipeEditForm({
   const [limiteTempo, setLimiteTempo] = useState('')
   const [dialog, setDialog] = useState<Dialog>('none')
 
-  // ADR-0066: há edição não salva? Compara o que está nos campos com o que o form abriu (linha de
+  // ADR-0067: há edição não salva? Compara o que está nos campos com o que o form abriu (linha de
   // ingrediente em branco não conta).
   const rascunho = (visibilidade: boolean) =>
     JSON.stringify([
@@ -191,6 +194,7 @@ export function RecipeEditForm({
   const atual = rascunho(draftPublic)
   const [salvo, setSalvo] = useState(atual)
   useReportFlag(atual !== salvo, onDirtyChange)
+  useReportFlag(saving || deleting, onBusyChange)
 
   function patchItem(index: number, patch: Partial<ItemDraft>) {
     setItens((prev) => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)))
@@ -790,7 +794,7 @@ export function RecipeEditForm({
           </Button>
           {/* #192: Cancelar fecha o modal sem gravar (só na variante modal). */}
           {onCancel && (
-            <Button type="button" variant="secondary" onClick={onCancel}>
+            <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
               {m.editarPublicaCancelar}
             </Button>
           )}
@@ -817,7 +821,7 @@ export function RecipeEditForm({
         </p>
       )}
 
-      {/* Confirmação (pública OU apagar): o diálogo da casa (ADR-0066), empilhado sobre o modal. */}
+      {/* Confirmação (pública OU apagar): o diálogo da casa (ADR-0067), empilhado sobre o modal. */}
       <ConfirmDialog
         open={dialog !== 'none'}
         onOpenChange={(open) => {

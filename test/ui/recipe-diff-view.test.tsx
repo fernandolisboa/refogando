@@ -66,6 +66,7 @@ describe('RecipeDiffView (#61)', () => {
   it('T3 — campos textuais alterados aparecem (titulo de→para)', () => {
     renderDiff(diff())
     expect(screen.getByText(/Velho → Novo/)).toBeInTheDocument()
+    expect(screen.getByText(ptBR.edicaoPropria.campoTitulo)).toBeInTheDocument()
   })
 
   it('T4 — en-US: rótulos do diff traduzidos', () => {

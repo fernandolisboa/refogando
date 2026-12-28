@@ -977,7 +977,7 @@ export const ptBR = {
   // Edição IN-PLACE + apagar a PRÓPRIA receita (#21). Confirmar editar a pública (história #277:
   // a mudança fica visível a quem salvou), apagar com aviso de irreversibilidade (#157), e o
   // rótulo de "vínculo perdido" quando a base de uma derivada foi apagada (#289).
-  // Diálogo de "tem certeza?" antes de jogar fora o que a pessoa digitou (ADR-0066).
+  // Diálogo de "tem certeza?" antes de jogar fora o que a pessoa digitou (ADR-0067).
   descarte: {
     titulo: 'Descartar o que você escreveu?',
     aviso: 'Se sair agora, o que você digitou se perde.',

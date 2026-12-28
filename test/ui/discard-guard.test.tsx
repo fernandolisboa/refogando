@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react'
 import type { RecipeView } from '@/domain/recipe-read'
 
 /**
- * Texto digitado não se perde sem pergunta (ADR-0066): a gaveta "Nova receita" e o modal "Editar" pedem
+ * Texto digitado não se perde sem pergunta (ADR-0067): a gaveta "Nova receita" e o modal "Editar" pedem
  * confirmação em todo caminho que o descartaria, e só quando há texto. Junto, o convite ao Visitante e o
  * `<h1>` da `/create`.
  */
@@ -47,6 +47,8 @@ import { ptBR } from '@/i18n/messages/pt-BR'
 import { CreateDrawer } from '@/components/recipe/create-drawer'
 import { CreateShellClient } from '@/components/recipe/create-shell-client'
 import { RecipeEditModal } from '@/components/recipe/recipe-edit-modal'
+import { CatalogEditModal } from '@/components/admin/catalog-edit-modal'
+import { forceReload, resetForcedReloadForTests } from '@/lib/forced-reload'
 
 const D = ptBR.criarDrawer
 const M = ptBR.criar
@@ -69,12 +71,12 @@ afterEach(() => {
   delete (window as { navigation?: unknown }).navigation
 })
 
-function Drawer() {
+function Drawer({ initialQ }: { initialQ?: string }) {
   const [open, setOpen] = useState(true)
   return (
     <LocaleProvider initialLocale="pt-BR">
       <WithCozinhaVocab>
-        <CreateDrawer open={open} onOpenChange={setOpen} />
+        <CreateDrawer open={open} onOpenChange={setOpen} initialQ={initialQ} />
       </WithCozinhaVocab>
     </LocaleProvider>
   )
@@ -208,6 +210,19 @@ describe('gaveta "Nova receita" — texto não se perde sem pergunta', () => {
     expect(unload()).toBe(true)
   })
 
+  it('recarga por perda de sessão não é segurada pelo aviso (ADR-0028)', async () => {
+    const user = userEvent.setup()
+    render(<Drawer />)
+    await digitarNoPrompt(user)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    forceReload()
+
+    const e = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(e)
+    expect(e.defaultPrevented).toBe(false)
+    resetForcedReloadForTests()
+  })
+
   it('voltar do navegador (Navigation API) com texto: cancela, pergunta e só então navega', async () => {
     const user = userEvent.setup()
     const navigation = Object.assign(new EventTarget(), { traverseTo: vi.fn(() => ({})) })
@@ -232,6 +247,38 @@ describe('gaveta "Nova receita" — texto não se perde sem pergunta', () => {
     expect(navigation.traverseTo).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: X.descartar }))
     expect(navigation.traverseTo).toHaveBeenCalledWith('anterior')
+    await waitFor(() => expect(gaveta()).toBeNull())
+  })
+})
+
+describe('gaveta "Nova receita" — quando não há o que perder', () => {
+  it('termo vindo da Busca, sem edição: fecha direto', async () => {
+    const user = userEvent.setup()
+    render(<Drawer initialQ="abobrinha" />)
+    expect(screen.getByLabelText(M.textareaLabel)).toHaveValue('abobrinha')
+
+    await user.keyboard('{Escape}')
+    expect(pergunta()).toBeNull()
+    await waitFor(() => expect(gaveta()).toBeNull())
+  })
+
+  it('com a Receita gerada na tela: fecha direto', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        String(url).includes('/api/generations')
+          ? { ok: true, status: 201, json: async () => ({ outcome: 'success', recipeId: 'r-1', advisory: null }) }
+          : { ok: false, status: 404, json: async () => ({ error: 'not_found' }) },
+      ),
+    )
+    render(<Drawer />)
+    await digitarNoPrompt(user)
+    await user.click(screen.getByRole('button', { name: M.gerar }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: M.gerar })).toBeNull())
+
+    await user.keyboard('{Escape}')
+    expect(pergunta()).toBeNull()
     await waitFor(() => expect(gaveta()).toBeNull())
   })
 })
@@ -350,6 +397,23 @@ describe('modal "Editar" — edição não salva', () => {
     await waitFor(() => expect(gaveta()).toBeNull())
   })
 
+  it('com o salvar em voo, não se fecha nem se oferece descartar', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<never>(() => {})),
+    )
+    await abrir(user)
+    await user.type(screen.getByLabelText(E.campoTitulo), ' de fubá')
+    await user.click(screen.getByRole('button', { name: E.editarPublicaConfirmar }))
+
+    expect(screen.getByRole('button', { name: E.editarPublicaCancelar })).toBeDisabled()
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: E.modalFechar }))
+    expect(pergunta()).toBeNull()
+    expect(gaveta()).not.toBeNull()
+  })
+
   it('depois de salvar o conteúdo, a falha só da visibilidade não conta como texto a perder', async () => {
     const user = userEvent.setup()
     vi.stubGlobal(
@@ -370,5 +434,23 @@ describe('modal "Editar" — edição não salva', () => {
     await user.keyboard('{Escape}')
     expect(pergunta()).toBeNull()
     await waitFor(() => expect(gaveta()).toBeNull())
+  })
+
+  it('fila de catálogo: com mudança, fechar também pergunta', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    render(
+      <LocaleProvider initialLocale="pt-BR">
+        <WithCozinhaVocab>
+          <CatalogEditModal view={view} open onOpenChange={onOpenChange} onSaved={vi.fn()} />
+        </WithCozinhaVocab>
+      </LocaleProvider>,
+    )
+    await user.type(screen.getByLabelText(E.campoTitulo), ' de fubá')
+
+    await user.keyboard('{Escape}')
+    expect(onOpenChange).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: X.descartar }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })

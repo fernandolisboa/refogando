@@ -1,9 +1,11 @@
 'use client'
 /**
- * Diálogo de confirmação da casa (ADR-0066), sobre o Radix AlertDialog: `role="alertdialog"`, trap de foco,
+ * Diálogo de confirmação da casa (ADR-0067), sobre o Radix AlertDialog: `role="alertdialog"`, trap de foco,
  * foco inicial em "cancelar" (a saída segura), Escape cancela, clique fora NÃO fecha. Empilha por cima de um
- * `Sheet` sem que o Escape ou o clique atinjam a camada de baixo (pilha de camadas do Radix). É o único
- * diálogo de "tem certeza?" do app: descartar texto, apagar, publicar mudança.
+ * `Sheet`: o Escape para na camada de cima (pilha do Radix) e o clique é ignorado pelo `SheetContent`, que
+ * reconhece o `data-slot="confirm-dialog"`. É o único
+ * diálogo de "tem certeza?" da casa (descartar texto, apagar, publicar mudança); os `window.confirm` que
+ * restam migram para ele.
  *
  * Controlado, e o confirmar NÃO fecha sozinho: quem chama fecha (na hora, em `onConfirm`, ou depois da
  * resposta do servidor, com `pending` enquanto espera). Os textos chegam já localizados.
@@ -31,7 +33,8 @@ export function ConfirmDialog({
   /** `false` quando a pessoa desiste (botão de cancelar ou Escape). */
   onOpenChange: (open: boolean) => void
   title: React.ReactNode
-  description: React.ReactNode
+  /** Sem ela, o título precisa bastar como pergunta. */
+  description?: React.ReactNode
   confirmLabel: string
   cancelLabel: string
   onConfirm: () => void
@@ -47,8 +50,10 @@ export function ConfirmDialog({
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-fg/40 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <AlertDialog.Overlay data-slot="confirm-dialog" className="fixed inset-0 z-50 bg-fg/40 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <AlertDialog.Content
+          data-slot="confirm-dialog"
+          {...(description ? {} : { 'aria-describedby': undefined })}
           className="fixed inset-0 z-50 m-auto flex h-fit max-h-[90vh] w-[calc(100%-2rem)] max-w-md flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-bg p-6 shadow-md data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
           onOpenAutoFocus={() => {
             returnFocusRef.current =
@@ -68,9 +73,11 @@ export function ConfirmDialog({
           <AlertDialog.Title className="font-display text-lg font-semibold text-fg">
             {title}
           </AlertDialog.Title>
-          <AlertDialog.Description className="text-sm text-muted">
-            {description}
-          </AlertDialog.Description>
+          {description && (
+            <AlertDialog.Description className="text-sm text-muted">
+              {description}
+            </AlertDialog.Description>
+          )}
           <div className="flex flex-wrap justify-end gap-3">
             <AlertDialog.Cancel asChild>
               <Button type="button" variant="secondary" disabled={pending}>

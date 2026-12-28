@@ -1,4 +1,4 @@
-# ADR-0066 — Confirmar antes de descartar texto digitado
+# ADR-0067 — Confirmar antes de descartar texto digitado
 
 Status: aceito (2026-12-28)
 
@@ -20,11 +20,15 @@ havia componente de confirmação: as confirmações eram `window.confirm` ou di
 3. **Só o que a pessoa escreveu conta.** Na gaveta: campos de texto e linhas de ingrediente do caminho ativo (chips
    e seletores não). Na edição: qualquer diferença em relação ao que o form abriu. Depois que o pedido vira
    Receita, a gaveta não pergunta: já está salvo.
-4. **Geração em voo segue bloqueando** (ADR-0021 dec. 5): não fecha nem pergunta.
+4. **Pedido em voo bloqueia** (geração, ADR-0021 dec. 5; salvar e apagar na edição): não fecha nem pergunta,
+   porque descartar ali não desfaria o que já foi enviado.
 5. **Troca de rota com texto** não fecha mais a gaveta do header sozinha (handoff 74): ela fica aberta sobre a
    página nova e pergunta.
 6. **Voltar do navegador** usa a Navigation API (cancela a travessia e pergunta), como melhoria progressiva.
-   Recarregar e fechar a aba usam `beforeunload`.
+   Recarregar e fechar a aba usam `beforeunload`, menos na recarga por perda de sessão (`forceReload`,
+   ADR-0028): ali o texto se perde de propósito, porque a tela não pode ficar com o dado da conta que saiu.
+7. **Na `/create` o título da gaveta é o `<h1>`** enquanto não há Receita na tela (que traz o seu). Os caminhos
+   dentro da gaveta não repetem título nem descrição: o foco, depois de gerar, vai para um `<h2>` invisível.
 
 ## Consequências e limites
 

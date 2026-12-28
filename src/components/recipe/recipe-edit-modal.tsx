@@ -27,7 +27,7 @@
  * duplicado). O Radix desmonta o `SheetContent` ao fechar, então o form re-prefila da `view`
  * (já atualizada pelo `router.refresh`) a cada reabrir — sem rascunho velho preso.
  *
- * EDIÇÃO NÃO SALVA (ADR-0066): com algo mudado, Escape, X, clique fora, Cancelar e o voltar do navegador
+ * EDIÇÃO NÃO SALVA (ADR-0067): com algo mudado, Escape, X, clique fora, Cancelar e o voltar do navegador
  * pedem confirmação antes de descartar. Os diálogos do form (apagar / editar pública) e o de descarte
  * empilham sobre este Sheet: o Escape fecha só o de cima.
  */
@@ -66,7 +66,8 @@ export function RecipeEditModal({
   const isDerive = mode === 'derive'
   const [open, setOpen] = useState(false)
   const [dirty, setDirty] = useState(false)
-  const guard = useDiscardGuard({ dirty: open && dirty, onDiscard: () => setOpen(false) })
+  const [busy, setBusy] = useState(false)
+  const guard = useDiscardGuard({ dirty: open && dirty, busy: open && busy, onDiscard: () => setOpen(false) })
   const fechar = () => guard.request(() => setOpen(false))
 
   return (
@@ -91,6 +92,7 @@ export function RecipeEditModal({
             onSaved={() => setOpen(false)}
             onCancel={fechar}
             onDirtyChange={setDirty}
+            onBusyChange={setBusy}
           />
         </SheetContent>
       </Sheet>

@@ -126,7 +126,7 @@ export function CreateStructuredExperience({
   // Dentro da gaveta, o cabeçalho dela já diz o que é a tela: o título e a descrição daqui sairiam
   // repetidos (fica só o `<h2>` invisível que recebe o foco).
   hideIntro = false,
-  // ADR-0066: há texto digitado que se perderia ao fechar? / há uma Receita (com o seu `<h1>`) na tela?
+  // ADR-0067: há texto digitado que se perderia ao fechar? / há uma Receita (com o seu `<h1>`) na tela?
   onDirtyChange,
   onRecipeShownChange,
 }: {
@@ -399,7 +399,7 @@ export function CreateStructuredExperience({
     await enviar(buildBody())
   }
 
-  // ADR-0066: só o texto digitado conta. Com a Receita na tela (já salva) ou na escolha entre as duas
+  // ADR-0067: só o texto digitado conta. Com a Receita na tela (já salva) ou na escolha entre as duas
   // variações (idem), fechar não perde nada; no 'impossible' o pedido segue só aqui.
   const pedidoJaVirouReceita =
     (status === 'result' && result?.outcome !== 'impossible') || status === 'choice'

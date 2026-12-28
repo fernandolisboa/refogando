@@ -57,6 +57,7 @@ function SheetContent({
   side = 'left',
   showClose = true,
   closeLabel = 'Fechar',
+  onPointerDownOutside,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: 'top' | 'right' | 'bottom' | 'left' | 'center'
@@ -86,6 +87,14 @@ function SheetContent({
           className,
         )}
         {...props}
+        // Clique num diálogo de confirmação aberto por cima não é "clique fora": o Radix só avalia o clique
+        // depois que o diálogo já fechou, e a gaveta se achava a camada de cima (fechava, ou perguntava de
+        // novo, ADR-0067).
+        onPointerDownOutside={(e) => {
+          const target = e.detail.originalEvent.target
+          if (target instanceof Element && target.closest('[data-slot="confirm-dialog"]')) e.preventDefault()
+          onPointerDownOutside?.(e)
+        }}
       >
         {children}
         {showClose && (

@@ -11,8 +11,8 @@
  *
  * SEAM de heading/foco (F1 CANCELADO): o `<h1>` do nome da Receita e o `headingRef`/foco-ao-gerar
  * continuam DENTRO de `CreateStructuredExperience` — NÃO sobem para este shell. O `SheetTitle`
- * (Radix `Dialog.Title`, renderiza `<h2>`) dá o NOME ACESSÍVEL do diálogo sem competir com o
- * `<h1>` interno. O Radix foca o painel ao abrir; o `useEffect` do componente interno move o
+ * (Radix `Dialog.Title`) dá o NOME ACESSÍVEL do diálogo: é `<h2>`, e só na `/create` sem Receita na tela
+ * vira o `<h1>` (`titleAsHeading`, handoff 110). O Radix foca o painel ao abrir; o `useEffect` do componente interno move o
  * foco para o `<h1>` da Receita na transição "gerou".
  *
  * Reabrir o drawer RESETA o wizard (paridade com o protótipo) via `key` no conteúdo interno —
@@ -23,7 +23,7 @@
  * rotas. Sem fechar, a página nova carregava por trás do painel e do fundo borrado. Ver
  * `useFecharAoNavegar`.
  *
- * TEXTO DIGITADO NÃO SE PERDE SEM PERGUNTA (ADR-0066): com texto no caminho ativo, Escape, X, clique fora,
+ * TEXTO DIGITADO NÃO SE PERDE SEM PERGUNTA (ADR-0067): com texto no caminho ativo, Escape, X, clique fora,
  * `‹` de volta ao picker, link da gaveta, troca de rota e o voltar do navegador pedem confirmação
  * (`useDiscardGuard`). Sem texto, ou com a Receita já salva na tela, fecham como sempre.
  */
@@ -88,11 +88,11 @@ export function CreateDrawer({
   const [wizardBack, setWizardBack] = useState<(() => void) | null>(null)
   const [stepNode, setStepNode] = useState<ReactNode>(null)
 
-  // ADR-0066: o caminho ativo conta se há texto digitado e se há uma Receita na tela.
+  // ADR-0067: o caminho ativo conta se há texto digitado e se há uma Receita na tela.
   const [dirty, setDirty] = useState(false)
   const [recipeShown, setRecipeShown] = useState(false)
   const session = useSession()
-  const isVisitor = !session.isPending && (session.error != null || !session.data)
+  const isVisitor = !session.isPending && !session.data
   const pathname = usePathname()
 
   // Todo caminho que descartaria texto passa por aqui; durante a geração, nada fecha.
@@ -344,7 +344,7 @@ function useFecharAoNavegar(
   open: boolean,
   generating: boolean,
   onOpenChange: (open: boolean) => void,
-  // O fechar que pergunta antes, se há texto (ADR-0066): a troca de rota não joga nada fora sozinha.
+  // O fechar que pergunta antes, se há texto (ADR-0067): a troca de rota não joga nada fora sozinha.
   fechar: () => void,
 ): (e: MouseEvent) => void {
   const pathname = usePathname()

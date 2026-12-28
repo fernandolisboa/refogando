@@ -106,7 +106,7 @@ export function CreateStructuredWizard({
   onStepLabelChange?: (node: React.ReactNode) => void
   /** Espelha `status === 'loading'` para o drawer travar o dismiss (ADR-0021 dec.5). */
   onLoadingChange?: (loading: boolean) => void
-  /** ADR-0066: há texto digitado que se perderia ao sair do wizard. */
+  /** ADR-0067: há texto digitado que se perderia ao sair do wizard. */
   onDirtyChange?: (dirty: boolean) => void
   /** Há uma Receita (com o seu `<h1>`) na tela. */
   onRecipeShownChange?: (shown: boolean) => void
@@ -119,7 +119,8 @@ export function CreateStructuredWizard({
   const session = useSession()
   const pathname = usePathname()
   // Visitante vê o convite antes de preencher qualquer coisa (o servidor recusaria só no fim).
-  const isVisitor = !session.isPending && (session.error != null || !session.data)
+  // Sem `session.data`: um erro passageiro do refetch com a sessão ainda na mão não vira convite.
+  const isVisitor = !session.isPending && !session.data
   const isFreePlanViewer =
     session.data != null &&
     isFreePlanUser((session.data.user as { plan?: string | null }).plan)
@@ -354,7 +355,7 @@ export function CreateStructuredWizard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showChrome, step, locale])
 
-  // ADR-0066: só o texto digitado conta. Com a Receita na tela (ou na escolha entre as duas), já está salvo.
+  // ADR-0067: só o texto digitado conta. Com a Receita na tela (ou na escolha entre as duas), já está salvo.
   const pedidoJaVirouReceita = (isResult && result?.outcome !== 'impossible') || isChoice
   const temTexto =
     bulkText.trim() !== '' ||

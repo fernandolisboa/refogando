@@ -1,9 +1,9 @@
-# Handoff 106 — Não perder texto ao criar e editar (revisão geral, parte 3)
+# Handoff 110 — Não perder texto ao criar e editar (revisão geral, parte 3)
 
 **Data:** 2026-12-28.
 **Base:** `bdd55d6`.
 **Migração:** nenhuma.
-**ADR:** ADR-0066 (novo).
+**ADR:** ADR-0067 (novo).
 **Política:** sem mudança (nenhum dado novo).
 
 ## 1. Escopo
@@ -21,7 +21,7 @@ Achados B1, N5 (criar), A3, T1, T2 e T4 da revisão geral de 2026-12-28.
 
 ## 2. O que ler primeiro
 
-1. ADR-0066.
+1. ADR-0067.
 2. `src/components/discard-guard.tsx` e `src/components/ui/confirm-dialog.tsx`.
 3. `test/ui/discard-guard.test.tsx`.
 
@@ -36,3 +36,13 @@ Trocar os `window.confirm` pelo `ConfirmDialog`: guarde o alvo em estado (`open=
 - O wizard guarda o `onExit` de um render antigo; por isso `useDiscardGuard` lê o estado por ref. Não troque por
   closure.
 - Caminho novo de criação dentro da gaveta precisa reportar `onDirtyChange`, senão o texto dele se perde calado.
+- O Radix Dialog avalia o "clique fora" só no `click`, depois que um diálogo por cima já fechou. Sem a exceção do
+  `SheetContent` para `data-slot="confirm-dialog"`, "Continuar aqui" reabre a pergunta. O jsdom não reproduz: quem
+  cobre é `e2e/specs/criar-receita.spec.ts`.
+- `useReportFlag` usa `useLayoutEffect`: com `useEffect`, um Escape colado na digitação fechava sem perguntar.
+
+## 5. Limites conhecidos
+
+- Voltar do navegador: onde não há Navigation API, ou num segundo "voltar" seguido sem outro toque na tela, a
+  navegação segue sem pergunta. Entre páginas carregadas por inteiro vale o aviso nativo.
+

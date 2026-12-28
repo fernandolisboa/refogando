@@ -32,9 +32,10 @@ export function CatalogEditModal({
 }) {
   const { messages } = useLocale()
   const m = messages.curadoria
-  // ADR-0066: com edição não salva, fechar pergunta antes.
+  // ADR-0067: com edição não salva, fechar pergunta antes.
   const [dirty, setDirty] = useState(false)
-  const guard = useDiscardGuard({ dirty: open && dirty, onDiscard: () => onOpenChange(false) })
+  const [busy, setBusy] = useState(false)
+  const guard = useDiscardGuard({ dirty: open && dirty, busy: open && busy, onDiscard: () => onOpenChange(false) })
   const fechar = () => guard.request(() => onOpenChange(false))
 
   return (
@@ -51,6 +52,7 @@ export function CatalogEditModal({
             onSaved={onSaved}
             onCancel={fechar}
             onDirtyChange={setDirty}
+            onBusyChange={setBusy}
           />
         </SheetContent>
       </Sheet>

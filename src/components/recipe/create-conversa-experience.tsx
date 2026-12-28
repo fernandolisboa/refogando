@@ -26,7 +26,7 @@
  * "Conversa idle não tem `<h1>`" do drawer (o `SheetTitle` é o `<h2>` do diálogo).
  *
  * INVARIANTE de heading (#194): a Conversa IDLE NÃO tem `<h1>` — o drawer já tem seu nome
- * acessível pelo `SheetTitle` (um `<h2>` do Radix). Quando a destilação cai em `result`, o nome
+ * acessível pelo `SheetTitle` (um `<h2>` do Radix; na `/create`, o `<h1>`). Quando a destilação cai em `result`, o nome
  * da Receita renderizado por `RecipeDetailView` vira o ÚNICO `<h1>` do documento. Diferente da
  * vista focada, NÃO renderizamos um `titulo`/`descricao` de página — o header do drawer já o faz.
  *
@@ -65,7 +65,7 @@ export function CreateConversaExperience({
 }: {
   resumeSessionId?: string
   onLoadingChange?: (loading: boolean) => void
-  /** ADR-0066: há mensagem digitada (ou enviada sem virar receita) que se perderia ao fechar. */
+  /** ADR-0067: há mensagem digitada (ou enviada sem virar receita) que se perderia ao fechar. */
   onDirtyChange?: (dirty: boolean) => void
   /** Há uma Receita (com o seu `<h1>`) na tela. */
   onRecipeShownChange?: (shown: boolean) => void
@@ -111,7 +111,7 @@ export function CreateConversaExperience({
     onLoadingChange?.(inFlight)
   }, [inFlight, onLoadingChange])
 
-  // ADR-0066: o que está no campo, ou o que foi enviado e não virou receita (erro, queda, impossível).
+  // ADR-0067: o que está no campo, ou o que foi enviado e não virou receita (erro, queda, impossível).
   // O turno que deu certo já está salvo com a Receita.
   const semReceita =
     status === 'error' ||
