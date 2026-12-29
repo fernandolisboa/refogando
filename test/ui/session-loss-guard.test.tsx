@@ -164,3 +164,32 @@ describe('SessionLossGuard', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('SessionLossGuard: saída confirmada em outra aba', () => {
+  let reload: ReturnType<typeof stubReload>['reload']
+  let restore: () => void
+  beforeEach(() => {
+    const s = stubReload()
+    reload = s.reload
+    restore = s.restore
+    resetSessionLossGuardForTests()
+    resetForcedReloadForTests()
+  })
+  afterEach(() => restore())
+
+  const fromOtherTab = () => window.dispatchEvent(new StorageEvent('storage', { key: 'refogando:saiu' }))
+
+  it('logada: recarrega sem depender do get-session (que pode falhar)', () => {
+    mockSession = fakeSession({ data: admin() })
+    render(<SessionLossGuard />)
+    fromOtherTab()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('anônima: nada a esconder', () => {
+    mockSession = fakeSession()
+    render(<SessionLossGuard />)
+    fromOtherTab()
+    expect(reload).not.toHaveBeenCalled()
+  })
+})

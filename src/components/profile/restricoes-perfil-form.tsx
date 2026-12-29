@@ -21,6 +21,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
+import { useUnsavedChanges } from '@/components/profile/unsaved-changes'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { CheckboxChip } from '@/components/ui/checkbox-chip'
@@ -43,6 +45,9 @@ export function RestricoesPerfilForm() {
 
   const [restricoes, setRestricoes] = useState<Restricao[]>([])
   const [status, setStatus] = useState<Status>('loading')
+  // A lista que o servidor tem (já normalizada e em ordem, como a da tela); `null` até a carga dar certo.
+  const [gravadas, setGravadas] = useState<string | null>(null)
+  useUnsavedChanges(authed && gravadas !== null && gravadas !== ordenarRestricoes(restricoes).join())
   // O aviso da mudança só faz sentido para quem tem restrições SALVAS (as do servidor, não as marcadas agora
   // na tela) com uma versão antiga do consentimento. Lidos depois da carga: nada disso existe no HTML do servidor.
   const [avisoPendente, setAvisoPendente] = useState(false)
@@ -64,6 +69,7 @@ export function RestricoesPerfilForm() {
         const body = (await res.json()) as { restricoes?: unknown; consentimentoVersao?: unknown }
         const salvas = normalizarRestricoes(body.restricoes)
         setRestricoes(salvas)
+        setGravadas(ordenarRestricoes(salvas).join())
         setAvisoPendente(
           consentimentoRestricoesDesatualizado({
             temSalvas: salvas.length > 0,
@@ -106,6 +112,7 @@ export function RestricoesPerfilForm() {
       const body = (await res.json()) as { restricoes?: unknown }
       const salvas = normalizarRestricoes(body.restricoes)
       setRestricoes(salvas)
+      setGravadas(ordenarRestricoes(salvas).join())
       atualizarContexto(salvas)
       // Salvar é consentir com o texto atual (junto do botão), e o servidor gravou a versão: o aviso sai.
       setAvisoPendente(false)
@@ -153,9 +160,7 @@ export function RestricoesPerfilForm() {
       )}
 
       {status === 'loading' ? (
-        <div aria-busy="true" className="text-muted">
-          {messages.system.loading}
-        </div>
+        <LoadingSkeleton label={messages.system.loading} />
       ) : status === 'load_failed' ? (
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="text-sm font-medium text-fg">

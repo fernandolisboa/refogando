@@ -14,6 +14,10 @@ import '@testing-library/jest-dom/vitest'
  * (sem AppRouterContext) — exatamente o guarda que queremos (espelha admin-moderation.test.tsx).
  */
 
+// ADR-0066: foto retirada tem que sumir das listas guardadas para o "voltar".
+const forgetReturnBoxes = vi.fn()
+vi.mock('@/lib/use-return-box', () => ({ forgetReturnBoxes: () => forgetReturnBoxes() }))
+
 import { LocaleProvider } from '@/i18n/provider'
 import { ptBR } from '@/i18n/messages/pt-BR'
 import { ReviewQueue } from '@/components/admin/review-queue'
@@ -110,6 +114,7 @@ describe('ReviewQueue (#227)', () => {
       category: 'pessoa_real',
     })
     expect(screen.queryByText('Risoto refinado')).toBeNull() // card some
+    expect(forgetReturnBoxes).toHaveBeenCalled()
   })
 
   it('dispensar: POSTa dismiss SEM corpo e o card some', async () => {

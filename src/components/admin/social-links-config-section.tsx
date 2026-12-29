@@ -22,6 +22,7 @@ import {
   type SocialPlatform,
 } from '@/domain/social-links-config'
 import { NativeSelect } from '@/components/ui/native-select'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 // Forma EDITÁVEL (rótulo sempre string p/ o input controlado; '' vira omitido na persistência).
 type Row = { platform: SocialPlatform; url: string; label: string; enabled: boolean }
@@ -134,7 +135,7 @@ export function SocialLinksConfigSection() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-4">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

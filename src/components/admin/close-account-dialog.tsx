@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { forgetReturnBoxes } from '@/lib/use-return-box'
 import {
   Sheet,
   SheetContent,
@@ -145,6 +146,7 @@ export function CloseAccountDialog({
       setBusy(false)
       onPendingChange(false)
       succeededRef.current = true
+      forgetReturnBoxes() // o nome e o conteúdo da conta saem das listas guardadas (ADR-0066)
       setOpen(false)
       reset()
       onClosed({ removedPublicContent: removePublicContent, notifyRequested, emailSent: body?.emailSent === true })

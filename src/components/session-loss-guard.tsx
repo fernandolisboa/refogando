@@ -23,6 +23,9 @@
  * `holdSessionLossReload()` desde ANTES do pedido (um refetch no meio dele já veria a sessão mudar): a
  * exclusão de conta (vai para a home do idioma; solta só se desistir de sair) e o login/cadastro (entrar como
  * outra conta estando logado; solta ao sair da tela de login ou se o pedido falhar).
+ *
+ * Saída confirmada não espera o `get-session`: se ele falhar (sinal caindo, 5xx), o `data` antigo fica no atom e
+ * o `useSession` do app o mostra. Quem sai recarrega a própria aba e avisa as outras (`announceSignOut`).
  */
 import { useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
@@ -57,6 +60,23 @@ export function resetSessionLossGuardForTests(): void {
   lostWhileHeld = false
 }
 
+const SIGNED_OUT_KEY = 'refogando:saiu'
+
+/** O servidor confirmou a saída nesta aba: as outras recarregam sem depender do `get-session` delas. */
+export function announceSignOut(): void {
+  try {
+    window.localStorage.setItem(SIGNED_OUT_KEY, String(Date.now()))
+  } catch {
+    // Storage bloqueado: as outras abas ainda recebem o aviso do próprio Better Auth.
+  }
+}
+
+/** A tela tem que ir embora: recarrega agora, ou quando quem segurou desistir de navegar. */
+function leaveScreen(): void {
+  if (holds > 0) lostWhileHeld = true
+  else forceReload()
+}
+
 type Identity = { userId: string; role: string | null }
 
 export function SessionLossGuard() {
@@ -81,12 +101,16 @@ export function SessionLossGuard() {
       if (role !== prev.role) router.refresh()
       return
     }
-    if (holds > 0) {
-      lostWhileHeld = true
-      return
-    }
-    forceReload()
+    leaveScreen()
   }, [userId, role, isPending, transientError, router])
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SIGNED_OUT_KEY && lastRef.current) leaveScreen()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   return null
 }

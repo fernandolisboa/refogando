@@ -14,6 +14,7 @@ import { AvatarUploader } from '@/components/profile/avatar-uploader'
 import { DerivativeCreditSection } from '@/components/profile/derivative-credit-section'
 import { ProfileForm } from '@/components/profile/profile-form'
 import { RestricoesPerfilForm } from '@/components/profile/restricoes-perfil-form'
+import { UnsavedChangesGuard } from '@/components/profile/unsaved-changes'
 import { LOCALE_COOKIE } from '@/i18n/cookie'
 import { MESSAGES } from '@/i18n/messages'
 import { resolvePageLocale } from '@/server/http/page-locale'
@@ -43,9 +44,12 @@ export default async function ProfilePage() {
         <p className="text-muted">{m.subtitulo}</p>
       </div>
       <AvatarUploader />
-      <ProfileForm />
-      {/* ADR-0041: restrições alimentares salvas — seção PRIVADA, separada do perfil (público). */}
-      <RestricoesPerfilForm />
+      {/* Os dois formulários têm "Salvar" próprio; sair com mudança em qualquer um pergunta antes. */}
+      <UnsavedChangesGuard>
+        <ProfileForm />
+        {/* ADR-0041: restrições alimentares salvas — seção PRIVADA, separada do perfil (público). */}
+        <RestricoesPerfilForm />
+      </UnsavedChangesGuard>
       {/* #610 (ADR-0052): crédito nas cópias que outras pessoas publicam das minhas receitas. */}
       <DerivativeCreditSection />
       {/* #595: Seus dados — export LGPD (Art. 18, II e V) e exclusão da conta (arts. 15, III e 16; 18, VI

@@ -38,3 +38,29 @@ havia componente de confirmação: as confirmações eram `window.confirm` ou di
 - Não se usa o truque de empurrar uma entrada extra no histórico: o App Router restaura estado a partir dele, e
   uma entrada sobrando deixaria um "voltar" que não faz nada.
 - Guardar rascunho (para o texto sobreviver a qualquer saída) fica fora: não era necessário para o achado.
+
+## Adendo 2026-12-29 — formulários que são a própria página (perfil)
+
+As decisões acima cobrem painéis. O perfil é uma página: o App Router troca de tela sem descarregar o documento,
+então o `beforeunload` não vê um clique num link, e o texto sumia calado.
+
+1. **Guarda de página** (`usePageDiscardGuard`): além do "voltar" e do recarregar, segura os links e a troca de
+   idioma. O `Link` do app e o `RecipeLink` consultam `src/lib/leave-guard.ts` no `onNavigate` do Next, que só
+   dispara na navegação interna (nova aba e link externo seguem livres). Descartado: interceptar cliques no
+   `document` (tem de adivinhar modificadores, `target` e downloads) e cancelar o `pushState` pela Navigation API
+   (o roteador do Next já mudou de estado e ficaria fora de sincronia).
+2. **Uma guarda por página**: os formulários do perfil contam que têm mudança (`UnsavedChangesGuard` /
+   `useUnsavedChanges`) e há um diálogo só.
+3. **Mudança é diferença em relação ao que o servidor tem** (lido ou salvo por último), inclusive seletor e
+   restrições marcadas: nada disso vai sozinho para o servidor. Linha de link vazia não conta.
+4. **Salvar em voo não bloqueia** a saída (diferente da decisão 4): uma rede pendurada prenderia a pessoa na tela.
+5. **Quem navega por código** a partir de uma tela com texto passa por `leaveThen`, e o "Sair" também. Saídas que
+   não podem ser recusadas (sessão perdida, conta excluída) usam `forceReload`/`allowUnload`.
+
+Limites: um `router.push` novo que não passe por `leaveThen` não pergunta. Com texto no perfil **e** na gaveta
+"Criar", um link clicado dentro da gaveta faz as duas perguntas em sequência, e a gaveta já fechou quando vem a
+segunda.
+
+Junto, a queda de rede deixou de desmontar o formulário: o `useSession` do app esconde o erro de revalidação
+enquanto há sessão em mãos (só o 401 desloga). Por isso a saída confirmada pelo servidor recarrega a aba na hora
+e avisa as outras (`announceSignOut`), sem esperar o `get-session` seguinte, que pode falhar.

@@ -20,7 +20,9 @@ import { useEffect, useRef, useState } from 'react'
 import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 import { Image as ImageIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { RecipeListItem } from '@/domain/recipe-list-read'
@@ -33,11 +35,11 @@ type Status = 'loading' | 'idle' | 'error'
 export function MyRecipesList() {
   const { locale, messages } = useLocale()
   const m = messages.minhasCriacoes
-  const session = useSession()
+  const account = useAccountView()
   const pathname = usePathname()
   const returnTo = pathname ?? '/me/recipes'
   // Visitante só busca depois que a sessão resolveu E está logado (sem disparar um 401 inútil).
-  const authed = !session.isPending && !session.error && !!session.data
+  const authed = account.view === 'in'
 
   const [items, setItems] = useState<RecipeListItem[]>([])
   const [status, setStatus] = useState<Status>('loading')
@@ -102,13 +104,8 @@ export function MyRecipesList() {
   }
 
   // ── Guard de sessão (Visitante não tem criações) ────────────────────────────
-  if (session.isPending) {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
+  if (account.view === 'pending') return <LoadingSkeleton label={messages.system.loading} shape="cards" />
+  if (account.view === 'unknown') return <LoadError message={messages.system.error} onRetry={account.retry} />
   if (!authed) {
     return (
       <div className="flex flex-col items-start gap-4">
@@ -208,9 +205,11 @@ export function MyRecipesList() {
         </div>
       )}
 
+      {status === 'loading' && <LoadingSkeleton shape="cards" />}
+
       {/* Live region: mensagens efêmeras curtas (loading/erro). */}
       <div aria-live="polite" className="flex flex-col gap-2 text-sm text-muted">
-        {status === 'loading' && <p>{messages.system.loading}</p>}
+        {status === 'loading' && <span className="sr-only">{messages.system.loading}</span>}
         {status === 'error' && (
           <p role="alert" className="font-medium text-fg">
             {m.erro}

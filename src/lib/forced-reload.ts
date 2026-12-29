@@ -6,8 +6,13 @@
 let forced = false
 
 export function forceReload(): void {
-  forced = true
+  allowUnload()
   window.location.reload()
+}
+
+/** A tela vai embora de qualquer jeito (a conta foi excluída): o `beforeunload` não pergunta. */
+export function allowUnload(): void {
+  forced = true
 }
 
 export const isReloadForced = (): boolean => forced

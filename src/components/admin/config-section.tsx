@@ -35,6 +35,7 @@ import {
   type ThinkingMode,
 } from '@/domain/ai-task-config'
 import { NativeSelect } from '@/components/ui/native-select'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type ErrorKey = 'erroModelo' | 'iaTarefaErroConfig' | 'erroAjusteNaoSuportado' | 'erroAjusteRecusado' | 'erroGenerico'
 
@@ -111,7 +112,7 @@ export function ConfigSection() {
           (`role=status`/`alert`), e trocar o modelo reescreve as opções — nada disso deve ecoar aqui. */}
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-3">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError || !tasks ? (
           <div className="flex flex-col items-start gap-2">
             <p

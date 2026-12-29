@@ -18,6 +18,7 @@
 import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 export function CatalogDisclosureConfigSection() {
   const { messages } = useLocale()
@@ -101,7 +102,7 @@ export function CatalogDisclosureConfigSection() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-4">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

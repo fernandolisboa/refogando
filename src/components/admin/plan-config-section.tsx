@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ROLES, type Role } from '@/domain/user'
 import { type ProCaps } from '@/domain/pro-caps'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type CapsForm = Record<Role, string>
 type Dimension = 'recipeGen' | 'imageGen' | 'extraction'
@@ -199,7 +200,7 @@ export function PlanConfigSection() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-4">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

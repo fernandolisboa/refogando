@@ -12,6 +12,7 @@ import { useLocale } from '@/i18n/provider'
 import { resizeImage } from '@/lib/image-resize'
 import { Button } from '@/components/ui/button'
 import type { GalleryImage } from '@/domain/recipe-read'
+import { forgetReturnBoxes } from '@/lib/use-return-box'
 
 const ACCEPT = 'image/jpeg,image/png,image/webp'
 const MAX_BYTES = 2 * 1024 * 1024
@@ -46,6 +47,7 @@ export function CatalogImageControls({
       }
       const body = (await res.json()) as { gallery: GalleryImage[] }
       setGallery(body.gallery)
+      forgetReturnBoxes() // as listas guardadas mostrariam a miniatura antiga (ADR-0066)
     } catch {
       setError(m.filaImagemErro)
     } finally {

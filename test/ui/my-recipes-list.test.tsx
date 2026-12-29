@@ -247,3 +247,16 @@ describe('MyRecipesList (#61)', () => {
     expect(card?.getAttribute('href')).toMatch(/^\/en-US\/recipes\//)
   })
 })
+
+describe('MyRecipesList: sessão que não deu para ler', () => {
+  it('oferece tentar de novo, nunca "entre na sua conta"', () => {
+    sessionState = { data: null, error: { status: 500 }, isPending: false }
+    render(
+      <LocaleProvider initialLocale="pt-BR">
+        <MyRecipesList />
+      </LocaleProvider>,
+    )
+    expect(screen.getByRole('button', { name: ptBR.system.retry })).toBeInTheDocument()
+    expect(screen.queryByText(ptBR.minhasCriacoes.precisaEntrar)).not.toBeInTheDocument()
+  })
+})

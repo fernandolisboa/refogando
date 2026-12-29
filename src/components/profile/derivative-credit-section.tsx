@@ -14,6 +14,7 @@ import { useSession } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type Status = 'loading' | 'idle' | 'saving' | 'saved' | 'error' | 'load_failed'
 
@@ -94,9 +95,7 @@ export function DerivativeCreditSection() {
       </div>
 
       {status === 'loading' ? (
-        <div aria-busy="true" className="text-muted">
-          {messages.system.loading}
-        </div>
+        <LoadingSkeleton label={messages.system.loading} />
       ) : status === 'load_failed' ? (
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="text-sm font-medium text-fg">
