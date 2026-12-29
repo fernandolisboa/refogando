@@ -11,7 +11,8 @@
  *    direto, sem fetch.
  *  - Caminho PÚBLICO/cacheável: o server lê ANÔNIMO (sem cookie), então `initialViewerSaved` chega
  *    `undefined` — o componente resolve no cliente: logado, busca `GET /api/recipes/[id]/social`;
- *    anônimo, o bookmark vira um link "Entrar para salvar"; enquanto pende, nada pisca.
+ *    anônimo, o bookmark vira um link "Entrar para salvar"; enquanto pende, nada pisca; se a leitura da
+ *    sessão falhou, o bookmark some e quem avisa é o `AccountCheckNotice`.
  *
  * ADR-0010: consome os ROUTE HANDLERS `POST /api/recipes/[id]/{save,unsave}` via `fetch`. O servidor
  * é a verdade (401/404); isto é AFORDÂNCIA (otimismo no clique, espelha no sucesso, REVERTE no erro).
@@ -23,7 +24,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from '@/components/locale-link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Bookmark } from 'lucide-react'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
 import { useLocale } from '@/i18n/provider'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -42,7 +43,7 @@ export function RecipeEngagementControls({
 }) {
   const { messages } = useLocale()
   const m = messages.comunidade
-  const session = useSession()
+  const account = useAccountView()
   const pathname = usePathname()
   const router = useRouter()
   const returnTo = pathname ?? '/'
@@ -51,8 +52,7 @@ export function RecipeEngagementControls({
   // caminho PÚBLICO/cacheável (ADR-0020) lê anônimo e DEIXA ausente — daí resolvemos no cliente.
   const serverResolved = initialViewerSaved !== undefined
 
-  const sessionSettled = !session.isPending
-  const loggedIn = sessionSettled && !session.error && !!session.data
+  const loggedIn = account.view === 'in'
 
   const [saved, setSaved] = useState(!!initialViewerSaved)
   const [saveBusy, setSaveBusy] = useState(false)
@@ -82,13 +82,11 @@ export function RecipeEngagementControls({
 
   const mode: 'interactive' | 'anon' | 'pending' = serverResolved
     ? 'interactive'
-    : !sessionSettled
-      ? 'pending'
-      : !loggedIn
-        ? 'anon'
-        : clientResolved
-          ? 'interactive'
-          : 'pending'
+    : account.view === 'out'
+      ? 'anon'
+      : loggedIn && clientResolved
+        ? 'interactive'
+        : 'pending'
 
   // Popover de Coleção: abre no hover (com intenção — atraso ~240ms) OU no clique/teclado; fecha com
   // uma folga (140ms) pra o mouse conseguir viajar do bookmark até o painel sem sumir. Escape e

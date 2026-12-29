@@ -30,7 +30,8 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { AccountCheckNotice } from '@/components/account-check-notice'
 import { useDiscardGuard } from '@/components/discard-guard'
 import { VisitorInvite } from './visitor-invite'
 import { splitLocalePrefix } from '@/i18n/locale-path'
@@ -91,8 +92,7 @@ export function CreateDrawer({
   // ADR-0067: o caminho ativo conta se há texto digitado e se há uma Receita na tela.
   const [dirty, setDirty] = useState(false)
   const [recipeShown, setRecipeShown] = useState(false)
-  const session = useSession()
-  const isVisitor = !session.isPending && !session.data
+  const isVisitor = useAccountView().view === 'out'
   const pathname = usePathname()
 
   // Todo caminho que descartaria texto passa por aqui; durante a geração, nada fecha.
@@ -244,6 +244,7 @@ export function CreateDrawer({
           {/* Método-picker (3 cards). Escolher um card troca o estado local — não navega. */}
           {method === null && (
             <div className="flex flex-col gap-4">
+              <AccountCheckNotice />
               {isVisitor && (
                 <VisitorInvite message={messages.criar.precisaEntrar} returnTo={pathname ?? '/create'} />
               )}

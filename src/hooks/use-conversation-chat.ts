@@ -122,10 +122,16 @@ export type ConversationChat = {
 export function useConversationChat({
   locale,
   resumeSessionId,
+  sessionReady = true,
   restricoes = [],
 }: {
   locale: Locale
   resumeSessionId?: string
+  /**
+   * Há sessão confirmada. A retomada espera por ela: se a rede caiu e a leitura da sessão só deu certo depois,
+   * a conversa é buscada nessa hora, em vez de já ter falhado para sempre.
+   */
+  sessionReady?: boolean
   /**
    * ADR-0041: Restrições pedidas nesta conversa (as do perfil que seguem marcadas). Vão em CADA turno (o
    * servidor não as guarda na Session); a pessoa pode tirar/recolocar entre turnos. Vazio ⇒ o corpo é o de antes.
@@ -189,7 +195,7 @@ export function useConversationChat({
 
   // ── Retomada (#15) ──────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!resumeSessionId) return
+    if (!resumeSessionId || !sessionReady) return
     let cancelled = false
     ;(async () => {
       try {
@@ -232,9 +238,9 @@ export function useConversationChat({
     return () => {
       cancelled = true
     }
-    // Só na montagem (a retomada é uma vez); `locale` é estável pela navegação.
+    // Uma vez, quando há sessão; `locale` é estável pela navegação.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resumeSessionId])
+  }, [resumeSessionId, sessionReady])
 
   // Foco no heading quando o estado muda de forma significativa.
   useEffect(() => {

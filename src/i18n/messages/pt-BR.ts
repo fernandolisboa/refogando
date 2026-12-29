@@ -136,6 +136,8 @@ export const ptBR = {
   system: {
     loading: 'Carregando…',
     error: 'Algo deu errado.',
+    // A leitura da sessão falhou (rede, 5xx, 429): vale para quem tem conta e para quem não tem.
+    contaNaoVerificada: 'Não deu para confirmar se você entrou na sua conta.',
     notFound: 'Não encontrado.',
     paginaNaoEncontrada: 'Página não encontrada',
     retry: 'Tentar de novo',

@@ -114,6 +114,7 @@ export const enUS: Messages = {
   system: {
     loading: 'Loading…',
     error: 'Something went wrong.',
+    contaNaoVerificada: "We couldn't check if you're signed in.",
     notFound: 'Not found.',
     paginaNaoEncontrada: 'Page not found',
     retry: 'Try again',

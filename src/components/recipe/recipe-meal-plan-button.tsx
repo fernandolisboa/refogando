@@ -15,7 +15,7 @@ import { useState } from 'react'
 import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { CalendarPlus } from 'lucide-react'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
 import { useLocale } from '@/i18n/provider'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
@@ -34,15 +34,15 @@ export function RecipeMealPlanButton({
 }) {
   const { messages } = useLocale()
   const m = messages.cardapio
-  const session = useSession()
+  const account = useAccountView()
   const pathname = usePathname()
   const { porcoes } = usePortionScale()
   const [open, setOpen] = useState(false)
 
-  if (session.isPending) return null
-  const loggedIn = !session.error && !!session.data
+  // Sem saber se há conta (carregando ou falha), nem o botão nem o convite: quem avisa é o `AccountCheckNotice`.
+  if (account.view === 'pending' || account.view === 'unknown') return null
 
-  if (!loggedIn) {
+  if (account.view === 'out') {
     return (
       <Link
         href={`/sign-in?returnTo=${encodeURIComponent(pathname ?? '/')}`}

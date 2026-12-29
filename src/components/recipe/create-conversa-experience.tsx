@@ -41,6 +41,8 @@ import { useLocale } from '@/i18n/provider'
 import { useReportFlag } from '@/hooks/use-report-flag'
 import { VisitorInvite } from './visitor-invite'
 import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { RetryButton } from '@/components/ui/retry-button'
 import { Textarea } from '@/components/ui/textarea'
@@ -76,6 +78,7 @@ export function CreateConversaExperience({
   const d = messages.criarDrawer
   const cozinhaVocab = useCozinhaVocab() // #317: rótulo de cozinha do leitor (contexto ativo)
   const session = useSession()
+  const account = useAccountView()
   const pathname = usePathname()
   const returnTo = pathname ?? '/create'
 
@@ -104,7 +107,7 @@ export function CreateConversaExperience({
     onSubmit,
     onKeyDown,
     redestilar,
-  } = useConversationChat({ locale, resumeSessionId, restricoes: restricoesPedidas })
+  } = useConversationChat({ locale, resumeSessionId, sessionReady: account.view === 'in', restricoes: restricoesPedidas })
 
   // Reporta o loading ao shell do drawer: enquanto uma destilação corre (streaming/distilling), o
   // drawer trava ESC/scrim/X (igual aos outros caminhos) — fechar orfanaria a geração em voo.
@@ -128,25 +131,24 @@ export function CreateConversaExperience({
     onRecipeShownChange,
   )
 
-  // Retomada em andamento OU sessão ainda resolvendo: aguarda (sem piscar o chat vazio nem a CTA
-  // de "precisa entrar" antes de saber se há sessão).
-  if (resuming || session.isPending) {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
+  const carregando = (
+    <div aria-busy="true" className="text-muted">
+      {messages.system.loading}
+    </div>
+  )
+  // Sessão ainda resolvendo: aguarda, sem piscar o chat vazio nem a CTA de "precisa entrar".
+  if (account.view === 'pending') return carregando
+  if (account.view === 'unknown') return <LoadError message={messages.system.contaNaoVerificada} onRetry={account.retry} />
   // ── Guard de sessão (decisão 4) — Visitante NÃO usa o chat. Sem isto, anônimo manda mensagem →
   // 401 pré-stream → `dropped` (loop de "queda" enganoso). Espelha os outros 2 caminhos do MESMO
   // drawer (Estruturado/Prompt). CRÍTICO: usa `<p>` (NÃO `<h1>`) p/ preservar a invariante
   // "Conversa idle não tem `<h1>`" do drawer (o `SheetTitle` já é o `<h2>` do diálogo).
-  // Sem `session.data`: um erro passageiro do refetch com a sessão ainda na mão não troca os campos.
   if (!session.data) {
     return (
       <VisitorInvite message={m.precisaEntrar} returnTo={returnTo} />
     )
   }
+  if (resuming) return carregando
   // Retomada falhou (404/rede): mensagem clara + saída para uma conversa nova (NÃO um chat vazio
   // quebrado). Na ENTRADA limpa do Modo Conversa unificado (a tela CRIAR), `/create?mode=conversa`.
   if (resumeFailed) {

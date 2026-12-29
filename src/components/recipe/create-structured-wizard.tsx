@@ -29,6 +29,8 @@ import { useReportFlag } from '@/hooks/use-report-flag'
 import { VisitorInvite } from './visitor-invite'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -118,10 +120,10 @@ export function CreateStructuredWizard({
   const variantEnabled = useRecipeVariantEnabled() // #423: a feature "gerar 2" está ligada?
   const w = messages.criarWizard
   const session = useSession()
+  const account = useAccountView()
   const pathname = usePathname()
   // Visitante vê o convite antes de preencher qualquer coisa (o servidor recusaria só no fim).
-  // Sem `session.data`: um erro passageiro do refetch com a sessão ainda na mão não vira convite.
-  const isVisitor = !session.isPending && !session.data
+  const isVisitor = account.view === 'out'
   const isFreePlanViewer =
     session.data != null &&
     isFreePlanUser((session.data.user as { plan?: string | null }).plan)
@@ -311,7 +313,7 @@ export function CreateStructuredWizard({
   const STEP_NAMES = [w.passoIngredientes, w.passoCozinha, w.passoDetalhes]
   // Reporta para o shell: o `‹` do header vira step-aware enquanto NÃO há resultado; o stepper
   // some no resultado/loading/escolha. Ajusta DURANTE o render via assinatura (evita set-state-in-effect).
-  const showChrome = !isVisitor && !isResult && !isLoading && !isChoice
+  const showChrome = !isVisitor && account.view !== 'unknown' && !isResult && !isLoading && !isChoice
   useEffect(() => {
     onBackHandlerChange?.(showChrome ? voltar : null)
     return () => onBackHandlerChange?.(null)
@@ -368,13 +370,14 @@ export function CreateStructuredWizard({
 
   const filledCount = itens.filter((it) => it.rawText.trim() !== '').length
 
-  if (session.isPending) {
+  if (account.view === 'pending') {
     return (
       <div aria-busy="true" className="text-muted">
         {messages.system.loading}
       </div>
     )
   }
+  if (account.view === 'unknown') return <LoadError message={messages.system.contaNaoVerificada} onRetry={account.retry} />
   if (isVisitor) {
     return <VisitorInvite message={m.precisaEntrar} returnTo={pathname ?? '/create'} />
   }

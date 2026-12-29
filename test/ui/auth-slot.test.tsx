@@ -376,15 +376,21 @@ describe('AuthSlot — estado de sessão na chrome (#55) + menu da conta (#267)'
     expect(screen.queryByText(ptBR.nav.signOut)).not.toBeInTheDocument()
   })
 
-  it('error de sessão COM sessão presente: fail-open pra anônimo (não trava a chrome)', () => {
-    // Isola o ramo `error ||`: sessão presente (stale) MAIS erro de get-session. Se o guard
-    // regredisse pra `if (!session)`, renderizaria o gatilho de conta — então este caso trava a
-    // invariante de fail-open que `data:null` sozinho não exercita.
-    mockSession = fakeSession({ ...authed(), error: new Error('get-session falhou') })
+  it('leitura da sessão falhou, sem sessão em mãos: nova tentativa, nunca "Entrar" nem menu', async () => {
+    mockSession = fakeSession({ error: { status: 0 } })
+    renderSlot('pt-BR')
+    expect(screen.queryByRole('link', { name: ptBR.nav.signIn })).not.toBeInTheDocument()
+    const retry = screen.getByRole('button')
+    expect(retry).toHaveTextContent(ptBR.system.retry)
+    expect(retry).toHaveAccessibleName(`${ptBR.system.retry}. ${ptBR.system.contaNaoVerificada}`)
+    await userEvent.click(retry)
+    expect(mockSession.refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('401: o servidor disse que não há sessão, então é "Entrar"', () => {
+    mockSession = fakeSession({ error: { status: 401 } })
     renderSlot('pt-BR')
     expect(screen.getByRole('link', { name: ptBR.nav.signIn })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Ana' })).not.toBeInTheDocument()
-    expect(screen.queryByText(ptBR.nav.signOut)).not.toBeInTheDocument()
   })
 
   it('en-US: rótulos em inglês (anônimo e itens do menu autenticado)', async () => {

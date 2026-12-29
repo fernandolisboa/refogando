@@ -63,6 +63,7 @@ import {
   RecipeOwnerEditButton,
   RecipeOwnershipProvider,
 } from '@/components/recipe/recipe-ownership'
+import { AccountCheckNotice } from '@/components/account-check-notice'
 import { RecipeSimilarRail } from '@/components/recipe/recipe-similar-rail'
 import type { RecipeView } from '@/domain/recipe-read'
 import { resolveRecipeView } from '@/domain/recipe-read'
@@ -559,6 +560,8 @@ function DetailChrome({
             )}
           </div>
         </div>
+        {/* A leitura da sessão falhou: as ações acima e as do fim da página somem, e este é o aviso único. */}
+        <AccountCheckNotice />
         <RecipeDetailView
           view={view}
           m={messages}

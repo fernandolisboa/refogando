@@ -24,7 +24,7 @@
  *
  * Sem `<h1>` (o `RecipeDetailView` emite o único `<h1>`). Tokens NEUTROS (ADR-0004).
  */
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
 import { useLocale } from '@/i18n/provider'
 import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
@@ -46,8 +46,7 @@ export function RecipeDetailActions({
   locale: string
 }) {
   const { messages } = useLocale()
-  const session = useSession()
-  const authed = !session.isPending && !session.error && !!session.data
+  const account = useAccountView()
   const pathname = usePathname()
   const returnTo = pathname ?? '/'
 
@@ -74,9 +73,10 @@ export function RecipeDetailActions({
 
   // ── NÃO-DONO: derivar (catálogo / pública de outra pessoa) ───────────────────
   // Guest (#22 descope): convite de entrar — sem fluxo de geração/cópia para anônimo.
-  if (!authed) {
-    // Enquanto a sessão resolve, nada pisca (evita flash do convite p/ um logado).
-    if (session.isPending) return null
+  // Enquanto a sessão resolve, nada pisca (evita flash do convite p/ um logado). Se a leitura dela falhou,
+  // também não: quem avisa e oferece nova tentativa é o `AccountCheckNotice`, no topo da página.
+  if (account.view === 'pending' || account.view === 'unknown') return null
+  if (account.view === 'out') {
     return (
       <section
         aria-labelledby="convite-titulo"
