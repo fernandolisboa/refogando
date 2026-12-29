@@ -40,3 +40,8 @@ O dono pediu (2026-09-28) "a próxima feature grande, que mude alguma coisa no a
 - **Tirar tem "Desfazer", sem exclusão adiada nem soft delete.** O DELETE sai na hora (fechar a aba não deixa nada pendente) e a linha vira um aviso no mesmo lugar até a semana mudar. "Desfazer" planeja de novo pelo `POST .../entries` (mesmo dia, refeição, porções ou texto), depois de o DELETE responder: antes dele, o upsert devolveria a mesma entrada, que o DELETE apagaria. Custos aceitos: a entrada volta como nova (pode ir para o fim da refeição) e a Receita **indisponível** não tem "Desfazer" (não passa no gate da dec.4, e uma rota que o contornasse não se paga).
 - **No celular (< md) a refeição é compacta.** Porções (−/+), mover e "Cozinhei" abrem no botão de opções da linha, uma refeição por vez. É uma revelação (`aria-expanded`), não um `role="menu"`, porque o menu ARIA não comporta o `<select>` nativo de mover. Só CSS decide (`max-md:hidden`): um DOM só, sem divergência de hidratação.
 - **Foco.** Tirar leva à refeição vizinha do mesmo dia (ou ao "Desfazer"); desfazer, à refeição que voltou; mover, ao seletor no lugar novo.
+
+## Adendo (2026-12-29, review geral parte 13)
+
+- **Dia vazio é uma afirmação, não o estado inicial.** "Nada planejado" só aparece depois que a semana da URL chegou. Até lá cada dia mostra um esqueleto, com nome, data e "Adicionar" no lugar. Se a última carga falhou, a tela mostra o erro e não diz nada dos dias sem refeições; as refeições que já estavam na tela ficam. Recarregar depois de uma ação não passa pelo esqueleto.
+- **Sem salto quando a semana chega.** O resumo ("N refeições planejadas") tem lugar reservado na linha dos botões, e "Sua semana está livre" fica depois da grade: em cima, empurrava os dias.

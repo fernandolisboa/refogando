@@ -76,6 +76,8 @@ type Call = { url: URL; method: string; body: unknown }
 
 function mockFetch(opts: {
   entries?: MealPlanEntry[] | (() => MealPlanEntry[])
+  /** Segura cada GET da semana até a promessa resolver (pra observar o carregamento). */
+  loadGate?: () => Promise<void>
   patch?: FetchResult
   /** Segura cada PATCH até a promessa resolver (pra observar requisições em voo). */
   patchGate?: () => Promise<void>
@@ -97,6 +99,7 @@ function mockFetch(opts: {
     calls.push({ url, method, body: init?.body != null ? JSON.parse(String(init.body)) : undefined })
     let r: FetchResult = { status: 404, body: {} }
     if (url.pathname === '/api/me/meal-plan' && method === 'GET') {
+      if (opts.loadGate) await opts.loadGate()
       const entries = typeof opts.entries === 'function' ? opts.entries() : (opts.entries ?? [])
       r = { status: 200, body: { entries } }
     } else if (url.pathname.endsWith('/cooked') && method === 'POST') {
@@ -425,6 +428,151 @@ describe('MealPlanWeekView (ADR-0035)', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(M.escolherReceita)).toBeInTheDocument()
     expect(within(dialog).getByRole('combobox', { name: M.dia })).toHaveValue('2026-10-01')
+  })
+})
+
+describe('MealPlanWeekView — carregando a semana (review geral R19)', () => {
+  const view = () => (
+    <LocaleProvider initialLocale="pt-BR">
+      <MealPlanWeekView />
+    </LocaleProvider>
+  )
+
+  it('na abertura: anuncia o carregamento e não diz "Nada planejado" antes de a semana chegar', async () => {
+    let release = () => {}
+    mockFetch({ entries: [entry()], loadGate: () => new Promise((res) => (release = res)) })
+    render(view())
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+    expect(screen.queryByText(M.vazioSemana)).not.toBeInTheDocument()
+    expect(screen.getByText(ptBR.system.loading)).toHaveAttribute('role', 'status')
+    expect(dayCard(TODAY).closest('ol')).toHaveAttribute('aria-busy', 'true')
+
+    release()
+    await waitLoaded(1)
+    expect(screen.getAllByText(M.vazioDia)).toHaveLength(6)
+    expect(screen.queryByText(ptBR.system.loading)).not.toBeInTheDocument()
+    expect(dayCard(TODAY).closest('ol')).toHaveAttribute('aria-busy', 'false')
+  })
+
+  it('na troca de semana: já na 1ª renderização a semana nova não aparece vazia', async () => {
+    let release = () => {}
+    let gated = false
+    mockFetch({
+      entries: () => (gated ? [] : [entry()]),
+      loadGate: () => (gated ? new Promise((res) => (release = res)) : Promise.resolve()),
+    })
+    const { rerender } = render(view())
+    await waitLoaded(1)
+
+    gated = true
+    nav.search = 'semana=2026-10-05'
+    rerender(view())
+    // Antes de o effect limpar a semana anterior.
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+    expect(screen.queryByText(M.resumoSemanaSingular)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: M.gerarLista })).toBeDisabled()
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+
+    release()
+    await screen.findByText(M.vazioSemana)
+    expect(screen.getAllByText(M.vazioDia)).toHaveLength(7)
+  })
+
+  it('vai e volta antes de a outra semana chegar: a primeira também recarrega, sem parecer vazia', async () => {
+    let release = () => {}
+    let gated = false
+    mockFetch({
+      entries: [entry()],
+      loadGate: () => (gated ? new Promise((res) => (release = res)) : Promise.resolve()),
+    })
+    const { rerender } = render(view())
+    await waitLoaded(1)
+
+    gated = true
+    nav.search = 'semana=2026-10-05'
+    rerender(view())
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    nav.search = ''
+    rerender(view())
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+
+    release()
+    await waitLoaded(1)
+  })
+
+  it('falha ao carregar: só o erro, sem dizer que os dias estão vazios; "Tentar de novo" volta ao esqueleto', async () => {
+    let release = () => {}
+    let fail = true
+    mockFetch({
+      entries: [entry()],
+      loadGate: () => (fail ? Promise.reject(new Error('rede')) : new Promise((res) => (release = res))),
+    })
+    render(view())
+    expect(await screen.findByText(M.erroCarregar)).toBeInTheDocument()
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+    expect(screen.queryByText(ptBR.system.loading)).not.toBeInTheDocument()
+
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(screen.queryByText(M.erroCarregar)).not.toBeInTheDocument()
+    expect(screen.getByText(ptBR.system.loading)).toBeInTheDocument()
+    release()
+    await waitLoaded(1)
+  })
+
+  it('a recarga depois de uma ação falha: a refeição na tela fica, e nenhum dia é dado como vazio', async () => {
+    let release = () => {}
+    let fail = false
+    let gated = false
+    mockFetch({
+      entries: [entry()],
+      copy: { status: 200, body: { ok: true, addedCount: 2, skippedCount: 0 } },
+      loadGate: () =>
+        fail
+          ? Promise.reject(new Error('rede'))
+          : gated
+            ? new Promise((res) => (release = res))
+            : Promise.resolve(),
+    })
+    render(view())
+    await waitLoaded(1)
+    fail = true
+    await userEvent.click(screen.getByRole('button', { name: M.copiarSemana }))
+    expect(await screen.findByText(M.erroCarregar)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Feijoada' })).toBeInTheDocument()
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+
+    // "Tentar de novo" avisa que carrega, sem tirar a refeição da tela.
+    fail = false
+    gated = true
+    await userEvent.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(screen.getByText(ptBR.system.loading)).toBeInTheDocument()
+    expect(dayCard(TODAY).closest('ol')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('link', { name: 'Feijoada' })).toBeInTheDocument()
+    release()
+    await waitLoaded(1)
+    expect(screen.getAllByText(M.vazioDia)).toHaveLength(6)
+  })
+
+  it('trocar de semana pela URL (aba, voltar) não relê o aviso da refeição tirada', async () => {
+    mockFetch({ entries: [entry()] })
+    const { rerender } = render(view())
+    await waitLoaded(1)
+    await userEvent.click(screen.getByRole('button', { name: M.remover.replace('{nome}', 'Feijoada') }))
+    const live = screen
+      .getAllByRole('status')
+      .find((el) => el.classList.contains('sr-only') && el.textContent?.includes('Feijoada'))
+    expect(live).toBeDefined()
+
+    nav.search = 'semana=2026-10-05'
+    rerender(view())
+    await waitLoaded(1)
+    expect(live).toBeEmptyDOMElement()
   })
 })
 
