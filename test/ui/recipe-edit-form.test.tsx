@@ -154,17 +154,56 @@ describe('RecipeEditForm (#21/#61)', () => {
     expect(screen.getByText(ptBR.criar.tempoAtivoExcedeTotal)).toBeInTheDocument()
   })
 
-  it('#131 — edição visual com imageReviewSuggested ⇒ navega com ?reviewImage=1 (preserva locale)', async () => {
+  it('#131 — edição visual com imageReviewSuggested ⇒ mesmo endereço com ?reviewImage=1', async () => {
+    window.history.replaceState(null, '', '/pt-BR/recipes/bolo-simples')
     const user = userEvent.setup()
     mockFetch(() => ({ status: 200, body: { ok: true, was_public: false, imageReviewSuggested: true } }))
     renderForm(ownerView({ visibility: 'private' }))
 
     await user.click(screen.getByRole('button', { name: M.editarPublicaConfirmar }))
 
-    // #231 (ADR-0020): a re-leitura pós-save navega pro canônico locale-no-caminho
-    // `/{locale}/recipes/<uuid>` (a RecipeView não carrega slug ⇒ fallback por UUID, que 308a).
-    expect(replace).toHaveBeenCalledWith('/pt-BR/recipes/r-1?locale=pt-BR&reviewImage=1')
+    expect(replace).toHaveBeenCalledWith('/pt-BR/recipes/bolo-simples?reviewImage=1')
     expect(refresh).toHaveBeenCalled()
+  })
+
+  it('despublicar navega pela forma UUID (reler o mesmo endereço duplicaria a tela no caminho do dono)', async () => {
+    replace.mockClear()
+    window.history.replaceState(null, '', '/pt-BR/recipes/bolo-simples')
+    const user = userEvent.setup()
+    mockFetch(() => ({ status: 200, body: { ok: true, was_public: true } }))
+    renderForm(ownerView({ visibility: 'public' }))
+
+    await user.click(screen.getByRole('checkbox', { name: new RegExp(ptBR.visibilidade.rascunhoTornarPublica) }))
+    await user.click(screen.getByRole('button', { name: M.editarPublicaConfirmar }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: M.editarPublicaConfirmar }))
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/pt-BR/recipes/r-1'))
+  })
+
+  it('salvar vendo o original volta à tradução editada', async () => {
+    replace.mockClear()
+    window.history.replaceState(null, '', '/en-US/recipes/bolo-simples?original=pt-BR')
+    const user = userEvent.setup()
+    mockFetch(() => ({ status: 200, body: { ok: true, was_public: false } }))
+    renderForm(ownerView({ visibility: 'private' }))
+
+    await user.click(screen.getByRole('button', { name: M.editarPublicaConfirmar }))
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/en-US/recipes/bolo-simples'))
+  })
+
+  it('salvar sem revisão de foto só relê a página: navegar remontaria o detalhe e perderia o foco', async () => {
+    replace.mockClear()
+    refresh.mockClear()
+    window.history.replaceState(null, '', '/pt-BR/recipes/bolo-simples')
+    const user = userEvent.setup()
+    mockFetch(() => ({ status: 200, body: { ok: true, was_public: false } }))
+    renderForm(ownerView({ visibility: 'private' }))
+
+    await user.click(screen.getByRole('button', { name: M.editarPublicaConfirmar }))
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it('T2 — pública: Salvar abre confirmação ANTES do PATCH; confirmar dispara o PATCH', async () => {

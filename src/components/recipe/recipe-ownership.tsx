@@ -28,10 +28,11 @@
  *
  * Monte com `key` de id E locale: o estado não pode passar de uma receita (ou idioma) para outra.
  */
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSession } from '@/lib/auth-client'
 import type { RecipeView } from '@/domain/recipe-read'
 import { RecipeEditModal } from './recipe-edit-modal'
+import { takeOwnerEditFocus } from './owner-edit-focus'
 import { Button } from '@/components/ui/button'
 import { Pencil } from 'lucide-react'
 import { useLocale } from '@/i18n/provider'
@@ -76,6 +77,13 @@ export function RecipeOwnershipProvider({
   const [saved, setSaved] = useState<RecipeView | null>(null)
   const [creditoDoAutor, setCreditoDoAutor] = useState<RecipeView['creditoDoAutor']>(undefined)
   const [resolution, setResolution] = useState<Resolution>('idle')
+
+  // A view do dono que o servidor entregou fica guardada: ao publicar, a releitura passa para o caminho
+  // público e o "Editar" (com o foco) não pode sumir enquanto a busca do cliente não volta.
+  if (serverManaged && fetched?.from !== view) {
+    setFetched({ owner: view, from: view })
+    setResolution('owner')
+  }
 
   useEffect(() => {
     // Caminho do dono (o server já sabe) ou anônimo (nunca é dono) ⇒ não busca.
@@ -153,6 +161,9 @@ export function useRecipeOwnership(): Ownership {
 export function RecipeOwnerEditButton() {
   const { messages } = useLocale()
   const { ownerView, stale, markSaved } = useRecipeOwnership()
+  const button = useRef<HTMLButtonElement>(null)
+  const shown = ownerView != null
+  useEffect(() => takeOwnerEditFocus(button.current), [shown])
   if (ownerView == null) return null
   const label = messages.minhasCriacoes.editar
   return (
@@ -162,6 +173,7 @@ export function RecipeOwnerEditButton() {
       trigger={
         // `aria-disabled`, não `disabled`: um botão desabilitado não recebe o foco de volta quando o modal fecha.
         <Button
+          ref={button}
           type="button"
           variant="outline"
           className="max-sm:size-9 max-sm:px-0 aria-disabled:opacity-50"

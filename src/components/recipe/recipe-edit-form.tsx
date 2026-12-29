@@ -33,6 +33,7 @@ import {
 } from '@/domain/vocabulary'
 import { useCozinhaVocab } from '@/components/i18n/cozinha-vocab-provider'
 import { recipeDetailPath } from '@/domain/recipe-detail-route'
+import { focusOwnerEditOnNextMount } from './owner-edit-focus'
 import { readDeriveLimit } from '@/lib/countdown'
 import { formatQuantityInput, parseQuantityInput } from '@/domain/quantity-format'
 import type { RecipeView } from '@/domain/recipe-read'
@@ -267,6 +268,29 @@ export function RecipeEditForm({
   }
 
   /**
+   * Depois de salvar: relê a page server no MESMO endereço (o detalhe reflete a edição e recomputa
+   * Aviso/diff). Não navega para a forma UUID: numa pública ela passa pelo 308 até o slug, o que remonta a
+   * página e joga o foco no `body`. O slug é congelado (ADR-0020), então o endereço atual continua certo.
+   * #131: só a query muda, `?reviewImage=1` quando a mudança foi VISUAL numa Receita com foto que fica
+   * privada (a leitura pública não usa o aviso); senão sai o de uma edição anterior.
+   *
+   * Exceção: a que DEIXOU de ser pública navega pela forma UUID. Reler o mesmo endereço, agora no caminho do
+   * dono, deixa o conteúdo duplicado na tela (visto no build de produção, Next 16.5).
+   */
+  function rereadDetail(reviewSuggested: boolean, ficaPublica: boolean) {
+    const { pathname, search } = window.location
+    if (initialPublic && !ficaPublica) {
+      const base = recipeDetailPath(currentLocale, view.id)
+      router.replace(reviewSuggested ? `${base}?reviewImage=1` : base)
+    } else if (reviewSuggested && !ficaPublica) router.replace(`${pathname}?reviewImage=1`)
+    // `?original=` sai junto: a tela mostraria o texto de origem, e a edição gravada pareceria perdida.
+    else if (/[?&](reviewImage|original)=/.test(search)) router.replace(pathname)
+    // Mudar a visibilidade pode remontar a página (a URL muda): o "Editar" novo retoma o foco.
+    if (ficaPublica !== initialPublic) focusOwnerEditOnNextMount()
+    router.refresh()
+  }
+
+  /**
    * #196/ADR-0021: DERIVA uma Receita NÃO-própria. POST /api/recipes/[id]/derive (a base NUNCA é
    * mutada) → 201 { recipeId } → NAVEGA pra nova Receita (sua, privada). Erro (não-201, exceto o
    * 429 do teto) mostra mensagem neutra e mantém o modal aberto (a edição não se perde). #131:
@@ -394,24 +418,14 @@ export function RecipeEditForm({
           // relê o detalhe (o conteúdo novo aparece). Mostra só o erro de visibilidade.
           setDialog('none')
           setErrorKey('visibility')
-          // #231 (ADR-0020): canônico locale-no-caminho `/{locale}/recipes/<uuid>` (que 308a pro
-          // slug) — NUNCA o link nu sem locale. A `RecipeView` não carrega slug ⇒ fallback por UUID.
-          const base = `${recipeDetailPath(currentLocale, view.id)}?locale=${encodeURIComponent(currentLocale)}`
-          router.replace(data.imageReviewSuggested ? `${base}&reviewImage=1` : base)
-          router.refresh()
+          rereadDetail(Boolean(data.imageReviewSuggested), initialPublic)
           return
         }
       }
 
       setDialog('none')
-      // Relê a page server (o detalhe reflete a edição + recomputa Aviso/diff de graça). #131:
-      // edição in-place é a MESMA página — navega com `?reviewImage=1` quando a mudança foi VISUAL
-      // numa Receita com foto; senão à URL limpa (zera um `?reviewImage=1` stale de uma edição
-      // visual anterior). PRESERVA o `?locale` atual (a page o honra na precedência de locale).
-      // #231 (ADR-0020): locale-no-caminho `/{locale}/recipes/<uuid>` (que 308a pro slug), nunca link nu.
-      const base = `${recipeDetailPath(currentLocale, view.id)}?locale=${encodeURIComponent(currentLocale)}`
-      router.replace(data.imageReviewSuggested ? `${base}&reviewImage=1` : base)
-      router.refresh()
+      const ficaPublica = showVisibilityToggle ? draftPublic : initialPublic
+      rereadDetail(Boolean(data.imageReviewSuggested), ficaPublica)
       // #192: salvou ⇒ fecha o modal (o detalhe atrás reflete via router.refresh; o banner de
       // revisão de foto #131 aparece inline no detalhe, fora do modal).
       onSaved?.()

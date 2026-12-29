@@ -247,6 +247,16 @@ describe('RecipeManagementArea', () => {
     await waitFor(() => expect(editar).not.toHaveAttribute('aria-disabled'))
   })
 
+  it('publicar (a releitura passa do caminho do dono ao público) mantém o "Editar" montado', async () => {
+    mockFetch({ status: 200, body: ownerView({ visibility: 'public' }) })
+    const { rerender } = renderArea(ownerView())
+    const editar = screen.getByRole('button', { name: M.minhasCriacoes.editar })
+
+    rerender(tree(publicView()))
+    expect(screen.getByRole('button', { name: M.minhasCriacoes.editar })).toBe(editar)
+    await waitFor(() => expect(editar).not.toHaveAttribute('aria-disabled'))
+  })
+
   it('releitura que falha mantém a gestão do dono; 404 na releitura a derruba', async () => {
     mockFetch({ status: 200, body: ownerView() })
     const { rerender } = renderArea(publicView())
