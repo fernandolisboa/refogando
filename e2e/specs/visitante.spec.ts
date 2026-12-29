@@ -67,6 +67,20 @@ test('trocar o idioma na Receita abre o slug do outro idioma, e o slug errado re
   await expect(page).toHaveURL(recipePath(SEED_RECIPE.tituloEn, 'en-US'))
 })
 
+test.describe('antes de o conteúdo entrar', () => {
+  // Sem JavaScript o HTML transmitido fica no primeiro estado: esqueleto de rota na tela e o conteúdo num bloco
+  // oculto. É o que se pinta quando o conteúdo demora a chegar. A página estática e longa sai sempre assim.
+  test.use({ javaScriptEnabled: false })
+
+  test('o esqueleto de rota está na tela e o rodapé não pinta (review geral R7)', async ({ page }) => {
+    await page.goto('/pt-BR/privacidade')
+    await expect(page.locator('#conteudo > [data-carregando-rota]')).toBeVisible()
+    const rodape = page.locator('body > footer')
+    await expect(rodape).toBeAttached()
+    await expect(rodape).toBeHidden()
+  })
+})
+
 test('tema escuro do cookie persiste após a hidratação; alternar para o claro também persiste', async ({
   page,
   context,
