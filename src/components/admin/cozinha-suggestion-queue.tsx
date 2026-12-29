@@ -16,6 +16,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
+import { neighborIds, useFocusRescue } from '@/lib/use-focus-rescue'
 import { Button } from '@/components/ui/button'
 import { RetryButton } from '@/components/ui/retry-button'
 import { Input } from '@/components/ui/input'
@@ -53,10 +54,13 @@ function errorKeyFor(raw: string | undefined): ErrorKey {
 
 type Panel = 'approve' | 'merge' | null
 
+const cardId = (slug: string) => `cozinha-card-${slug}`
+
 export function CozinhaSuggestionQueue() {
   const { messages } = useLocale()
   const m = messages.filaCozinhas
   const sys = messages.system
+  const rescueFocus = useFocusRescue()
 
   const [items, setItems] = useState<SuggestedCozinhaRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -124,6 +128,8 @@ export function CozinhaSuggestionQueue() {
     body: Record<string, string>,
   ) {
     if (busySlug) return
+    // O cartão sai da fila: o foco vai ao cartão vizinho (não a um botão), ou ao título com a fila vazia.
+    rescueFocus(...neighborIds(items.map((it) => it.slug), slug, cardId), 'fila-cozinhas-titulo')
     setBusySlug(slug)
     setBusyAction(action)
     clearError()
@@ -175,7 +181,7 @@ export function CozinhaSuggestionQueue() {
 
   return (
     <section aria-labelledby="fila-cozinhas-titulo" className="flex flex-col gap-3">
-      <h2 id="fila-cozinhas-titulo" className="font-display text-lg font-semibold text-fg">
+      <h2 id="fila-cozinhas-titulo" tabIndex={-1} className="font-display text-lg font-semibold text-fg">
         {m.titulo}
       </h2>
       <p className="text-sm text-muted">{m.descricao}</p>
@@ -202,17 +208,23 @@ export function CozinhaSuggestionQueue() {
             {items.map((item) => (
               <li
                 key={item.slug}
+                id={cardId(item.slug)}
+                aria-labelledby={`${cardId(item.slug)}-nome`}
+                tabIndex={-1}
                 className="flex flex-col gap-2 rounded-md border border-border bg-surface px-4 py-3"
               >
                 <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
                   <dt className="font-medium text-fg">{m.cozinha}</dt>
-                  <dd className="font-mono text-muted">{item.slug}</dd>
+                  <dd id={`${cardId(item.slug)}-nome`} className="font-mono text-muted">
+                    {item.slug}
+                  </dd>
                   <dt className="font-medium text-fg">{m.receitas}</dt>
                   <dd className="text-muted">{item.recipeCount}</dd>
                 </dl>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
+                    id={`cozinha-aprovar-${item.slug}`}
                     type="button"
                     size="sm"
                     onClick={() => togglePanel(item.slug, 'approve')}
@@ -223,6 +235,7 @@ export function CozinhaSuggestionQueue() {
                     {m.aprovar}
                   </Button>
                   <Button
+                    id={`cozinha-mesclar-${item.slug}`}
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -291,7 +304,10 @@ export function CozinhaSuggestionQueue() {
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() => setOpenPanel((prev) => ({ ...prev, [item.slug]: null }))}
+                        onClick={() => {
+                          rescueFocus(`cozinha-aprovar-${item.slug}`)
+                          setOpenPanel((prev) => ({ ...prev, [item.slug]: null }))
+                        }}
                         disabled={busySlug === item.slug}
                         className="disabled:opacity-70"
                       >
@@ -329,7 +345,10 @@ export function CozinhaSuggestionQueue() {
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() => setOpenPanel((prev) => ({ ...prev, [item.slug]: null }))}
+                        onClick={() => {
+                          rescueFocus(`cozinha-mesclar-${item.slug}`)
+                          setOpenPanel((prev) => ({ ...prev, [item.slug]: null }))
+                        }}
                         disabled={busySlug === item.slug}
                         className="disabled:opacity-70"
                       >

@@ -16,6 +16,7 @@ import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { ChefHat, ChevronDown, ShoppingCart, Sparkles, X } from 'lucide-react'
 import { useLocale } from '@/i18n/provider'
+import { neighborIds, useFocusRescue } from '@/lib/use-focus-rescue'
 import {
   MAX_PANTRY_ADD_BATCH,
   MAX_PANTRY_BASICS,
@@ -77,6 +78,7 @@ export function PantryView() {
   const [listOutcome, setListOutcome] = useState<ListOutcome | null>(null)
   const matchAbort = useRef<AbortController | null>(null)
   const clearing = useConfirmAction<true>()
+  const rescueFocus = useFocusRescue()
   // Uma recarga que falha com a Despensa já na tela não a troca pela tela de erro.
   const [stale, setStale] = useState(false)
   const [searched, setSearched] = useState(false)
@@ -321,10 +323,15 @@ export function PantryView() {
               {suggestions.map((s) => (
                 <li key={s}>
                   <FocusSafeButton
+                    id={sugestaoId(s)}
                     type="button"
                     disabled={adding}
                     aria-label={m.sugestaoAdicionar.replace('{nome}', () => s)}
-                    onClick={() => void addNames(s)}
+                    onClick={() => {
+                      // O atalho usado some da lista: o foco vai ao vizinho, ou ao campo se era o último.
+                      rescueFocus(...neighborIds(suggestions, s, sugestaoId), 'despensa-adicionar')
+                      void addNames(s)
+                    }}
                     className="rounded-full border border-dashed border-border px-3 py-1 text-sm text-muted hover:border-brand hover:text-fg disabled:opacity-50"
                   >
                     + {s}
@@ -462,6 +469,8 @@ export function PantryView() {
   )
 }
 
+const sugestaoId = (nome: string) => `despensa-sugestao-${nome}`
+
 function MatchSection({
   kind,
   title,
@@ -583,6 +592,7 @@ function PantryBasicsEditor({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const panelId = 'despensa-basicos'
+  const rescueFocus = useFocusRescue()
   const invalidMessage = m.basicosErroDados
     .replace('{max}', String(PANTRY_NAME_MAX))
     .replace('{teto}', String(MAX_PANTRY_BASICS))
@@ -694,7 +704,16 @@ function PantryBasicsEditor({
               {m.adicionar}
             </Button>
             {custom && (
-              <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => void save(null)}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={saving}
+                onClick={() => {
+                  rescueFocus('despensa-basico-adicionar')
+                  void save(null)
+                }}
+              >
                 {m.basicosPadrao}
               </Button>
             )}

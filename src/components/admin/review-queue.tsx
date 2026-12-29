@@ -21,6 +21,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
+import { neighborIds, useFocusRescue } from '@/lib/use-focus-rescue'
 import { Button } from '@/components/ui/button'
 import { RetryButton } from '@/components/ui/retry-button'
 import { Textarea } from '@/components/ui/textarea'
@@ -33,10 +34,13 @@ import { forgetReturnBoxes } from '@/lib/use-return-box'
 /** A fila chega via `res.json()` ⇒ `createdAt` vira STRING ISO (não Date). */
 type ReviewQueueItemJson = Omit<ReviewQueueItem, 'createdAt'> & { createdAt: string }
 
+const cardId = (id: string) => `revisao-card-${id}`
+
 export function ReviewQueue() {
   const { locale, messages } = useLocale()
   const m = messages.revisaoImagens
   const sys = messages.system
+  const rescueFocus = useFocusRescue()
 
   const [items, setItems] = useState<ReviewQueueItemJson[]>([])
   const [loading, setLoading] = useState(true)
@@ -77,6 +81,11 @@ export function ReviewQueue() {
     return () => clearTimeout(t)
   }, [])
 
+  /** O cartão sai da fila: o foco vai ao cartão vizinho (não a um botão), ou ao título com a fila vazia. */
+  function rescueFromCard(id: string) {
+    rescueFocus(...neighborIds(items.map((it) => it.imageId), id, cardId), 'revisao-imagens-titulo')
+  }
+
   function clearError() {
     setErrorId(null)
     setErrorKey(null)
@@ -94,6 +103,7 @@ export function ReviewQueue() {
     const reason = (reasonDraft[item.imageId] ?? '').trim()
     const category = categoryDraft[item.imageId] ?? ''
     if (busyId || reason.length === 0 || category === '') return
+    rescueFromCard(item.imageId)
     setBusyId(item.imageId)
     setBusyAction('remove')
     clearError()
@@ -126,6 +136,7 @@ export function ReviewQueue() {
 
   async function handleDismiss(item: ReviewQueueItemJson) {
     if (busyId) return
+    rescueFromCard(item.imageId)
     setBusyId(item.imageId)
     setBusyAction('dismiss')
     clearError()
@@ -151,7 +162,7 @@ export function ReviewQueue() {
 
   return (
     <section aria-labelledby="revisao-imagens-titulo" className="flex flex-col gap-3">
-      <h2 id="revisao-imagens-titulo" className="font-display text-lg font-semibold text-fg">
+      <h2 id="revisao-imagens-titulo" tabIndex={-1} className="font-display text-lg font-semibold text-fg">
         {m.titulo}
       </h2>
       <p className="text-sm text-muted">{m.descricao}</p>
@@ -178,6 +189,9 @@ export function ReviewQueue() {
             {items.map((item) => (
               <li
                 key={item.imageId}
+                id={cardId(item.imageId)}
+                aria-labelledby={`${cardId(item.imageId)}-nome`}
+                tabIndex={-1}
                 className="flex flex-col gap-2 rounded-md border border-border bg-surface px-4 py-3"
               >
                 <div className="flex flex-wrap items-start gap-3">
@@ -192,7 +206,7 @@ export function ReviewQueue() {
                   <div className="flex flex-col gap-1">
                     <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
                       <dt className="font-medium text-fg">{m.receita}</dt>
-                      <dd className="text-muted">
+                      <dd id={`${cardId(item.imageId)}-nome`} className="text-muted">
                         {item.recipeTitle ?? <span className="italic">{m.semReceita}</span>}
                       </dd>
                       {item.ownerName != null && (
@@ -231,6 +245,7 @@ export function ReviewQueue() {
                     {busyId === item.imageId && busyAction === 'dismiss' ? m.dispensando : m.dispensar}
                   </Button>
                   <Button
+                    id={`revisao-remover-${item.imageId}`}
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -289,7 +304,10 @@ export function ReviewQueue() {
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() => setRemovingId(null)}
+                        onClick={() => {
+                          rescueFocus(`revisao-remover-${item.imageId}`)
+                          setRemovingId(null)
+                        }}
                         disabled={busyId === item.imageId}
                         className="disabled:opacity-70"
                       >

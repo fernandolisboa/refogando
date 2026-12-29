@@ -22,6 +22,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
+import { neighborIds, useFocusRescue } from '@/lib/use-focus-rescue'
 import { useSession } from '@/lib/auth-client'
 import { resizeImage } from '@/lib/image-resize'
 import { forgetReturnBoxes } from '@/lib/use-return-box'
@@ -61,6 +62,13 @@ const ACCEPT = 'image/jpeg,image/png,image/webp'
 const MAX_BYTES = 2 * 1024 * 1024
 /** Maior dimensão do prato (px): maior que o avatar (foto hero, não miniatura). */
 const MAX_DIM = 1280
+
+/** Destinos do foco quando o botão usado sai da tela. */
+const GERAR_ID = 'imagem-gerar'
+const ARQUIVO_ID = 'imagem-arquivo'
+const TITULO_ID = 'imagem-titulo'
+const REFINAR_ID = 'imagem-refinar'
+const editarId = (imageId: string) => `imagem-editar-${imageId}`
 
 type Status = 'idle' | 'busy'
 type ImageError = null | 'tipo' | 'grande' | 'falha'
@@ -155,6 +163,9 @@ export function RecipeImageManager({
   // #222/#225: erro de seleção/deleção na galeria ('falha'|'emUso'|'moderada').
   const [galleryError, setGalleryError] = useState<null | 'falha' | 'emUso' | 'moderada'>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const rescueFocus = useFocusRescue()
+  // Quem abriu o modal: o Sheet não tem `Trigger`, então sem isto o fechar deixa o foco no `body`.
+  const openerId = useRef<string>(GERAR_ID)
   const busy = status === 'busy'
   // #225 (US21): a face pública atual (a imagem selecionada) foi moderada ⇒ o público vê um placeholder
   // (gate #133). Sugere ao dono escolher outra como capa.
@@ -227,6 +238,7 @@ export function RecipeImageManager({
    * geração só ocorre no clique explícito de "Gerar" (senão queima uma imagem da cota só de abrir).
    */
   function onOpenModal() {
+    openerId.current = GERAR_ID
     setPreview(null)
     setGenError(null)
     // #265: galeria mora no modal agora (estado de repouso) — zere o erro da galeria ao abrir pra
@@ -251,6 +263,7 @@ export function RecipeImageManager({
    * PÁGINA (abre o modal) e da galeria DENTRO do modal (troca a base).
    */
   function onEditFrom(imageId: string) {
+    if (!modalOpen) openerId.current = editarId(imageId)
     setEditBaseId(imageId)
     setPreview(null)
     setGenError(null)
@@ -333,6 +346,10 @@ export function RecipeImageManager({
 
   /** Galeria: APAGA uma imagem (409 in_use ⇒ mensagem amigável, nada destruído). */
   async function onDelete(imageId: string) {
+    // Ao vizinho vai o "Editar a partir desta": está sempre ativo, e um segundo Enter não apaga nem troca a capa.
+    // No modal os botões da página estão fora do alcance: ali o destino é o "Refinar", que não gera nada.
+    const fallback = modalOpen ? [REFINAR_ID] : [GERAR_ID, ARQUIVO_ID]
+    rescueFocus(...neighborIds(gallery.map((g) => g.id), imageId, editarId), ...fallback)
     setGalleryError(null)
     setStatus('busy')
     try {
@@ -391,6 +408,7 @@ export function RecipeImageManager({
   }
 
   async function onRemove() {
+    rescueFocus(GERAR_ID, ARQUIVO_ID)
     setError(null)
     setStatus('busy')
     try {
@@ -419,7 +437,7 @@ export function RecipeImageManager({
       className="flex flex-col gap-3 rounded-md border border-border bg-surface px-4 py-3"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="imagem-titulo" className="font-display text-lg font-semibold text-fg">
+        <h2 id={TITULO_ID} tabIndex={-1} className="font-display text-lg font-semibold text-fg">
           {m.imagemTitulo}
         </h2>
         <p className="max-w-[60ch] text-sm text-muted">{m.imagemDescricao}</p>
@@ -462,7 +480,7 @@ export function RecipeImageManager({
             #226: também escondido quando o Curador bloqueou a geração-por-IA deste usuário (a nota
             acima explica). O upload SEGUE — a restrição é só sobre a geração-por-IA. */}
         {aiGenEnabled && !imageGenBlocked && (
-          <Button type="button" variant="secondary" size="sm" onClick={onOpenModal} disabled={busy}>
+          <Button id={GERAR_ID} type="button" variant="secondary" size="sm" onClick={onOpenModal} disabled={busy}>
             {m.imagemGerar}
           </Button>
         )}
@@ -474,6 +492,7 @@ export function RecipeImageManager({
           <label>
             {busy ? m.imagemEnviando : hasImage ? m.imagemTrocar : m.imagemAdicionar}
             <input
+              id={ARQUIVO_ID}
               ref={fileRef}
               type="file"
               accept={ACCEPT}
@@ -528,7 +547,18 @@ export function RecipeImageManager({
 
       {/* #222: MODAL de PREVIEW da geração (Sheet center, precedente recipe-edit-modal). */}
       <Sheet open={modalOpen} onOpenChange={onModalOpenChange}>
-        <SheetContent side="center" closeLabel={m.imagemFechar}>
+        <SheetContent
+          side="center"
+          closeLabel={m.imagemFechar}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            // Fechar durante uma geração deixa os botões travados: aí o destino é o título da seção.
+            const target = [openerId.current, GERAR_ID, ARQUIVO_ID, TITULO_ID]
+              .map((id) => document.getElementById(id))
+              .find((el) => el != null && !el.matches(':disabled'))
+            target?.focus()
+          }}
+        >
           <SheetHeader>
             <SheetTitle>{m.imagemPreviewTitulo}</SheetTitle>
             <SheetDescription>{m.imagemPreviewDescricao}</SheetDescription>
@@ -544,7 +574,10 @@ export function RecipeImageManager({
                 <span className="font-medium text-fg">{m.imagemEditandoDesta}</span>
                 <FocusSafeButton
                   type="button"
-                  onClick={() => setEditBaseId(null)}
+                  onClick={() => {
+                    rescueFocus(REFINAR_ID) // não o "Gerar": um segundo Enter gastaria uma geração
+                    setEditBaseId(null)
+                  }}
                   disabled={busy}
                   className="inline-flex min-h-6 min-w-6 items-center text-muted underline hover:text-fg disabled:opacity-50"
                 >
@@ -622,6 +655,7 @@ export function RecipeImageManager({
                 caixa da largura do modal, cabeçalho clicável em cima e o conteúdo dentro dela. */}
             <div className="w-full rounded-md border border-border">
               <button
+                id={REFINAR_ID}
                 type="button"
                 onClick={() => setShowRefino((v) => !v)}
                 aria-expanded={showRefino}
@@ -876,6 +910,7 @@ function RecipeImageGallery({
                   fonte — ADR-0022 dec.4; a variante re-entra na revisão). Só `busy` desabilita. */}
               <FocusSafeButton
                 type="button"
+                id={editarId(img.id)}
                 onClick={() => onEditFrom(img.id)}
                 disabled={busy}
                 className="inline-flex min-h-6 items-center text-left text-xs text-muted underline hover:text-fg disabled:no-underline disabled:opacity-50"
