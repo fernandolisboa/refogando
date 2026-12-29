@@ -600,6 +600,8 @@ export function MealPlanWeekView() {
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm font-medium text-fg">
           <p>{m.erroCarregar}</p>
           <RetryButton type="button" variant="outline" size="sm" onClick={() => {
+              // Senão o aviso antigo (refeição tirada) seria lido de novo depois do "Carregando…".
+              setAnnouncement('')
               setStatus('loading')
               void load()
             }}>
