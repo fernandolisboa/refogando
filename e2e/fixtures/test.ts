@@ -48,8 +48,8 @@ export function newAccountData(workerIndex: number): Omit<Account, 'id'> {
  * (`recipeSlugBaseFromTitle`, ADR-0020): vale enquanto o título não colide com outro no locale (o seed
  * é único e o canário leva um nonce).
  */
-export function recipePath(titulo: string): string {
-  return `/pt-BR/recipes/${recipeSlugBaseFromTitle(titulo)}`
+export function recipePath(titulo: string, locale = 'pt-BR'): string {
+  return `/${locale}/recipes/${recipeSlugBaseFromTitle(titulo)}`
 }
 
 /** Marca o tour como dispensado para este usuário em todas as páginas do contexto (antes do script do app). */

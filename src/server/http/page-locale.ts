@@ -43,7 +43,8 @@ export function resolveContentLocale(input: {
   pageLocale: Locale
   original?: string | null
 }): Locale {
-  if (input.original && isSupportedLocale(input.original)) {
+  // `?original=a&original=b` chega como lista: trata como ausente (antes dava 500).
+  if (typeof input.original === 'string' && isSupportedLocale(input.original)) {
     return canonicalLocale(input.original)! // suportado ⇒ nunca null (forma canônica)
   }
   return input.pageLocale

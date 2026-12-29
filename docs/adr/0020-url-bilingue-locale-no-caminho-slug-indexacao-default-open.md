@@ -77,3 +77,13 @@ O app é bilíngue desde o início (ADR-0001), mas o Locale vivia só no **cooki
 ## Atualização (2026-12-28, #660) — 404 no idioma da URL
 
 `[locale]/[...resto]` só chama `notFound()`: qualquer caminho sob o idioma que não casa com rota cai no `not-found.tsx` do idioma, com o header do app e status 404. Fica fora do grupo `(com-carregamento)` (um `loading.tsx` acima mandaria 200). Caminho sem idioma passa antes pelo 308 do proxy; o que o `matcher` do proxy pula (`api…` e nomes com ponto, sem idioma) também cai no catch-all, mas o layout recusa o segmento como idioma e a resposta é a 404 padrão do Next.
+
+## Atualização (2026-12-28) — trocar de idioma na receita
+
+A consequência "o switcher vai para o slug irmão" não tinha sido feita: o seletor trocava só o prefixo, e o slug de um idioma aberto no outro dava 404.
+
+- A página da receita declara o caminho dela em cada idioma no atributo `data-locale-paths` (`@/i18n/page-paths`), no caminho público e no do dono; o seletor (rodapé, menu do celular e da conta) vai direto para o do destino, com query e âncora. Idioma sem slug (receita não traduzida) fica com `/recipes/<uuid>`, que renderiza. Isso vale no lugar do "some/desabilita": a pessoa troca o idioma da interface em qualquer receita.
+- O "Voltar" lê o mesmo atributo: o slug do outro idioma no histórico é a mesma tela.
+- Slug de outro idioma aberto direto redireciona (**307**, porque o slug pode vir a ser de outra receita neste idioma), só quando quem pede pode ler a receita (`siblingRecipePath`, com o gate do próprio detalhe). Se o slug neste idioma é de uma receita que a pessoa não pode ler, a resposta é a mesma de um slug inexistente.
+- O seletor não depende desse redirect porque o mesmo slug pode ser de receitas diferentes em cada idioma.
+- O caminho do dono passou a ter título de aba (segue `noindex`, sem canonical).

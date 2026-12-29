@@ -9,14 +9,15 @@
  * mutar `<html lang>`. Sem navegar, ficaríamos com `<html lang>` e a chrome em EN mas o path e o
  * corpo renderizado pelo servidor em PT (lang ≠ conteúdo — defeito de a11y/SEO; um leitor de tela
  * anunciaria conteúdo PT como EN). `setLocale` ainda roda (persiste o cookie, que decide o redirect
- * da RAIZ `/` no proxy); o `router.push` é o que faz lang/URL/corpo concordarem. A navegação
- * sibling-por-slug do detalhe é #231 — aqui trocamos só o PREFIXO de locale, preservando o resto
- * do path e a query (um link bare→canônico que o proxy resolveria de qualquer forma).
+ * da RAIZ `/` no proxy); o `router.push` é o que faz lang/URL/corpo concordarem. Trocamos o PREFIXO de
+ * locale, preservando o resto do path e a query. Onde o resto do path também muda com o idioma (o slug da
+ * receita), a página declara o caminho de cada um (`@/i18n/page-paths`) e vamos por ele.
  */
 import { useRouter, usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import type { Locale } from '@/i18n/locale'
 import { splitLocalePrefix, localePrefixedPath } from '@/i18n/locale-path'
+import { readLocalePaths } from '@/i18n/page-paths'
 import { NativeSelect } from '@/components/ui/native-select'
 import { leaveThen } from '@/lib/leave-guard'
 
@@ -51,10 +52,12 @@ export function useSwitchLocale() {
     // Persiste o cookie + sincroniza a chrome (mesmos efeitos de antes). O cookie ainda importa:
     // decide o redirect da raiz `/` no proxy.
     setLocale(next)
-    // Troca SÓ o prefixo de locale do path corrente, preservando o resto (`rest`). `usePathname`
+    // Troca o prefixo de locale do path corrente, preservando o resto (`rest`). `usePathname`
     // já vem prefixado (`/pt-BR/...`); um path sem prefixo (não deveria ocorrer sob `[locale]`)
     // cai no `rest` inteiro, então prefixamos do zero — nunca duplica.
-    const { rest } = splitLocalePrefix(pathname || '/')
+    const { locale: current, rest: samePath } = splitLocalePrefix(pathname || '/')
+    // Voltando para o idioma da URL (navegação ainda pendente), o caminho atual já é o certo.
+    const rest = next === current ? samePath : (readLocalePaths()[next] ?? samePath)
     // Query e hash vão junto: `?reauth=1&returnTo=…` e `?q=…` fazem parte da tela em que a pessoa está.
     router.push(localePrefixedPath(next, rest) + switchReturnTo(window.location.search, next) + window.location.hash)
   }

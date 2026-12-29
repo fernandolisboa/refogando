@@ -1223,6 +1223,7 @@ export const enUS: Messages = {
     itemContagem: '{n} recipe',
     itensContagem: '{n} recipes',
     vazio: "You haven't saved any recipes yet.",
+    vazioCta: 'Discover recipes',
     vazioColecao: 'No recipes in this collection yet.',
     semColecoes: "You haven't created any collections yet.",
     erroNomeInvalido: 'Choose a name (up to 60 characters).',
