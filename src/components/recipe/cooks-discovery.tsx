@@ -24,12 +24,15 @@
  * Erro: falha na 1ª página ou no load-more PARA a paginação e oferece "Tentar de novo".
  *
  * Anti-corrida: um `token` por (modo/termo/cozinha/login) — respostas de uma assinatura superada são
- * descartadas. `authed` (useSession) escolhe Seguir-inline vs bounce-pro-sign-in (no `CookCard`).
+ * descartadas. `authed` (useSession) escolhe Seguir-inline vs bounce-pro-sign-in (no `CookCard`); com a leitura da
+ * sessão falhada (e na nova tentativa) o cartão fica sem controle e o `AccountCheckNotice` avisa.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
+import { useAccountUnresolved, useAccountView } from '@/lib/use-account-view'
+import { AccountCheckNotice } from '@/components/account-check-notice'
 import { useCozinhaVocab } from '@/components/i18n/cozinha-vocab-provider'
 import { Input } from '@/components/ui/input'
 import { RetryButton } from '@/components/ui/retry-button'
@@ -85,6 +88,8 @@ export function CooksDiscovery({
   const returnTo = pathname ?? '/cooks'
 
   const session = useSession()
+  const account = useAccountView()
+  const semConta = useAccountUnresolved(account.view)
   const authed = !session.isPending && !session.error && !!session.data
   const viewerKey = authed ? (session.data?.user?.id ?? '') : ''
 
@@ -274,6 +279,8 @@ export function CooksDiscovery({
         <p className="text-muted">{m.subtitulo}</p>
       </div>
 
+      <AccountCheckNotice />
+
       <div className="max-w-reading">
         <label htmlFor="cooks-search" className="sr-only">
           {m.buscarLabel}
@@ -344,7 +351,7 @@ export function CooksDiscovery({
                     labels={cardLabels}
                     aiLabel={aiLabel}
                     textAiLabel={messages.busca.textoSeloIa}
-                    authed={authed}
+                    authed={semConta ? null : authed}
                     returnTo={returnTo}
                   />
                 </li>
