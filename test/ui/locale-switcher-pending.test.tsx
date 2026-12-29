@@ -18,6 +18,23 @@ import { LocaleProvider } from '@/i18n/provider'
 import { ptBR } from '@/i18n/messages/pt-BR'
 
 describe('troca de idioma sem os textos do outro no bundle', () => {
+  it('voltar atrás antes de a página chegar navega de volta', async () => {
+    push.mockClear()
+    const user = userEvent.setup()
+    render(
+      <LocaleProvider initialLocale="pt-BR">
+        <LocaleSwitcher />
+      </LocaleProvider>,
+    )
+
+    await user.selectOptions(screen.getByRole('combobox'), 'en-US')
+    await user.selectOptions(screen.getByRole('combobox'), 'pt-BR')
+
+    expect(push).toHaveBeenLastCalledWith('/pt-BR/recipes')
+    expect(screen.getByRole('combobox')).toHaveValue('pt-BR')
+    expect(document.documentElement.lang).toBe('pt-BR')
+  })
+
   it('navega, mostra a escolha e mantém os textos atuais até a página nova chegar', async () => {
     render(
       <LocaleProvider initialLocale="pt-BR">

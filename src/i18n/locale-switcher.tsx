@@ -13,7 +13,6 @@
  * sibling-por-slug do detalhe é #231 — aqui trocamos só o PREFIXO de locale, preservando o resto
  * do path e a query (um link bare→canônico que o proxy resolveria de qualquer forma).
  */
-import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import type { Locale } from '@/i18n/locale'
@@ -41,12 +40,13 @@ function switchReturnTo(search: string, next: Locale): string {
 
 /** A troca de idioma, compartilhada pelo seletor e pelo menu da conta (review geral N8). */
 export function useSwitchLocale() {
-  const { locale, setLocale } = useLocale()
+  const { chosenLocale, setLocale } = useLocale()
   const router = useRouter()
   const pathname = usePathname()
 
   return function switchLocale(next: Locale) {
-    if (next === locale) return
+    // Contra o último pedido, não o da tela: voltar atrás com a navegação pendente tem que navegar de novo.
+    if (next === chosenLocale) return
     // Persiste o cookie + sincroniza a chrome (mesmos efeitos de antes). O cookie ainda importa:
     // decide o redirect da raiz `/` no proxy.
     setLocale(next)
@@ -60,21 +60,14 @@ export function useSwitchLocale() {
 }
 
 export function LocaleSwitcher() {
-  const { locale, messages } = useLocale()
+  const { chosenLocale, messages } = useLocale()
   const switchLocale = useSwitchLocale()
-  // A chrome só troca quando a navegação chega (os textos do outro idioma vêm com ela): até lá o select
-  // mostra o que a pessoa escolheu.
-  const [escolha, setEscolha] = useState<{ de: Locale; para: Locale } | null>(null)
 
   return (
     <NativeSelect
       aria-label={messages.locale.label}
-      value={escolha?.de === locale ? escolha.para : locale}
-      onChange={(e) => {
-        const next = e.target.value as Locale
-        setEscolha({ de: locale, para: next })
-        switchLocale(next)
-      }}
+      value={chosenLocale}
+      onChange={(e) => switchLocale(e.target.value as Locale)}
       uiSize="sm"
       className="hover:border-brand-strong"
     >

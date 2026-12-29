@@ -17,7 +17,7 @@ import { useLocale } from '@/i18n/provider'
 import type { Locale } from '@/i18n/locale'
 
 export function PreferencesMenuItems() {
-  const { locale, messages } = useLocale()
+  const { chosenLocale, messages } = useLocale()
   const switchLocale = useSwitchLocale()
   const theme = useThemeToggle()
 
@@ -33,7 +33,7 @@ export function PreferencesMenuItems() {
       <DropdownMenuLabel aria-hidden="true">{messages.locale.label}</DropdownMenuLabel>
       <DropdownMenuRadioGroup
         aria-label={messages.locale.label}
-        value={locale}
+        value={chosenLocale}
         onValueChange={(next) => switchLocale(next as Locale)}
       >
         {LANGUAGES.map((l) => (

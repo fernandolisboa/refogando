@@ -53,7 +53,9 @@ export function GlobalErrorScreen({
   return (
     <Container as="main" className="flex flex-col items-start gap-5 py-24">
       <h1 className="font-display text-3xl font-semibold text-fg">{textos.error}</h1>
-      <Button type="button" onClick={retry}>
+      {/* Chunk que não carregou (o dos textos do idioma, por exemplo): o `lazy` guarda a falha, então só
+          recarregar tenta de novo. */}
+      <Button type="button" onClick={isChunkLoadError(error, error.message) ? () => window.location.reload() : retry}>
         {textos.retry}
       </Button>
     </Container>
