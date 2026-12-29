@@ -152,5 +152,12 @@ export function localizeHref(locale: Locale, href: string): string {
   return localePrefixedPath(locale, path) + suffix
 }
 
+/**
+ * Atributo com que uma página cuja URL muda de um idioma para o outro (o slug da receita, ADR-0020) declara o
+ * caminho, sem prefixo de idioma, que vale nos dois: `/recipes/<uuid>`. O seletor de idioma lê daqui; o
+ * servidor troca o uuid pelo slug do idioma de destino.
+ */
+export const LOCALE_NEUTRAL_PATH_ATTR = 'data-locale-neutral-path'
+
 /** Re-export por conveniência pro proxy e pra validação de params. */
 export { SUPPORTED_LOCALES, type Locale }

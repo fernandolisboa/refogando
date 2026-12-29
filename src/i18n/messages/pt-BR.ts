@@ -1323,6 +1323,7 @@ export const ptBR = {
     itensContagem: '{n} receitas',
     // Estados vazios.
     vazio: 'Você ainda não salvou nenhuma receita.',
+    vazioCta: 'Descobrir receitas',
     vazioColecao: 'Nenhuma receita nesta coleção ainda.',
     semColecoes: 'Você ainda não criou nenhuma coleção.',
     // Erros (nome inválido/duplicado/limite) + genéricos.

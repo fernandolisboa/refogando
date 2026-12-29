@@ -385,9 +385,17 @@ export function SavedRecipesView() {
       )}
 
       {/* Vazio: distingue "Todos" (nada salvo) de coleção vazia. */}
-      {isEmpty && (
-        <p className="text-muted">{selected === 'all' ? m.vazio : m.vazioColecao}</p>
-      )}
+      {isEmpty &&
+        (selected === 'all' ? (
+          <div className="flex flex-col items-start gap-4">
+            <p className="text-muted">{m.vazio}</p>
+            <Button asChild>
+              <Link href="/">{m.vazioCta}</Link>
+            </Button>
+          </div>
+        ) : (
+          <p className="text-muted">{m.vazioColecao}</p>
+        ))}
 
       {/* Região viva que PERSISTE: trocar de coleção volta a anunciar o carregamento. */}
       <p role="status" className="sr-only">

@@ -36,6 +36,24 @@ test('busca "cenoura", abre a Receita do seed pelo slug e recarrega', async ({ p
   await expect(page.getByText('3 cenouras', { exact: true })).toBeVisible()
 })
 
+test('trocar o idioma na Receita abre o slug do outro idioma, e o slug errado redireciona', async ({ page }) => {
+  await page.goto(RECIPE_PATH)
+  await waitForHydration(page)
+  const idioma = (label: string) => page.getByRole('contentinfo').getByRole('combobox', { name: label })
+
+  await idioma(t.locale.label).selectOption('en-US')
+  await expect(page).toHaveURL(recipePath(SEED_RECIPE.tituloEn, 'en-US'))
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(SEED_RECIPE.tituloEn) })).toBeVisible()
+
+  await idioma(enUS.locale.label).selectOption('pt-BR')
+  await expect(page).toHaveURL(RECIPE_PATH)
+  await expect(page.getByRole('heading', { level: 1, name: SEED_RECIPE.titulo })).toBeVisible()
+
+  // Endereço montado à mão (ou um link antigo) com o slug do outro idioma.
+  await page.goto(RECIPE_PATH.replace('/pt-BR/', '/en-US/'))
+  await expect(page).toHaveURL(recipePath(SEED_RECIPE.tituloEn, 'en-US'))
+})
+
 test('tema escuro do cookie persiste após a hidratação; alternar para o claro também persiste', async ({
   page,
   context,

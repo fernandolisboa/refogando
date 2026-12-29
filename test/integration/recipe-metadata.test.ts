@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { generateMetadata } from '@/app/[locale]/recipes/[id]/page'
 import { getDb } from '@/server/deps'
@@ -10,7 +10,7 @@ import { seedSessionHeaders } from '../helpers/users'
  * `generateMetadata` da rota de detalhe (#232/#233/#234) — a SUPERFÍCIE de fato shipada — contra
  * Postgres real. Os builders puros já são cobertos em `test/domain/recipe-seo.test.ts`; aqui
  * exercitamos a casca: `generateMetadata({ params })` REAL (importada da page), com DB semeado,
- * provando a junção carregamento-público + gate + builders SEM tocar `headers()`/`cookies()`.
+ * provando a junção carregamento-público + gate + builders; o caminho público não toca `headers()`/`cookies()`.
  *
  * Casos cobertos:
  *  (a) slug público ELEGÍVEL ⇒ robots index/follow + canonical absoluto do slug do locale;
@@ -21,6 +21,9 @@ import { seedSessionHeaders } from '../helpers/users'
  *
  * `generateMetadata` usa `getBaseUrlFromEnv()` (env-only); fixamos `APP_URL` p/ asserções estáveis.
  */
+
+// Fora do caminho público o metadata lê o cookie do request (título da aba do dono); aqui, visitante.
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 
 const BASE = 'https://refogando.example'
 const db = () => getDb()
@@ -45,7 +48,10 @@ function robotsOf(meta: Awaited<ReturnType<typeof generateMetadata>>) {
 
 /** Chama `generateMetadata` com o shape de params do Next 16 (`Promise<{locale, id}>`). */
 function metaFor(id: string, locale = 'pt-BR') {
-  return generateMetadata({ params: Promise.resolve({ locale, id }) })
+  return generateMetadata({
+    params: Promise.resolve({ locale, id }),
+    searchParams: Promise.resolve({}),
+  })
 }
 
 describe('generateMetadata — caminho público elegível (a)', () => {

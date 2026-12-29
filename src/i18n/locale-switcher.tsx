@@ -9,14 +9,14 @@
  * mutar `<html lang>`. Sem navegar, ficaríamos com `<html lang>` e a chrome em EN mas o path e o
  * corpo renderizado pelo servidor em PT (lang ≠ conteúdo — defeito de a11y/SEO; um leitor de tela
  * anunciaria conteúdo PT como EN). `setLocale` ainda roda (persiste o cookie, que decide o redirect
- * da RAIZ `/` no proxy); o `router.push` é o que faz lang/URL/corpo concordarem. A navegação
- * sibling-por-slug do detalhe é #231 — aqui trocamos só o PREFIXO de locale, preservando o resto
- * do path e a query (um link bare→canônico que o proxy resolveria de qualquer forma).
+ * da RAIZ `/` no proxy); o `router.push` é o que faz lang/URL/corpo concordarem. Trocamos o PREFIXO de
+ * locale, preservando o resto do path e a query. Onde o resto do path também muda com o idioma (o slug da
+ * receita), a página declara um caminho neutro (`LOCALE_NEUTRAL_PATH_ATTR`) e vamos por ele.
  */
 import { useRouter, usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import type { Locale } from '@/i18n/locale'
-import { splitLocalePrefix, localePrefixedPath } from '@/i18n/locale-path'
+import { splitLocalePrefix, localePrefixedPath, LOCALE_NEUTRAL_PATH_ATTR } from '@/i18n/locale-path'
 import { NativeSelect } from '@/components/ui/native-select'
 
 /** Cada idioma no próprio idioma, para quem não lê o atual. */
@@ -38,6 +38,11 @@ function switchReturnTo(search: string, next: Locale): string {
   return `?${params}`
 }
 
+/** O caminho neutro declarado pela página na tela, se ela tiver um. */
+function neutralPath(): string | null {
+  return document.querySelector(`[${LOCALE_NEUTRAL_PATH_ATTR}]`)?.getAttribute(LOCALE_NEUTRAL_PATH_ATTR) ?? null
+}
+
 /** A troca de idioma, compartilhada pelo seletor e pelo menu da conta (review geral N8). */
 export function useSwitchLocale() {
   const { chosenLocale, setLocale } = useLocale()
@@ -50,10 +55,12 @@ export function useSwitchLocale() {
     // Persiste o cookie + sincroniza a chrome (mesmos efeitos de antes). O cookie ainda importa:
     // decide o redirect da raiz `/` no proxy.
     setLocale(next)
-    // Troca SÓ o prefixo de locale do path corrente, preservando o resto (`rest`). `usePathname`
+    // Troca o prefixo de locale do path corrente, preservando o resto (`rest`). `usePathname`
     // já vem prefixado (`/pt-BR/...`); um path sem prefixo (não deveria ocorrer sob `[locale]`)
     // cai no `rest` inteiro, então prefixamos do zero — nunca duplica.
-    const { rest } = splitLocalePrefix(pathname || '/')
+    const { locale: current, rest: samePath } = splitLocalePrefix(pathname || '/')
+    // Voltando para o idioma da URL (navegação ainda pendente), o caminho atual já é o certo.
+    const rest = next === current ? samePath : (neutralPath() ?? samePath)
     // Query e hash vão junto: `?reauth=1&returnTo=…` e `?q=…` fazem parte da tela em que a pessoa está.
     router.push(localePrefixedPath(next, rest) + switchReturnTo(window.location.search, next) + window.location.hash)
   }
