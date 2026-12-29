@@ -20,6 +20,7 @@
 import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { Input } from '@/components/ui/input'
 import { ROLES, type Role } from '@/domain/user'
 import { type ProCaps } from '@/domain/pro-caps'
@@ -209,9 +210,9 @@ export function PlanConfigSection() {
             >
               {sys.error}
             </p>
-            <Button type="button" size="sm" onClick={() => void load()}>
+            <RetryButton type="button" size="sm" onClick={() => void load()}>
               {sys.retry}
-            </Button>
+            </RetryButton>
           </div>
         ) : (
           <>

@@ -19,6 +19,7 @@ import { localizeHref } from '@/i18n/locale-path'
 import { useSession } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { Input } from '@/components/ui/input'
 import { Avatar } from '@/components/profile/avatar'
 import { CloseAccountDialog, type CloseAccountOutcome } from '@/components/admin/close-account-dialog'
@@ -334,13 +335,15 @@ export function UsersSection() {
               onClick={() => setParams((s) => (s.preset === p ? s : { ...s, preset: p, page: 1 }))}
               className={cn(
                 'inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors',
-                on ? 'border-fg bg-fg text-bg' : 'border-border text-fg hover:border-brand-ink',
+                on
+                  ? 'border-transparent bg-primary text-primary-foreground shadow-sm'
+                  : 'border-border text-fg hover:border-brand-ink',
               )}
             >
               {m[PRESET_LABEL[p]]}
               {data && ' '}
               {data && (
-                <span className={cn('text-xs font-medium', on ? 'text-bg/75' : 'text-muted')}>
+                <span className={cn('text-xs font-medium', on ? 'text-primary-foreground' : 'text-muted')}>
                   {data.counts[p]}
                 </span>
               )}
@@ -392,9 +395,9 @@ export function UsersSection() {
         {failed ? (
           <div role="alert" className="flex flex-col items-start gap-3 px-4 py-8 text-sm">
             <p className="text-fg">{m.usuariosErroCarregar}</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => setReload((n) => n + 1)}>
+            <RetryButton type="button" variant="outline" size="sm" onClick={() => setReload((n) => n + 1)}>
               {m.usuariosTentarDeNovo}
-            </Button>
+            </RetryButton>
           </div>
         ) : loading && users.length === 0 ? (
           // A contagem acima já diz "Carregando…" numa região viva: aqui é só o desenho da lista.

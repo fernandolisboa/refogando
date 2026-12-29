@@ -247,6 +247,7 @@ export const ptBR = {
     // Selo "gerada por IA" (#132, ADR-0017) — sobre imagens ai_generated no card e no detalhe.
     // O protótipo do Claude Design usa o ✨ neste selo (RefoStage "Minhas criações"/Busca).
     imagemSeloIa: '✨ gerada por IA',
+    imagemSeloIaCurto: '✨ IA',
     // Selo "texto gerado por IA" (#597) no detalhe da Receita cujo texto veio da IA (`textAiGenerated`).
     textoSeloIa: '✨ texto gerado por IA',
     // #5 (ADR-0019 emenda): "Gerar com IA" REBAIXADO do CTA permanente para o ESTADO VAZIO (cartão de
@@ -712,10 +713,10 @@ export const ptBR = {
   // código de validação do handler), nunca a mensagem crua do servidor.
   criar: {
     titulo: 'Criar receita',
-    descricao: 'Monte um pedido por campos e a IA gera a receita.',
+    descricao: 'Escolha ingredientes, cozinha e restrições e a IA gera a receita.',
     descricaoPromptAberto: 'Descreva a receita que você quer e a IA gera para você.',
     modoLegenda: 'Modo de criação',
-    modoEstruturado: 'Estruturado',
+    modoEstruturado: 'Escolher ingredientes',
     modoPromptAberto: 'Descrever o prato',
     textareaLabel: 'Sua ideia de receita',
     textareaPlaceholder:
@@ -816,12 +817,12 @@ export const ptBR = {
     // Título do diálogo por passo (vira o SheetTitle / nome acessível do drawer).
     tituloPicker: 'Como você quer criar?',
     tituloPrompt: 'Descrever o prato',
-    tituloEstruturado: 'Formulário estruturado',
+    tituloEstruturado: 'Escolher ingredientes',
     tituloConversa: 'Conversa',
     // Método-picker (3 cards).
-    metodoEstruturadoTitulo: 'Formulário estruturado',
+    metodoEstruturadoTitulo: 'Escolher ingredientes',
     metodoEstruturadoDesc:
-      'Monte por campos — ingredientes, cozinha, restrições. A IA preenche o resto.',
+      'Diga os ingredientes, a cozinha e as restrições. A IA preenche o resto.',
     metodoPromptTitulo: 'Descrever o prato',
     metodoPromptDesc: 'Conte com as suas palavras o que quer comer. Sem idas e vindas.',
     metodoConversaTitulo: 'Conversa',
@@ -1987,7 +1988,7 @@ export const ptBR = {
     // Rótulos de VALOR de `origin` (6 valores de ORIGENS) — NÃO vazar token cru.
     origemCatalog: 'Catálogo',
     origemAiChat: 'Conversa com IA',
-    origemAiStructured: 'Briefing estruturado',
+    origemAiStructured: 'Escolha de ingredientes',
     origemAiFreeText: 'Descrição do prato',
     origemUserEdited: 'Editada por pessoa',
     origemWebImported: 'Importada da web',
@@ -2992,7 +2993,7 @@ export const ptBR = {
     ],
     criarTitulo: 'Criar uma receita com IA',
     criarItens: [
-      'Toque em “Criar” no topo da tela e escolha o jeito: Formulário estruturado (ingredientes, cozinha, restrições), Descrever o prato (conte de uma vez o que quer comer) ou Conversa (vá ajustando até ficar do seu jeito e peça a receita pronta).',
+      'Toque em “Criar” no topo da tela e escolha o jeito: Escolher ingredientes (e também cozinha e restrições), Descrever o prato (conte de uma vez o que quer comer) ou Conversa (vá ajustando até ficar do seu jeito e peça a receita pronta).',
       'Toda receita nasce privada. Quando quiser, publique para a comunidade.',
       'Nas suas receitas você pode editar, pedir uma nova versão à IA e adicionar uma foto (enviada por você ou gerada com IA).',
       'Gostou da receita de outra pessoa mas quer mudar algo? “Criar minha versão” faz uma cópia sua, sem mexer na original.',

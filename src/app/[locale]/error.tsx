@@ -9,7 +9,7 @@
 import { useEffect } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Container } from '@/components/container'
-import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { isChunkLoadError, reloadForAppUpdate } from '@/lib/app-update-reload'
 import { reportClientError } from '@/lib/client-error-report'
 
@@ -40,9 +40,9 @@ export default function GlobalError({
   return (
     <Container as="main" className="flex flex-col items-start gap-5 py-24">
       <h1 className="font-display text-3xl font-semibold text-fg">{messages.system.error}</h1>
-      <Button type="button" onClick={reset}>
+      <RetryButton type="button" onClick={reset}>
         {messages.system.retry}
-      </Button>
+      </RetryButton>
     </Container>
   )
 }

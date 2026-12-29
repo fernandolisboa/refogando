@@ -25,6 +25,7 @@ import { useUnsavedChanges } from '@/components/profile/unsaved-changes'
 import { LoadingSkeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { CheckboxChip } from '@/components/ui/checkbox-chip'
 import { RESTRICOES, type Restricao } from '@/domain/vocabulary'
 import {
@@ -166,9 +167,9 @@ export function RestricoesPerfilForm() {
           <p role="alert" className="text-sm font-medium text-fg">
             {m.erroCarregar}
           </p>
-          <Button type="button" variant="secondary" onClick={tentarDeNovo}>
+          <RetryButton type="button" variant="secondary" onClick={tentarDeNovo}>
             {messages.system.retry}
-          </Button>
+          </RetryButton>
         </div>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">

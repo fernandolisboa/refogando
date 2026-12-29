@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 const SEARCH_DEBOUNCE_MS = 300
@@ -182,9 +183,9 @@ export function RecipeOfWeekConfigSection() {
             <p role="alert" className="rounded-md border border-border bg-bg px-3 py-2 text-sm font-medium text-fg">
               {sys.error}
             </p>
-            <Button type="button" size="sm" onClick={() => void load()}>
+            <RetryButton type="button" size="sm" onClick={() => void load()}>
               {sys.retry}
-            </Button>
+            </RetryButton>
           </div>
         ) : (
           <>

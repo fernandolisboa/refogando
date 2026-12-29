@@ -106,14 +106,10 @@ export function CookCard({
           <Avatar src={cook.image} name={cook.name} alt="" size="md" />
           <span className="flex min-w-0 flex-col">
             <span className="line-clamp-1 font-display text-sm font-semibold">{cook.name}</span>
-            <span className="line-clamp-1 text-xs text-muted">
-              <span>@{cook.handle}</span>
-              {countLabel !== null && (
-                <>
-                  <span aria-hidden> · </span>
-                  <span>{countLabel}</span>
-                </>
-              )}
+            {/* A contagem nunca é cortada: sem espaço ao lado do @handle, desce para a linha de baixo. */}
+            <span className="flex flex-wrap gap-x-2 text-xs text-muted">
+              <span className="max-w-full truncate">@{cook.handle}</span>
+              {countLabel !== null && <span className="whitespace-nowrap">{countLabel}</span>}
             </span>
           </span>
         </Link>

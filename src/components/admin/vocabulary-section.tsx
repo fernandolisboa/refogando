@@ -16,6 +16,7 @@
 import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { VISUAL_NOTE_MAX } from '@/domain/image-scene'
@@ -260,9 +261,9 @@ export function VocabularySection() {
           <p role="alert" className="text-sm font-medium text-fg">
             {m.vocabErroCarregar}
           </p>
-          <Button type="button" size="sm" variant="ghost" onClick={() => void load()}>
+          <RetryButton type="button" size="sm" variant="ghost" onClick={() => void load()}>
             {m.vocabTentarNovamente}
-          </Button>
+          </RetryButton>
         </div>
       ) : (
         <ul aria-label={m.vocabTitulo} className="flex flex-col gap-2">

@@ -132,6 +132,7 @@ export default async function Home({
             imageSrcSet={recipeOfWeek.imageSrcSet}
             imageAiGenerated={recipeOfWeek.imageAiGenerated}
             aiLabel={m.imagemSeloIa}
+            aiShortLabel={m.imagemSeloIaCurto}
             textAiGenerated={recipeOfWeek.textAiGenerated}
             textAiLabel={m.textoSeloIa}
           />

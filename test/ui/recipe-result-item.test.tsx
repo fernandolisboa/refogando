@@ -19,7 +19,7 @@ import { RecipeResultItem, type BadgeLabels } from '@/components/recipe/recipe-r
 
 const badgeLabels: BadgeLabels = { catalogo: 'Catálogo', comunidade: 'Comunidade' }
 
-function renderItem(over: { imageUrl?: string; slug?: string; locale?: string } = {}) {
+function renderItem(over: Partial<React.ComponentProps<typeof RecipeResultItem>> = {}) {
   const { locale = 'pt-BR', ...rest } = over
   return render(
     <RecipeResultItem
@@ -36,19 +36,31 @@ function renderItem(over: { imageUrl?: string; slug?: string; locale?: string } 
 }
 
 describe('RecipeResultItem — thumbnail (#130)', () => {
-  it('com imageUrl: renderiza a thumbnail (alt = título) com lazy-loading', () => {
+  it('com imageUrl: renderiza a thumbnail com lazy-loading e alt vazio (o título já está ao lado)', () => {
     const url = 'https://abc.public.blob.vercel-storage.com/recipes/x.webp'
     renderItem({ imageUrl: url })
-    const img = screen.getByRole('img') as HTMLImageElement
+    const img = document.querySelector('img') as HTMLImageElement
     expect(img.src).toBe(url)
-    expect(img).toHaveAttribute('alt', 'Bolo de cenoura')
+    expect(img).toHaveAttribute('alt', '')
     // #462: thumb de feed infinito baixa só ao aproximar da viewport.
     expect(img).toHaveAttribute('loading', 'lazy')
   })
 
   it('sem imageUrl: estado limpo (nenhuma <img>)', () => {
     renderItem()
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(document.querySelector('img')).toBeNull()
+  })
+
+  it('na lista o selo da miniatura é o curto, com o rótulo inteiro para o leitor de tela', () => {
+    renderItem({ imageUrl: 'https://x/y.webp', imageAiGenerated: true, aiLabel: '✨ gerada por IA', aiShortLabel: '✨ IA' })
+    expect(screen.getByText('✨ IA')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByText('✨ gerada por IA')).toHaveClass('sr-only')
+  })
+
+  it('na grade (foto grande) o selo é o inteiro, à vista', () => {
+    renderItem({ imageUrl: 'https://x/y.webp', imageAiGenerated: true, aiLabel: '✨ gerada por IA', aiShortLabel: '✨ IA', layout: 'grid' })
+    expect(screen.getByText('✨ gerada por IA')).not.toHaveClass('sr-only')
+    expect(screen.queryByText('✨ IA')).not.toBeInTheDocument()
   })
 
   it('#132 imageAiGenerated + aiLabel ⇒ mostra o selo "gerada por IA"', () => {

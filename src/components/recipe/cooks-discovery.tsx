@@ -32,7 +32,7 @@ import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
 import { useCozinhaVocab } from '@/components/i18n/cozinha-vocab-provider'
 import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { cn } from '@/lib/utils'
 import { useReturnBox } from '@/lib/use-return-box'
 import { FacetFieldset, type FacetOption } from './facet-fieldset'
@@ -322,7 +322,7 @@ export function CooksDiscovery({
               <p role="alert" className="text-fg">
                 {messages.system.error}
               </p>
-              <Button
+              <RetryButton
                 type="button"
                 variant="secondary"
                 onClick={() => {
@@ -331,7 +331,7 @@ export function CooksDiscovery({
                 }}
               >
                 {messages.system.retry}
-              </Button>
+              </RetryButton>
             </div>
           ) : showEmpty ? (
             <p className="text-muted">{mode === 'search' ? m.vazioBusca : m.vazioLista}</p>
@@ -358,7 +358,7 @@ export function CooksDiscovery({
               <p role="alert" className="text-fg">
                 {messages.system.error}
               </p>
-              <Button
+              <RetryButton
                 type="button"
                 variant="secondary"
                 onClick={() => {
@@ -367,7 +367,7 @@ export function CooksDiscovery({
                 }}
               >
                 {messages.system.retry}
-              </Button>
+              </RetryButton>
             </div>
           )}
           {(loading || loadingMore) && (

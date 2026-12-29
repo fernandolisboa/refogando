@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
-import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { LoadingSkeleton } from '@/components/ui/skeleton'
@@ -101,7 +101,7 @@ export function DerivativeCreditSection() {
           <p role="alert" className="text-sm font-medium text-fg">
             {m.perfilErroCarregar}
           </p>
-          <Button
+          <RetryButton
             type="button"
             variant="secondary"
             onClick={() => {
@@ -110,7 +110,7 @@ export function DerivativeCreditSection() {
             }}
           >
             {messages.system.retry}
-          </Button>
+          </RetryButton>
         </div>
       ) : (
         <div className="flex items-start gap-2">

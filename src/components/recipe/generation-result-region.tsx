@@ -15,6 +15,7 @@
  */
 import Link from '@/components/locale-link'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import type { Messages } from '@/i18n/messages'
 import type { RecipeView } from '@/domain/recipe-read'
 import { RecipeDetailView } from './recipe-detail-view'
@@ -63,9 +64,9 @@ export function GenerationResultRegion({
         <p className="text-fg">{m.resultadoImpossivel}</p>
         {result.advisory && <p className="max-w-[60ch] text-muted">{result.advisory}</p>}
         <div>
-          <Button type="button" variant="secondary" onClick={onTentarNovamente}>
+          <RetryButton type="button" variant="secondary" onClick={onTentarNovamente}>
             {m.tentarNovamente}
-          </Button>
+          </RetryButton>
         </div>
       </>
     )

@@ -218,6 +218,7 @@ export const enUS: Messages = {
     // "AI-generated" seal (#132, ADR-0017) — over ai_generated images on cards and detail.
     // The Claude Design prototype uses ✨ on this seal (RefoStage "Minhas criações"/Search).
     imagemSeloIa: '✨ AI-generated',
+    imagemSeloIaCurto: '✨ AI',
     // "AI-generated text" seal (#597) on the detail of a Recipe whose text came from AI (`textAiGenerated`).
     textoSeloIa: '✨ AI-generated text',
     // #5 (ADR-0019 amendment): "Generate with AI" DEMOTED from a permanent CTA to the EMPTY STATE (an
@@ -640,10 +641,10 @@ export const enUS: Messages = {
   // Tela CRIAR estruturada (#58), mesma substância traduzida (ADR-0001, não byte-idêntica).
   criar: {
     titulo: 'Create a recipe',
-    descricao: 'Build a request by fields and the AI generates the recipe.',
+    descricao: 'Choose ingredients, cuisine and restrictions and the AI generates the recipe.',
     descricaoPromptAberto: 'Describe the recipe you want and the AI generates it for you.',
     modoLegenda: 'Creation mode',
-    modoEstruturado: 'Structured',
+    modoEstruturado: 'Choose ingredients',
     modoPromptAberto: 'Describe the dish',
     textareaLabel: 'Your recipe idea',
     textareaPlaceholder:
@@ -741,12 +742,12 @@ export const enUS: Messages = {
     // Per-step dialog title (becomes the SheetTitle / drawer accessible name).
     tituloPicker: 'How do you want to create?',
     tituloPrompt: 'Describe the dish',
-    tituloEstruturado: 'Structured form',
+    tituloEstruturado: 'Choose ingredients',
     tituloConversa: 'Chat',
     // Method picker (3 cards).
-    metodoEstruturadoTitulo: 'Structured form',
+    metodoEstruturadoTitulo: 'Choose ingredients',
     metodoEstruturadoDesc:
-      'Build it by fields — ingredients, cuisine, restrictions. The AI fills in the rest.',
+      'Give the ingredients, cuisine and restrictions. The AI fills in the rest.',
     metodoPromptTitulo: 'Describe the dish',
     metodoPromptDesc: 'Say what you want to eat, in your own words. No back and forth.',
     metodoConversaTitulo: 'Chat',
@@ -1858,7 +1859,7 @@ export const enUS: Messages = {
     statusPendente: 'Pending',
     origemCatalog: 'Catalog',
     origemAiChat: 'AI chat',
-    origemAiStructured: 'Structured briefing',
+    origemAiStructured: 'Ingredient choice',
     origemAiFreeText: 'Dish description',
     origemUserEdited: 'Edited by a person',
     origemWebImported: 'Imported from the web',
@@ -2830,7 +2831,7 @@ export const enUS: Messages = {
     ],
     criarTitulo: 'Creating a recipe with AI',
     criarItens: [
-      'Tap “Create” at the top of the screen and pick a way: Structured form (ingredients, cuisine, restrictions), Describe the dish (say what you want to eat in one go) or Chat (refine it until it’s just right, then ask for the recipe).',
+      'Tap “Create” at the top of the screen and pick a way: Choose ingredients (plus cuisine and restrictions), Describe the dish (say what you want to eat in one go) or Chat (refine it until it’s just right, then ask for the recipe).',
       'Every recipe starts out private. Publish it to the community whenever you want.',
       'On your recipes you can edit, ask AI for a new version and add a photo (your own or generated with AI).',
       'Like someone else’s recipe but want to change something? “Create my version” makes a copy of your own without touching the original.',
