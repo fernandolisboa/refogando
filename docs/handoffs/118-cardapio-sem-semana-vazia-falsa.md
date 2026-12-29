@@ -12,10 +12,12 @@ Achado R19: o Cardápio dizia "Nada planejado" nos sete dias enquanto a semana c
 troca de semana. Também dizia isso quando a carga falhava.
 
 - `meal-plan-week-view.tsx` guarda de que semana são as refeições em memória (`loadedWeek`). "Nada planejado", o
-  resumo e "Sua semana está livre" só aparecem quando ela é a semana da URL.
+  resumo e "Sua semana está livre" só aparecem quando ela é a da URL e a última carga deu certo (`known`).
 - Enquanto carrega, cada dia mantém nome, data e "Adicionar", com um esqueleto da altura da linha "Nada
-  planejado". A região viva da tela anuncia "Carregando…".
-- Se a carga falha, aparece só o erro com "Tentar de novo".
+  planejado". A região viva da tela anuncia "Carregando…". "Tentar de novo" passa pelo mesmo caminho.
+- Se a carga falha, aparece o erro e nada é dito dos dias sem refeições. Refeições que já estavam na tela ficam.
+- Salto de layout: o resumo tem lugar reservado na linha dos botões, e "Sua semana está livre" desceu para depois
+  da grade.
 
 ## 2. Landmines
 
@@ -23,3 +25,4 @@ troca de semana. Também dizia isso quando a carga falhava.
   semana anterior, com `status` ainda `idle`.
 - Recarregar depois de uma ação não passa pelo esqueleto (`load()` não zera `loadedWeek`). Mantenha assim.
 - "Adicionar" fica ativo durante a carga: planejar recarrega a semana e aborta a carga anterior.
+- A semana também muda sem `goToWeek` (aba "Cardápio", voltar): o que precisa ser limpo na troca vai no effect.

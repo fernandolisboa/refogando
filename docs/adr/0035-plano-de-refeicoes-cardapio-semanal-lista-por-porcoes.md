@@ -43,4 +43,5 @@ O dono pediu (2026-09-28) "a próxima feature grande, que mude alguma coisa no a
 
 ## Adendo (2026-12-29, review geral parte 13)
 
-- **Dia vazio é uma afirmação, não o estado inicial.** "Nada planejado" só aparece depois que a semana da URL chegou. Até lá cada dia mostra um esqueleto (com nome, data e "Adicionar" no lugar), e uma carga que falhou mostra só o erro. Recarregar depois de uma ação mantém a semana na tela, sem esqueleto.
+- **Dia vazio é uma afirmação, não o estado inicial.** "Nada planejado" só aparece depois que a semana da URL chegou. Até lá cada dia mostra um esqueleto, com nome, data e "Adicionar" no lugar. Se a última carga falhou, a tela mostra o erro e não diz nada dos dias sem refeições; as refeições que já estavam na tela ficam. Recarregar depois de uma ação não passa pelo esqueleto.
+- **Sem salto quando a semana chega.** O resumo ("N refeições planejadas") tem lugar reservado na linha dos botões, e "Sua semana está livre" fica depois da grade: em cima, empurrava os dias.

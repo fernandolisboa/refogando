@@ -482,12 +482,79 @@ describe('MealPlanWeekView — carregando a semana (review geral R19)', () => {
     expect(screen.getAllByText(M.vazioDia)).toHaveLength(7)
   })
 
-  it('falha ao carregar: mostra o erro, sem dizer que os dias estão vazios', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('rede')))
+  it('vai e volta antes de a outra semana chegar: a primeira também recarrega, sem parecer vazia', async () => {
+    let release = () => {}
+    let gated = false
+    mockFetch({
+      entries: [entry()],
+      loadGate: () => (gated ? new Promise((res) => (release = res)) : Promise.resolve()),
+    })
+    const { rerender } = render(view())
+    await waitLoaded(1)
+
+    gated = true
+    nav.search = 'semana=2026-10-05'
+    rerender(view())
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    nav.search = ''
+    rerender(view())
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+
+    release()
+    await waitLoaded(1)
+  })
+
+  it('falha ao carregar: só o erro, sem dizer que os dias estão vazios; "Tentar de novo" volta ao esqueleto', async () => {
+    let release = () => {}
+    let fail = true
+    mockFetch({
+      entries: [entry()],
+      loadGate: () => (fail ? Promise.reject(new Error('rede')) : new Promise((res) => (release = res))),
+    })
     render(view())
     expect(await screen.findByText(M.erroCarregar)).toBeInTheDocument()
     expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
     expect(screen.queryByText(ptBR.system.loading)).not.toBeInTheDocument()
+
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(screen.queryByText(M.erroCarregar)).not.toBeInTheDocument()
+    expect(screen.getByText(ptBR.system.loading)).toBeInTheDocument()
+    release()
+    await waitLoaded(1)
+  })
+
+  it('a recarga depois de uma ação falha: a refeição na tela fica, e nenhum dia é dado como vazio', async () => {
+    let fail = false
+    mockFetch({
+      entries: [entry()],
+      copy: { status: 200, body: { ok: true, addedCount: 2, skippedCount: 0 } },
+      loadGate: () => (fail ? Promise.reject(new Error('rede')) : Promise.resolve()),
+    })
+    render(view())
+    await waitLoaded(1)
+    fail = true
+    await userEvent.click(screen.getByRole('button', { name: M.copiarSemana }))
+    expect(await screen.findByText(M.erroCarregar)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Feijoada' })).toBeInTheDocument()
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+  })
+
+  it('trocar de semana pela URL (aba, voltar) não relê o aviso da refeição tirada', async () => {
+    mockFetch({ entries: [entry()] })
+    const { rerender } = render(view())
+    await waitLoaded(1)
+    await userEvent.click(screen.getByRole('button', { name: M.remover.replace('{nome}', 'Feijoada') }))
+    const live = screen
+      .getAllByRole('status')
+      .find((el) => el.classList.contains('sr-only') && el.textContent?.includes('Feijoada'))
+    expect(live).toBeDefined()
+
+    nav.search = 'semana=2026-10-05'
+    rerender(view())
+    await waitLoaded(1)
+    expect(live).toBeEmptyDOMElement()
   })
 })
 
