@@ -76,6 +76,8 @@ type Call = { url: URL; method: string; body: unknown }
 
 function mockFetch(opts: {
   entries?: MealPlanEntry[] | (() => MealPlanEntry[])
+  /** Segura cada GET da semana até a promessa resolver (pra observar o carregamento). */
+  loadGate?: () => Promise<void>
   patch?: FetchResult
   /** Segura cada PATCH até a promessa resolver (pra observar requisições em voo). */
   patchGate?: () => Promise<void>
@@ -97,6 +99,7 @@ function mockFetch(opts: {
     calls.push({ url, method, body: init?.body != null ? JSON.parse(String(init.body)) : undefined })
     let r: FetchResult = { status: 404, body: {} }
     if (url.pathname === '/api/me/meal-plan' && method === 'GET') {
+      if (opts.loadGate) await opts.loadGate()
       const entries = typeof opts.entries === 'function' ? opts.entries() : (opts.entries ?? [])
       r = { status: 200, body: { entries } }
     } else if (url.pathname.endsWith('/cooked') && method === 'POST') {
@@ -425,6 +428,66 @@ describe('MealPlanWeekView (ADR-0035)', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(M.escolherReceita)).toBeInTheDocument()
     expect(within(dialog).getByRole('combobox', { name: M.dia })).toHaveValue('2026-10-01')
+  })
+})
+
+describe('MealPlanWeekView — carregando a semana (review geral R19)', () => {
+  const view = () => (
+    <LocaleProvider initialLocale="pt-BR">
+      <MealPlanWeekView />
+    </LocaleProvider>
+  )
+
+  it('na abertura: anuncia o carregamento e não diz "Nada planejado" antes de a semana chegar', async () => {
+    let release = () => {}
+    mockFetch({ entries: [entry()], loadGate: () => new Promise((res) => (release = res)) })
+    render(view())
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+    expect(screen.queryByText(M.vazioSemana)).not.toBeInTheDocument()
+    expect(screen.getByText(ptBR.system.loading)).toHaveAttribute('role', 'status')
+    expect(dayCard(TODAY).closest('ol')).toHaveAttribute('aria-busy', 'true')
+
+    release()
+    await waitLoaded(1)
+    expect(screen.getAllByText(M.vazioDia)).toHaveLength(6)
+    expect(screen.queryByText(ptBR.system.loading)).not.toBeInTheDocument()
+    expect(dayCard(TODAY).closest('ol')).toHaveAttribute('aria-busy', 'false')
+  })
+
+  it('na troca de semana: já na 1ª renderização a semana nova não aparece vazia', async () => {
+    let release = () => {}
+    let gated = false
+    mockFetch({
+      entries: () => (gated ? [] : [entry()]),
+      loadGate: () => (gated ? new Promise((res) => (release = res)) : Promise.resolve()),
+    })
+    const { rerender } = render(view())
+    await waitLoaded(1)
+
+    gated = true
+    nav.search = 'semana=2026-10-05'
+    rerender(view())
+    // Antes de o effect limpar a semana anterior.
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+    expect(screen.queryByText(M.resumoSemanaSingular)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: M.gerarLista })).toBeDisabled()
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+
+    release()
+    await screen.findByText(M.vazioSemana)
+    expect(screen.getAllByText(M.vazioDia)).toHaveLength(7)
+  })
+
+  it('falha ao carregar: mostra o erro, sem dizer que os dias estão vazios', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('rede')))
+    render(view())
+    expect(await screen.findByText(M.erroCarregar)).toBeInTheDocument()
+    expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+    expect(screen.queryByText(ptBR.system.loading)).not.toBeInTheDocument()
   })
 })
 

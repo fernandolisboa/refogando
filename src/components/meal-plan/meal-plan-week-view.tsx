@@ -25,6 +25,9 @@
  * "Hoje" e "esta semana" são do FUSO DO NAVEGADOR (`localTodayIso`, ADR-0035 dec.2) — o servidor
  * nunca deriva o dia. A semana visível vive na URL (`?semana=YYYY-MM-DD`, segunda-feira) pra
  * recarregar/voltar cair na mesma semana.
+ *
+ * "Nada planejado" só aparece com a semana na mão: enquanto ela carrega, cada dia mostra um esqueleto; se a
+ * carga falha, nada é dito do dia.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from '@/components/locale-link'
@@ -145,6 +148,9 @@ export function MealPlanWeekView() {
   const weekEnd = days[6]
 
   const [entries, setEntries] = useState<MealPlanEntry[]>([])
+  // De que semana são as `entries` (`null`: de nenhuma ainda). Comparada com a da URL na renderização, porque
+  // trocar de semana pinta uma vez antes de o effect limpar a anterior.
+  const [loadedWeek, setLoadedWeek] = useState<string | null>(null)
   const [status, setStatus] = useState<Status>('loading')
   const [actionError, setActionError] = useState<string | null>(null)
   const [pickerDay, setPickerDay] = useState<string | null>(null)
@@ -201,6 +207,7 @@ export function MealPlanWeekView() {
       // A refeição voltou por outro caminho (seletor, cópia, sugestão): o aviso dela caducou de vez, senão o
       // "Desfazer" antigo sobrescreveria as porções novas. O id poupa o aviso de um DELETE ainda em voo.
       setRemoved((prev) => prev.filter((r) => !body.entries.some((e) => e.id !== r.entry.id && sameMeal(r.entry, e))))
+      setLoadedWeek(weekStart)
       setStatus('idle')
       return body.entries
     } catch (e) {
@@ -225,6 +232,7 @@ export function MealPlanWeekView() {
     // semana limpa a anterior (o resumo e o "gerar lista" não contam a semana errada enquanto carrega).
     const t = setTimeout(() => {
       setEntries([])
+      setLoadedWeek(null)
       setRemoved([])
       setStatus('loading')
       void load()
@@ -464,7 +472,10 @@ export function MealPlanWeekView() {
   const rangeLabel = `${formatDayMonth(weekStart, locale)} – ${formatDayMonth(weekEnd, locale)}`
   // Uma recarga que leu antes do DELETE terminar não traz a refeição tirada de volta pra tela.
   const removedIds = new Set(removed.map((r) => r.entry.id))
-  const visible = entries.filter((e) => !removedIds.has(e.id))
+  const loaded = loadedWeek === weekStart
+  const visible = loaded ? entries.filter((e) => !removedIds.has(e.id)) : []
+  // Sem a semana na mão e sem erro: ainda vem.
+  const loading = !loaded && status !== 'error'
   const planned = visible.length
   // Anotações não têm ingredientes: sem nenhuma Receita na semana, não há lista a gerar.
   const plannedRecipes = visible.filter((e) => e.note == null).length
@@ -504,7 +515,7 @@ export function MealPlanWeekView() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {status === 'idle' && (
+          {loaded && status === 'idle' && (
             <span className="text-sm text-muted">
               {planned === 1 ? m.resumoSemanaSingular : m.resumoSemana.replace('{n}', String(planned))}
             </span>
@@ -513,7 +524,7 @@ export function MealPlanWeekView() {
             type="button"
             variant="outline"
             title={isCurrentWeek ? m.copiarSemanaDicaHoje : m.copiarSemanaDica}
-            disabled={copying || status !== 'idle' || addDays(weekStart, -7) < MEAL_PLAN_MIN_DATE}
+            disabled={copying || !loaded || status !== 'idle' || addDays(weekStart, -7) < MEAL_PLAN_MIN_DATE}
             onClick={() => void handleCopyPreviousWeek()}
           >
             <CopyPlus aria-hidden />
@@ -580,7 +591,7 @@ export function MealPlanWeekView() {
 
       {/* Sempre no DOM: inserida junto com o texto, o leitor de tela a ignoraria. */}
       <p role="status" className="sr-only">
-        {announcement}
+        {loading ? messages.system.loading : announcement}
       </p>
 
       {status === 'error' && (
@@ -592,10 +603,10 @@ export function MealPlanWeekView() {
         </div>
       )}
 
-      {status === 'idle' && planned === 0 && <p className="text-muted">{m.vazioSemana}</p>}
+      {loaded && status === 'idle' && planned === 0 && <p className="text-muted">{m.vazioSemana}</p>}
 
       <ol
-        aria-busy={status === 'loading'}
+        aria-busy={loading}
         className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
       >
         {days.map((day) => (
@@ -603,6 +614,8 @@ export function MealPlanWeekView() {
             key={day}
             day={day}
             isToday={day === today}
+            loaded={loaded}
+            loading={loading}
             entries={[...visible, ...removed.map((r) => r.entry)]
               .filter((e) => e.day === day)
               .sort(compareOnScreen)}
@@ -656,6 +669,8 @@ export function copyResultMessage(added: number, skipped: number, m: M): string 
 function DayCard({
   day,
   isToday,
+  loaded,
+  loading,
   entries,
   removed,
   openId,
@@ -671,6 +686,9 @@ function DayCard({
 }: {
   day: string
   isToday: boolean
+  /** A semana já chegou: só então um dia sem refeições está mesmo vazio. */
+  loaded: boolean
+  loading: boolean
   /** As do dia, na ordem da tela, incluindo as tiradas que ainda mostram o aviso. */
   entries: MealPlanEntry[]
   removed: Removed[]
@@ -711,8 +729,11 @@ function DayCard({
         )}
       </div>
 
-      {bySlot.length === 0 ? (
-        <p className="text-sm text-muted">{m.vazioDia}</p>
+      {loading ? (
+        // Da altura da linha "Nada planejado": o dia que vem vazio não muda de tamanho.
+        <div aria-hidden className="h-5 w-2/5 animate-pulse rounded bg-border" />
+      ) : bySlot.length === 0 ? (
+        loaded && <p className="text-sm text-muted">{m.vazioDia}</p>
       ) : (
         <div className="flex flex-col gap-2 md:gap-3">
           {bySlot.map((g) => (
