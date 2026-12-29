@@ -26,6 +26,8 @@ o cache do roteador (RSC) não as traz de volta.
    - salvar as restrições do perfil: `home:`;
    - seguir ou deixar de seguir: `seguindo:`;
    - editar, publicar, apagar ou criar uma cópia pelo formulário de edição (dono ou curador): todas.
+   - salvar o perfil (nome e @ aparecem nos cards), trocar, escolher ou tirar a capa (dono ou curador), retirada
+     pela moderação (denúncia ou fila de fotos) e eliminação de uma conta pelo admin: todas.
 
    Mutação nova que mude o conteúdo dessas listas chama a mesma função.
 5. **A volta respeita a ADR-0041.** Uma seleção de restrições que a pessoa não tocou é relida na volta, então um

@@ -109,6 +109,8 @@ export function ProfileForm() {
   const [status, setStatus] = useState<Status>('loading')
   // O que o servidor tem (lido ou salvo por último); `null` até a carga dar certo.
   const [saved, setSaved] = useState<string | null>(null)
+  // Incrementar re-dispara a carga ("Tentar de novo").
+  const [attempt, setAttempt] = useState(0)
   const router = useRouter()
   useUnsavedChanges(authed && saved !== null && saved !== fingerprint(name, bio, handle, links, nivelPadrao))
 
@@ -145,7 +147,7 @@ export function ProfileForm() {
       }
     })()
     return () => controller.abort()
-  }, [authed, show])
+  }, [authed, show, attempt])
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -229,6 +231,21 @@ export function ProfileForm() {
   }
 
   if (status === 'loading') return <LoadingSkeleton label={messages.system.loading} />
+  // Sem a leitura, o formulário sairia vazio, e salvar apagaria a bio e os links guardados.
+  if (status === 'error' && saved === null) {
+    return (
+      <LoadError
+        message={messages.system.error}
+        onRetry={() => {
+          setStatus('loading')
+          setAttempt((n) => n + 1)
+        }}
+      />
+    )
+  }
+
+  // Só leitura enquanto salva: a resposta substitui os campos, e o digitado no meio sumiria.
+  const locked = status === 'saving'
 
   return (
     <form onSubmit={onSubmit} className="flex max-w-xl flex-col gap-6">
@@ -241,6 +258,7 @@ export function ProfileForm() {
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
+          readOnly={locked}
           required
         />
       </div>
@@ -258,6 +276,7 @@ export function ProfileForm() {
             setHandleError(null) // limpa o erro ao editar (feedback some quando o usuário corrige)
           }}
           required
+          readOnly={locked}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
@@ -300,6 +319,7 @@ export function ProfileForm() {
           id="profile-bio"
           value={bio}
           onChange={(e) => setBio(e.target.value)}
+          readOnly={locked}
           maxLength={BIO_MAX_LEN}
           rows={4}
           placeholder={m.bioPlaceholder}
@@ -371,6 +391,7 @@ export function ProfileForm() {
                       inputMode="url"
                       value={link.url}
                       onChange={(e) => setLinkUrl(i, e.target.value)}
+                      readOnly={locked}
                       placeholder={m.linkUrlPlaceholder}
                       autoCapitalize="none"
                       autoCorrect="off"

@@ -47,6 +47,8 @@ vi.mock('@/lib/auth-client', () => ({
   signOut: (...args: unknown[]) => signOut(...args),
 }))
 
+import { stubReload } from './reload-stub'
+import { holdLeaving } from '@/lib/leave-guard'
 import { LocaleProvider } from '@/i18n/provider'
 import { AuthSlot } from '@/components/auth-slot'
 import { TAB_RETURN_COALESCE_MS } from '@/components/use-tab-return'
@@ -399,5 +401,44 @@ describe('AuthSlot — estado de sessão na chrome (#55) + menu da conta (#267)'
     expect(screen.getByRole('menuitem', { name: enUS.nav.editarPerfil })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: enUS.nav.painel })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: enUS.nav.signOut })).toBeInTheDocument()
+  })
+})
+
+describe('AuthSlot — Sair', () => {
+  async function clickSignOut() {
+    const user = userEvent.setup()
+    mockSession = authed()
+    renderSlot('pt-BR')
+    await openMenu(user, 'Ana')
+    await user.click(screen.getByRole('menuitem', { name: ptBR.nav.signOut }))
+  }
+
+  it('confirmado pelo servidor: recarrega na hora, sem esperar o get-session', async () => {
+    const { reload, restore } = stubReload()
+    signOut.mockClear()
+    signOut.mockResolvedValueOnce({ data: { success: true }, error: null })
+    await clickSignOut()
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    restore()
+  })
+
+  it('o pedido falhou: fica na tela', async () => {
+    const { reload, restore } = stubReload()
+    signOut.mockClear()
+    signOut.mockResolvedValueOnce({ data: null, error: { status: 0 } })
+    await clickSignOut()
+    await waitFor(() => expect(mockSession.refetch).toHaveBeenCalled())
+    expect(reload).not.toHaveBeenCalled()
+    restore()
+  })
+
+  it('com texto não salvo na tela, pergunta antes de sair (ADR-0067)', async () => {
+    signOut.mockClear()
+    const ask = vi.fn()
+    const release = holdLeaving({ ask, go: vi.fn() })
+    await clickSignOut()
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(signOut).not.toHaveBeenCalled()
+    release()
   })
 })

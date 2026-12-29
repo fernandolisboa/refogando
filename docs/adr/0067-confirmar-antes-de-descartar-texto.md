@@ -54,11 +54,13 @@ então o `beforeunload` não vê um clique num link, e o texto sumia calado.
 3. **Mudança é diferença em relação ao que o servidor tem** (lido ou salvo por último), inclusive seletor e
    restrições marcadas: nada disso vai sozinho para o servidor. Linha de link vazia não conta.
 4. **Salvar em voo não bloqueia** a saída (diferente da decisão 4): uma rede pendurada prenderia a pessoa na tela.
-5. **Quem navega por código** a partir de uma tela com texto passa por `leaveThen`. Saídas que não podem ser
-   recusadas (sessão perdida, conta excluída) usam `forceReload`/`allowUnload`.
+5. **Quem navega por código** a partir de uma tela com texto passa por `leaveThen`, e o "Sair" também. Saídas que
+   não podem ser recusadas (sessão perdida, conta excluída) usam `forceReload`/`allowUnload`.
 
-Limite: um `router.push` novo que não passe por `leaveThen` não pergunta (hoje, no perfil, só a importação feita
-dentro da gaveta "Criar" aberta por cima).
+Limites: um `router.push` novo que não passe por `leaveThen` não pergunta. Com texto no perfil **e** na gaveta
+"Criar", um link clicado dentro da gaveta faz as duas perguntas em sequência, e a gaveta já fechou quando vem a
+segunda.
 
 Junto, a queda de rede deixou de desmontar o formulário: o `useSession` do app esconde o erro de revalidação
-enquanto há sessão em mãos (só o 401 desloga).
+enquanto há sessão em mãos (só o 401 desloga). Por isso a saída confirmada pelo servidor recarrega a aba na hora
+e avisa as outras (`announceSignOut`), sem esperar o `get-session` seguinte, que pode falhar.

@@ -170,7 +170,7 @@ describe('RecipeImageManager — foto + galeria + preview (#130/#222)', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
     expect(calls.find((c) => c.method === 'DELETE')!.url).toBe(`/api/recipes/${RID}/image`)
     await waitFor(() => expect(refresh).toHaveBeenCalled())
-      expect(forgetReturnBoxes).toHaveBeenCalled()
+    expect(forgetReturnBoxes).toHaveBeenCalled()
   })
 
   it('falha do servidor no upload: erro inline e NÃO chama refresh', async () => {
@@ -182,7 +182,7 @@ describe('RecipeImageManager — foto + galeria + preview (#130/#222)', () => {
 
     expect(await screen.findByText(M.imagemErro)).toBeInTheDocument()
     expect(refresh).not.toHaveBeenCalled()
-      expect(forgetReturnBoxes).not.toHaveBeenCalled()
+    expect(forgetReturnBoxes).not.toHaveBeenCalled()
   })
 
   it('resize acima do cap (2 MB): mostra imagemGrande e NÃO chama a rede', async () => {

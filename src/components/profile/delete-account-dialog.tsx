@@ -51,7 +51,7 @@ import { tourStorageKey } from '@/domain/onboarding-tour'
 import { avisoLegalStorageKey } from '@/domain/legal-notice'
 import { isFreshSession } from '@/domain/fresh-session'
 import { forgetTabs } from '@/components/nav/last-tab-store'
-import { holdSessionLossReload } from '@/components/session-loss-guard'
+import { announceSignOut, holdSessionLossReload } from '@/components/session-loss-guard'
 import { sectionLabel } from '@/components/nav/nav-labels'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -185,6 +185,7 @@ export function DeleteAccountDialog({
       }
     }
     await signOutWithTimeout()
+    announceSignOut()
     allowUnload() // a conta já não existe: texto não salvo no perfil não segura a saída
     window.location.assign(`/${locale}`)
   }
@@ -195,6 +196,7 @@ export function DeleteAccountDialog({
     markAccountNotice('sessao')
     forgetTabs()
     await signOutWithTimeout()
+    announceSignOut()
     forceReload()
   }
 

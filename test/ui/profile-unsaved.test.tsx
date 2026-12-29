@@ -162,3 +162,27 @@ describe('perfil com texto não salvo', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/en-US/me/profile'))
   })
 })
+
+describe('perfil que não carregou', () => {
+  it('não mostra um formulário vazio (salvar apagaria a bio); oferece tentar de novo', async () => {
+    let fail = true
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const ok = !fail
+        return { ok, status: ok ? 200 : 500, json: async () => me } as Response
+      }),
+    )
+    render(
+      <LocaleProvider initialLocale="pt-BR">
+        <ProfileForm />
+      </LocaleProvider>,
+    )
+    const retry = await screen.findByRole('button', { name: ptBR.system.retry })
+    expect(screen.queryByLabelText(P.nome)).toBeNull()
+
+    fail = false
+    await userEvent.click(retry)
+    expect(await screen.findByLabelText(P.nome)).toHaveValue('Ana')
+  })
+})

@@ -260,7 +260,7 @@ export function AiConfigSection() {
       {/* Região persistente com aria-live/aria-busy (mesmo recorte de config-section). */}
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-4">
         {loading ? (
-          <LoadingSkeleton label={sys.loading} />
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

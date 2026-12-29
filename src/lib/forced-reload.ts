@@ -6,7 +6,7 @@
 let forced = false
 
 export function forceReload(): void {
-  forced = true
+  allowUnload()
   window.location.reload()
 }
 

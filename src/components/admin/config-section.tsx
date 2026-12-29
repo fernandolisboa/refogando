@@ -112,7 +112,7 @@ export function ConfigSection() {
           (`role=status`/`alert`), e trocar o modelo reescreve as opções — nada disso deve ecoar aqui. */}
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-3">
         {loading ? (
-          <LoadingSkeleton label={sys.loading} />
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError || !tasks ? (
           <div className="flex flex-col items-start gap-2">
             <p

@@ -302,7 +302,7 @@ export function CatalogRecipeQueue() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-2">
         {loading ? (
-          <LoadingSkeleton label={sys.loading} />
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p role="alert" className="rounded-md border border-border bg-bg px-3 py-2 text-sm font-medium text-fg">
