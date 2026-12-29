@@ -23,6 +23,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
+import { neighborIds, useFocusRescue } from '@/lib/use-focus-rescue'
 import { Button } from '@/components/ui/button'
 import { RetryButton } from '@/components/ui/retry-button'
 import { Textarea } from '@/components/ui/textarea'
@@ -36,10 +37,13 @@ import { forgetReturnBoxes } from '@/lib/use-return-box'
 /** Variante alvo-RECEITA da fila (#366) — carrega os campos flat (recipeId/origin/ownerId/…). */
 type RecipeReportItem = Extract<ReportQueueItem, { target: 'recipe' }>
 
+const cardId = (id: string) => `moderacao-card-${id}`
+
 export function ModerationQueue() {
   const { messages } = useLocale()
   const m = messages.moderacao
   const sys = messages.system
+  const rescueFocus = useFocusRescue()
 
   const [items, setItems] = useState<ReportQueueItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -122,6 +126,14 @@ export function ModerationQueue() {
     return () => clearTimeout(t)
   }, [])
 
+  /**
+   * O cartão sai da fila: o foco vai ao vizinho (o cartão, não um botão, para um segundo Enter não julgar o
+   * próximo sem ele ter sido visto), ou ao título quando a fila esvazia.
+   */
+  function rescueFromCard(id: string) {
+    rescueFocus(...neighborIds(items.map((it) => it.id), id, cardId), 'moderacao-titulo')
+  }
+
   function clearError() {
     setErrorId(null)
     setErrorKey(null)
@@ -150,6 +162,7 @@ export function ModerationQueue() {
 
   async function handleKeep(item: ReportQueueItem) {
     if (busyId) return
+    rescueFromCard(item.id)
     setBusyId(item.id)
     clearError()
     const snapshot = items
@@ -176,6 +189,7 @@ export function ModerationQueue() {
     const reason = (reasonDraft[item.id] ?? '').trim()
     const category = categoryDraft[item.id] ?? ''
     if (busyId || reason.length === 0 || category === '') return
+    rescueFromCard(item.id)
     setBusyId(item.id)
     setBusyAction('remove')
     clearError()
@@ -216,6 +230,7 @@ export function ModerationQueue() {
     const reason = (reasonDraft[item.id] ?? '').trim()
     const category = categoryDraft[item.id] ?? ''
     if (busyId || reason.length === 0 || category === '') return
+    rescueFromCard(item.id)
     setBusyId(item.id)
     setBusyAction('image')
     clearError()
@@ -256,6 +271,7 @@ export function ModerationQueue() {
     const reason = (reasonDraft[item.id] ?? '').trim()
     const category = categoryDraft[item.id] ?? ''
     if (busyId || reason.length === 0 || category === '') return
+    rescueFromCard(item.id)
     setBusyId(item.id)
     setBusyAction('review')
     clearError()
@@ -305,6 +321,8 @@ export function ModerationQueue() {
     const reason = willBlock ? (blockReasonDraft[item.id] ?? '').trim() : ''
     // Bloquear exige motivo (o servidor reimpõe 400 dados_invalidos); desbloquear não.
     if (willBlock && reason.length === 0) return
+    // Bloquear fecha o painel com o botão de confirmar dentro.
+    rescueFocus(`moderacao-bloquear-${item.id}`)
     setBusyId(item.id)
     setBusyAction('block')
     clearError()
@@ -340,7 +358,7 @@ export function ModerationQueue() {
 
   return (
     <section aria-labelledby="moderacao-titulo" className="flex flex-col gap-3">
-      <h2 id="moderacao-titulo" className="font-display text-lg font-semibold text-fg">
+      <h2 id="moderacao-titulo" tabIndex={-1} className="font-display text-lg font-semibold text-fg">
         {m.titulo}
       </h2>
 
@@ -372,6 +390,8 @@ export function ModerationQueue() {
                 // autor) e REMOVE a avaliação inteira ou MANTÉM (keep). Sem remover-do-pool/imagem/bloqueio.
                 <li
                   key={item.id}
+                  id={cardId(item.id)}
+                  tabIndex={-1}
                   className="flex flex-col gap-2 rounded-md border border-border bg-surface px-4 py-3"
                 >
                   <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
@@ -425,6 +445,7 @@ export function ModerationQueue() {
                       {m.manter}
                     </Button>
                     <Button
+                      id={`moderacao-remover-${item.id}`}
                       type="button"
                       variant="secondary"
                       size="sm"
@@ -479,7 +500,10 @@ export function ModerationQueue() {
                           type="button"
                           variant="secondary"
                           size="sm"
-                          onClick={() => setRemovingId(null)}
+                          onClick={() => {
+                            rescueFocus(`moderacao-remover-${item.id}`)
+                            setRemovingId(null)
+                          }}
                           disabled={busyId === item.id}
                           className="disabled:opacity-70"
                         >
@@ -501,6 +525,8 @@ export function ModerationQueue() {
               ) : (
               <li
                 key={item.id}
+                id={cardId(item.id)}
+                tabIndex={-1}
                 className="flex flex-col gap-2 rounded-md border border-border bg-surface px-4 py-3"
               >
                 <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
@@ -533,6 +559,7 @@ export function ModerationQueue() {
                     {m.manter}
                   </Button>
                   <Button
+                    id={`moderacao-remover-${item.id}`}
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -555,6 +582,7 @@ export function ModerationQueue() {
                     {isOwnerBlocked(item) ? (
                       // Já bloqueado ⇒ desbloquear (sem motivo).
                       <Button
+                        id={`moderacao-bloquear-${item.id}`}
                         type="button"
                         variant="secondary"
                         size="sm"
@@ -570,6 +598,7 @@ export function ModerationQueue() {
                     ) : (
                       // Não bloqueado ⇒ revela o painel de motivo (bloquear exige motivo).
                       <Button
+                        id={`moderacao-bloquear-${item.id}`}
                         type="button"
                         variant="secondary"
                         size="sm"
@@ -621,7 +650,10 @@ export function ModerationQueue() {
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() => setBlockingId(null)}
+                        onClick={() => {
+                          rescueFocus(`moderacao-bloquear-${item.id}`)
+                          setBlockingId(null)
+                        }}
                         disabled={busyId === item.id}
                         className="disabled:opacity-70"
                       >
@@ -685,7 +717,10 @@ export function ModerationQueue() {
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={() => setRemovingId(null)}
+                        onClick={() => {
+                            rescueFocus(`moderacao-remover-${item.id}`)
+                            setRemovingId(null)
+                          }}
                         disabled={busyId === item.id}
                         className="disabled:opacity-70"
                       >

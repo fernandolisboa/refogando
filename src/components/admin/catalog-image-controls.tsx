@@ -7,8 +7,9 @@
  * GERAÇÃO auto-seleciona a face (catálogo não tem "preview"). Op destrutiva única = apagar (bloqueada
  * se a imagem ainda é a face — 409). Tokens neutros (espelha as outras filas do Curador).
  */
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
+import { neighborIds, useFocusRescue } from '@/lib/use-focus-rescue'
 import { resizeImage } from '@/lib/image-resize'
 import { FocusSafeButton } from '@/components/ui/focus-safe-button'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,11 @@ export function CatalogImageControls({
   const fileRef = useRef<HTMLInputElement | null>(null)
 
   const face = gallery.find((g) => g.selected) ?? null
+
+  const uid = useId()
+  const gerarId = `${uid}-gerar`
+  const fotoId = (imageId: string) => `${uid}-foto-${imageId}`
+  const rescueFocus = useFocusRescue()
 
   /** Roda uma mutação que devolve `{ gallery }`; atualiza o estado local. `body`/headers opcionais. */
   async function mutate(url: string, init: RequestInit): Promise<void> {
@@ -63,13 +69,22 @@ export function CatalogImageControls({
       body: '{}',
     })
 
-  const select = (imageId: string) =>
-    mutate(`/api/curate/recipes/${recipeId}/images/${imageId}/select`, { method: 'POST' })
+  function select(imageId: string) {
+    // Com uma imagem só, a galeria some depois de escolhida.
+    rescueFocus(gerarId)
+    void mutate(`/api/curate/recipes/${recipeId}/images/${imageId}/select`, { method: 'POST' })
+  }
 
-  const removeImg = (imageId: string) =>
-    mutate(`/api/curate/recipes/${recipeId}/images/${imageId}`, { method: 'DELETE' })
+  function removeImg(imageId: string) {
+    const usable = gallery.filter((g) => !g.moderated || g.id === imageId).map((g) => g.id)
+    rescueFocus(...neighborIds(usable, imageId, fotoId), gerarId)
+    void mutate(`/api/curate/recipes/${recipeId}/images/${imageId}`, { method: 'DELETE' })
+  }
 
-  const deselect = () => mutate(`/api/curate/recipes/${recipeId}/image`, { method: 'DELETE' })
+  function deselect() {
+    rescueFocus(gerarId)
+    void mutate(`/api/curate/recipes/${recipeId}/image`, { method: 'DELETE' })
+  }
 
   async function onPickFile(e: React.ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = e.target.files?.[0]
@@ -111,7 +126,7 @@ export function CatalogImageControls({
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={() => void gen()} disabled={busy} aria-busy={busy}>
+          <Button id={gerarId} type="button" size="sm" onClick={() => void gen()} disabled={busy} aria-busy={busy}>
             {busy ? messages.system.loading : face ? m.filaImagemGerarOutra : m.filaImagemGerar}
           </Button>
           <Button
@@ -124,7 +139,7 @@ export function CatalogImageControls({
             {m.filaImagemSubir}
           </Button>
           {face && (
-            <Button type="button" size="sm" variant="ghost" onClick={() => void deselect()} disabled={busy}>
+            <Button type="button" size="sm" variant="ghost" onClick={deselect} disabled={busy}>
               {m.filaImagemRemover}
             </Button>
           )}
@@ -145,8 +160,9 @@ export function CatalogImageControls({
           {gallery.map((img) => (
             <li key={img.id} className="relative">
               <FocusSafeButton
+                id={fotoId(img.id)}
                 type="button"
-                onClick={() => void select(img.id)}
+                onClick={() => select(img.id)}
                 disabled={busy || img.moderated}
                 aria-label={img.selected ? m.filaImagemFaceAtual : m.filaImagemUsarEsta}
                 aria-pressed={img.selected}
@@ -160,7 +176,7 @@ export function CatalogImageControls({
               {!img.selected && (
                 <FocusSafeButton
                   type="button"
-                  onClick={() => void removeImg(img.id)}
+                  onClick={() => removeImg(img.id)}
                   disabled={busy}
                   aria-label={m.filaImagemApagar}
                   className="absolute -right-1 -top-1 rounded-full border border-border bg-bg px-1 text-xs text-fg"
