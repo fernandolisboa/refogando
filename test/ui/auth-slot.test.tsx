@@ -51,6 +51,7 @@ import { stubReload } from './reload-stub'
 import { holdLeaving } from '@/lib/leave-guard'
 import { LocaleProvider } from '@/i18n/provider'
 import { AuthSlot } from '@/components/auth-slot'
+import { forgetConfirmedVisitor } from '@/lib/use-account-view'
 import { TAB_RETURN_COALESCE_MS } from '@/components/use-tab-return'
 import { ptBR } from '@/i18n/messages/pt-BR'
 import { enUS } from '@/i18n/messages/en-US'
@@ -377,14 +378,27 @@ describe('AuthSlot — estado de sessão na chrome (#55) + menu da conta (#267)'
   })
 
   it('leitura da sessão falhou, sem sessão em mãos: nova tentativa, nunca "Entrar" nem menu', async () => {
+    forgetConfirmedVisitor()
     mockSession = fakeSession({ error: { status: 0 } })
     renderSlot('pt-BR')
     expect(screen.queryByRole('link', { name: ptBR.nav.signIn })).not.toBeInTheDocument()
     const retry = screen.getByRole('button')
-    expect(retry).toHaveTextContent(ptBR.system.retry)
-    expect(retry).toHaveAccessibleName(`${ptBR.system.retry}. ${ptBR.system.contaNaoVerificada}`)
+    expect(retry).toHaveAccessibleName(ptBR.system.retry)
+    expect(retry).toHaveAccessibleDescription(ptBR.system.contaNaoVerificada)
     await userEvent.click(retry)
     expect(mockSession.refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('no menu do celular, o motivo vai escrito', () => {
+    forgetConfirmedVisitor()
+    mockSession = fakeSession({ error: { status: 0 } })
+    render(
+      <LocaleProvider initialLocale="pt-BR">
+        <AuthSlot preferences={false} />
+      </LocaleProvider>,
+    )
+    expect(screen.getByText(ptBR.system.contaNaoVerificada)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: ptBR.system.retry })).toBeInTheDocument()
   })
 
   it('401: o servidor disse que não há sessão, então é "Entrar"', () => {

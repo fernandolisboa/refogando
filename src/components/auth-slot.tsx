@@ -34,6 +34,7 @@ import { useOnTabReturn } from '@/components/use-tab-return'
 import { forgetTabs } from '@/components/nav/last-tab-store'
 import { PreferencesMenuItems } from '@/components/preferences-menu-items'
 import { Button } from '@/components/ui/button'
+import { LoadError } from '@/components/ui/load-error'
 import { RetryButton } from '@/components/ui/retry-button'
 import {
   DropdownMenu,
@@ -52,7 +53,7 @@ import { leaveThen } from '@/lib/leave-guard'
 export function AuthSlot({
   preferences = true,
 }: {
-  /** Idioma e tema no menu da conta (review geral N8). O menu do celular já os mostra fora do menu. */
+  /** Idioma e tema no menu da conta (review geral N8). `false` no menu do celular, que já os mostra fora dele. */
   preferences?: boolean
 }) {
   const { locale, messages } = useLocale()
@@ -93,12 +94,13 @@ export function AuthSlot({
 
   if (account.view === 'unknown') {
     const motivo = messages.system.contaNaoVerificada
+    // No menu do celular o motivo vai escrito: no toque, o `title` não aparece.
+    if (!preferences) return <LoadError message={motivo} onRetry={account.retry} />
     return (
       <RetryButton
         variant="secondary"
         size="sm"
         title={motivo}
-        aria-label={`${messages.system.retry}. ${motivo}`}
         onClick={account.retry}
       >
         {messages.system.retry}

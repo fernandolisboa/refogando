@@ -12,7 +12,7 @@
  *    caminho público) esconde o widget; se já tem avaliação, prefill + Editar/Apagar; senão, o
  *    widget de criar.
  *  - Anônimo (sessão resolvida, sem dado): convite "Entrar para avaliar" (Link p/ /sign-in).
- *  - Enquanto a sessão/fetch pendem: só lista/agregado, sem piscar o widget.
+ *  - Enquanto a sessão/fetch pendem, ou se a leitura da sessão falhou: só lista/agregado, sem widget nem convite.
  *
  * Consome os ROUTE HANDLERS via `fetch` (o servidor é a verdade — impõe sessão/gate/auto-
  * avaliação). Otimista no envio; no sucesso re-busca `GET /reviews` pra refrescar lista+agregado e chama

@@ -122,8 +122,6 @@ export function CreateStructuredWizard({
   const session = useSession()
   const account = useAccountView()
   const pathname = usePathname()
-  // Visitante vê o convite antes de preencher qualquer coisa (o servidor recusaria só no fim).
-  const isVisitor = account.view === 'out'
   const isFreePlanViewer =
     session.data != null &&
     isFreePlanUser((session.data.user as { plan?: string | null }).plan)
@@ -313,7 +311,7 @@ export function CreateStructuredWizard({
   const STEP_NAMES = [w.passoIngredientes, w.passoCozinha, w.passoDetalhes]
   // Reporta para o shell: o `‹` do header vira step-aware enquanto NÃO há resultado; o stepper
   // some no resultado/loading/escolha. Ajusta DURANTE o render via assinatura (evita set-state-in-effect).
-  const showChrome = !isVisitor && account.view !== 'unknown' && !isResult && !isLoading && !isChoice
+  const showChrome = account.view === 'in' && !isResult && !isLoading && !isChoice
   useEffect(() => {
     onBackHandlerChange?.(showChrome ? voltar : null)
     return () => onBackHandlerChange?.(null)
@@ -378,7 +376,8 @@ export function CreateStructuredWizard({
     )
   }
   if (account.view === 'unknown') return <LoadError message={messages.system.contaNaoVerificada} onRetry={account.retry} />
-  if (isVisitor) {
+  // Visitante vê o convite antes de preencher qualquer coisa (o servidor recusaria só no fim).
+  if (account.view === 'out') {
     return <VisitorInvite message={m.precisaEntrar} returnTo={pathname ?? '/create'} />
   }
 

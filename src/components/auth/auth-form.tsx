@@ -40,6 +40,7 @@ import { useLocale } from '@/i18n/provider'
 import { localePrefixedPath, localizeHref } from '@/i18n/locale-path'
 import { signIn, signUp } from '@/lib/auth-client'
 import { holdSessionLossReload } from '@/components/session-loss-guard'
+import { forgetConfirmedVisitor } from '@/lib/use-account-view'
 import { safeInternalPath } from '@/domain/safe-redirect'
 import { mapAuthError, type AuthError, type AuthErrorKey } from '@/components/auth/auth-errors'
 import { ResendVerification } from '@/components/auth/resend-verification'
@@ -194,6 +195,7 @@ export function AuthForm({
       // pós-login. refresh() revalida a sessão da chrome; replace('/') leva pra Busca (home).
       const enter = () => {
         navigating = true
+        forgetConfirmedVisitor()
         router.refresh()
         // `replace`: a tela de entrar manda quem já entrou ao destino, então ela não fica no histórico.
         router.replace(localizeHref(locale, dest))

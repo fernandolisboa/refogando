@@ -36,6 +36,7 @@ vi.mock('@/lib/auth-client', () => ({ useSession: () => session }))
 import { LocaleProvider } from '@/i18n/provider'
 import { ptBR } from '@/i18n/messages/pt-BR'
 import { WithCozinhaVocab } from '../helpers/cozinha-vocab'
+import { forgetConfirmedVisitor } from '@/lib/use-account-view'
 import { AccountCheckNotice } from '@/components/account-check-notice'
 import { CreateDrawer } from '@/components/recipe/create-drawer'
 import { ConversaFocusedView } from '@/components/recipe/conversa-focused-view'
@@ -93,6 +94,7 @@ const convites = () => document.querySelectorAll('a[href*="/sign-in"], a[href*="
 const fetchMock = vi.fn()
 
 beforeEach(() => {
+  forgetConfirmedVisitor()
   session = FALHA
   refetch.mockClear()
   fetchMock.mockReset().mockImplementation(async () => new Response('{}', { status: 200 }))
@@ -142,6 +144,33 @@ describe('Receita com a leitura da sessão falhando', () => {
   })
 })
 
+describe('Visitante confirmado que perde o sinal', () => {
+  it('uma leitura seguinte que falha mantém os convites, também na próxima tela', () => {
+    session = VISITANTE
+    const { rerender, unmount } = render(<Receita />)
+    session = PENDENTE
+    rerender(<Receita />)
+    session = FALHA
+    rerender(<Receita />)
+    expect(screen.queryByText(AVISO)).not.toBeInTheDocument()
+    expect(convites()).toHaveLength(5)
+    unmount()
+    render(<Receita />)
+    expect(convites()).toHaveLength(5)
+  })
+
+  it('depois de entrar na conta, a falha volta a ser "não sei"', () => {
+    session = VISITANTE
+    const { rerender } = render(<Receita />)
+    session = LOGADO
+    rerender(<Receita />)
+    session = FALHA
+    rerender(<Receita />)
+    expect(screen.getByRole('alert')).toHaveTextContent(AVISO)
+    expect(convites()).toHaveLength(0)
+  })
+})
+
 describe('Criar com a leitura da sessão falhando', () => {
   it('escolha do caminho: aviso no lugar do convite, e os caminhos seguem na tela', () => {
     render(<Criar />)
@@ -164,6 +193,9 @@ describe('Criar com a leitura da sessão falhando', () => {
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: ptBR.system.retry }))
     expect(refetch).toHaveBeenCalledTimes(1)
+    session = PENDENTE
+    rerender(<Criar />)
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
     session = LOGADO
     rerender(<Criar />)
     expect((await screen.findAllByRole('textbox')).length).toBeGreaterThan(0)

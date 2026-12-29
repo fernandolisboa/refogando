@@ -122,13 +122,13 @@ export type ConversationChat = {
 export function useConversationChat({
   locale,
   resumeSessionId,
-  sessionReady = true,
+  sessionReady = false,
   restricoes = [],
 }: {
   locale: Locale
   resumeSessionId?: string
   /**
-   * Há sessão confirmada. A retomada espera por ela: se a rede caiu e a leitura da sessão só deu certo depois,
+   * Há sessão confirmada (obrigatório para retomar). A retomada espera por ela: se a rede caiu e a leitura da sessão só deu certo depois,
    * a conversa é buscada nessa hora, em vez de já ter falhado para sempre.
    */
   sessionReady?: boolean

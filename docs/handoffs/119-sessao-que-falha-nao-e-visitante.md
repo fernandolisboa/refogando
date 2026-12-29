@@ -23,4 +23,6 @@
 - `!session.isPending && !session.data` não quer dizer Visitante. Convite para entrar só com `view === 'out'`.
 - Sem sessão em mãos, toda nova leitura passa por `pending`: a tela alterna aviso e "Carregando…".
 - Ação nova da conta na página da Receita: some em `pending` e `unknown`, sem aviso próprio.
-- Busca, perfil público e faixa da home ainda tratam a falha como Visitante (não eram parte do R18).
+- `use-account-view` guarda no módulo que o servidor já disse "sem sessão". Teste que passa de Visitante para falha
+  no mesmo arquivo chama `forgetConfirmedVisitor()` antes.
+- Busca, perfil público, Cozinheiros e faixa da home ainda tratam a falha como Visitante (não eram parte do R18).
