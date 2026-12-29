@@ -6,6 +6,7 @@
  * home. Navegador sem a API (Safari < 26.2, Firefox < 147) também cai no link, o comportamento de antes.
  */
 import { splitLocalePrefix } from '@/i18n/locale-path'
+import { readLocalePaths, samePagePathnames } from '@/i18n/page-paths'
 
 /** Telas de entrar na conta: voltar para elas não leva a lugar nenhum (quem volta já entrou). */
 const AUTH_PATHS: ReadonlySet<string> = new Set([
@@ -16,11 +17,11 @@ const AUTH_PATHS: ReadonlySet<string> = new Set([
   '/verify-email',
 ])
 
-/** Caminho sem o prefixo de idioma; `null` = entrada sem URL legível. */
-function pagePath(url: string | null | undefined): string | null {
+/** `pathname` da entrada; `null` = entrada sem URL legível. */
+function pathname(url: string | null | undefined): string | null {
   if (!url) return null
   try {
-    return splitLocalePrefix(new URL(url).pathname).rest
+    return new URL(url).pathname
   } catch {
     return null
   }
@@ -38,15 +39,21 @@ function withState(urls: readonly (string | null)[], i: number): number {
 /**
  * Quantas entradas voltar a partir de `index`, ou `null` quando não há tela anterior que sirva. Pula as
  * telas de entrar na conta e as entradas da PRÓPRIA página (âncora de passo, `?original=1`, o mesmo detalhe
- * depois do login).
+ * depois do login). `samePage`: outros pathnames da tela atual, com idioma (o slug dela nos outros idiomas).
  */
-export function stepsBackInApp(urls: readonly (string | null)[], index: number): number | null {
-  const current = pagePath(urls[index])
+export function stepsBackInApp(
+  urls: readonly (string | null)[],
+  index: number,
+  samePage: readonly string[] = [],
+): number | null {
+  const current = pathname(urls[index])
   if (current == null) return null
+  const currentRest = splitLocalePrefix(current).rest
   for (let i = index - 1; i >= 0; i--) {
-    const path = pagePath(urls[i])
-    if (path == null) return null
-    if (path !== current && !AUTH_PATHS.has(path)) return index - withState(urls, i)
+    const full = pathname(urls[i])
+    if (full == null) return null
+    const { rest } = splitLocalePrefix(full)
+    if (rest !== currentRest && !samePage.includes(full) && !AUTH_PATHS.has(rest)) return index - withState(urls, i)
   }
   return null
 }
@@ -64,5 +71,6 @@ export function currentStepsBack(): number | null {
   return stepsBackInApp(
     navigation.entries().map((e) => e.url),
     navigation.currentEntry.index,
+    samePagePathnames(readLocalePaths()),
   )
 }

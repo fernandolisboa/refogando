@@ -32,6 +32,10 @@
  * Manter o gate+redirect AQUI (não no proxy) honra o ADR ("leitura/gate no server component") e
  * mantém o proxy header-only (sem DB no caminho quente de toda navegação).
  *
+ * Slug de OUTRO idioma (`/en-US/recipes/<slug pt-BR>`): quando o slug não dá em nada no idioma da URL,
+ * `siblingRecipePath` procura a receita pelo slug do outro idioma e, se quem pede pode lê-la, redireciona
+ * (307) para o endereço dela neste idioma. Receita que a pessoa não pode ler segue 404.
+ *
  * Status HTTP: esta rota fica FORA do grupo `(com-carregamento)` (sem `loading.tsx` acima dela), então
  * nada é enviado antes de o render decidir o desfecho. O 308 sai como 308 com `Location`, e o
  * `notFound()` como 404 de verdade. Não pôr Suspense/`loading.tsx` acima das chamadas de
@@ -41,7 +45,7 @@
 import { Activity, cache } from 'react'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
-import { notFound, permanentRedirect } from 'next/navigation'
+import { notFound, permanentRedirect, redirect } from 'next/navigation'
 import { BackLink } from '@/components/back-link'
 import { Container } from '@/components/container'
 import { RecipeDetailView } from '@/components/recipe/recipe-detail-view'
@@ -80,9 +84,15 @@ import {
   resolvePublicSlugForLocale,
 } from '@/server/recipe/load'
 import { loadRecipeDetailView } from '@/server/recipe/detail-view'
+import { siblingRecipePath } from '@/server/recipe/sibling-slug'
+import { LOCALE_PATHS_ATTR, recipeLocalePaths, type LocalePaths } from '@/i18n/page-paths'
 import { loadDerivedCredit } from '@/server/recipe/derived-credit'
 import { loadRecipeReviews } from '@/server/recipe/review'
-import { buildRecipeSeoInputFromRows, slugMapFromTranslations } from '@/server/recipe/seo'
+import {
+  buildRecipeSeoInputFromRows,
+  loadRecipeSlugMap,
+  slugMapFromTranslations,
+} from '@/server/recipe/seo'
 import { getBaseUrlFromEnv } from '@/server/http/base-url'
 import { resolvePageLocale, resolveContentLocale } from '@/server/http/page-locale'
 
@@ -118,30 +128,46 @@ const loadRecipeRowsForRowCached = cache(loadRecipeRowsForRow)
 // metadados E o de render compartilham UMA query. Alimenta o
 // gate ACTIVE-ONLY de `recipeCuisine`/OG no builder PURO (suggested/deprecated ⇒ ausente no grafo).
 const loadActiveCozinhaSlugsCached = cache(loadActiveCozinhaSlugs)
+const resolvePublicSlugForLocaleCached = cache(resolvePublicSlugForLocale)
+// A leitura do caminho do DONO, dividida entre o metadata (título da aba) e o render. Lê `headers()`: só
+// pode ser chamada fora do caminho público. Devolve `null` para quem não pode ler (leak-safe).
+const loadOwnerViewCached = cache(async (id: string, contentLocale: string, pageLocale: Locale) =>
+  loadRecipeDetailView(getDb(), {
+    id,
+    requestLocale: contentLocale,
+    headers: await headers(),
+    pageLocale,
+  }),
+)
 
 /**
  * Metadados indexáveis do detalhe (#232 OG, #233 canonical/hreflang/x-default/robots, #234 alimenta
- * o JSON-LD via o mesmo input) — `generateMetadata` da MESMA rota do render. CACHEÁVEL por design:
- * NÃO toca `headers()`/`cookies()` (usa `getBaseUrlFromEnv`, env-only) e lê SÓ pelo caminho PÚBLICO
- * por slug (`loadRecipeRowBySlug` com `publicRead`, anônimo). Assim a página indexável NÃO vira dinâmica.
+ * o JSON-LD via o mesmo input) — `generateMetadata` da MESMA rota do render. No caminho PÚBLICO é CACHEÁVEL
+ * por design: NÃO toca `headers()`/`cookies()` (usa `getBaseUrlFromEnv`, env-only) e lê por slug
+ * (`loadRecipeRowBySlug` com `publicRead`, anônimo). Assim a página indexável NÃO vira dinâmica.
  *
  * Dois desfechos, espelhando o render:
  *  - SLUG público elegível ⇒ metadados completos (OG/canonical/hreflang/robots index,follow).
  *  - Qualquer outra coisa (UUID legado, slug privado/inexistente = caminho do DONO/dinâmico) ⇒
- *    `noindex` (não vaza nem indexa o caminho do dono). NUNCA toca cookie aqui.
+ *    `noindex` (não vaza nem indexa o caminho do dono). O título da aba só sai quando quem pede pode ler a
+ *    receita (a mesma leitura com cookie do render, `loadOwnerViewCached`).
  */
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string; id: string }>
+  searchParams: Promise<{ original?: string }>
 }): Promise<Metadata> {
   const { locale: pathLocale, id } = await params
   const locale = resolvePageLocale({ urlLocale: pathLocale })
   const baseUrl = getBaseUrlFromEnv() // build-safe (env-only, SEM headers) ⇒ mantém cacheável.
 
   const route = decideRecipeDetailRoute(id)
+  let ownerUuid: string | null = null
   if (route.kind === 'slug') {
     const found = await loadRecipeRowBySlugCached(getDb(), route.slug, locale)
+    ownerUuid = found?.row.id ?? null
     if (found?.publicRead) {
       const [rows, activeCozinhas] = await Promise.all([
         loadRecipeRowsForRowCached(getDb(), found.row),
@@ -158,12 +184,22 @@ export async function generateMetadata({
       })
       return buildRecipeMetadata(input)
     }
+  } else if ((await resolvePublicSlugForLocaleCached(getDb(), route.uuid, locale)) == null) {
+    // UUID que não vai ser 308-ado (receita privada, ou pública sem slug neste idioma): a página renderiza.
+    ownerUuid = route.uuid
   }
   // Caminho do dono/privado/UUID legado: NÃO indexar (default-open só vale pro caminho público).
   // metadataBase mesmo assim (links absolutos consistentes), sem canonical/OG de conteúdo privado.
+  let title: string | undefined
+  if (ownerUuid != null) {
+    const { original } = await searchParams
+    const contentLocale = resolveContentLocale({ pageLocale: locale, original })
+    title = (await loadOwnerViewCached(ownerUuid, contentLocale, locale))?.name || undefined
+  }
   return {
     metadataBase: new URL(baseUrl),
     robots: { index: false, follow: false },
+    ...(title ? { title } : {}),
   }
 }
 
@@ -190,7 +226,7 @@ export default async function RecipeDetailPage({
   // (privada/playful/removida) ou sem slug ⇒ slug NULL ⇒ NÃO redireciona: cai no caminho do DONO
   // abaixo (cookie, 404 leak-safe), sem vazar o slug (derivado do título) nem a existência.
   if (route.kind === 'redirect-uuid') {
-    const slug = await resolvePublicSlugForLocale(getDb(), route.uuid, locale)
+    const slug = await resolvePublicSlugForLocaleCached(getDb(), route.uuid, locale)
     // permanentRedirect (308) NÃO retorna — lança e encerra o render. SÓ para UUIDs públicos.
     if (slug != null) permanentRedirect(recipeDetailPath(locale, slug))
     // slug == null ⇒ não-público/sem-slug: segue pro caminho do dono (usa o uuid direto). NÃO 404
@@ -256,11 +292,12 @@ export default async function RecipeDetailPage({
       ...(publicRows.imageAiGenerated ? { imageAiGenerated: publicRows.imageAiGenerated } : {}),
       ...(publicRows.imageModerated ? { imageModerated: publicRows.imageModerated } : {}),
     })
+    const slugMap = slugMapFromTranslations(publicRows.translations)
     const seoInput = buildRecipeSeoInputFromRows({
       rows: publicRows,
       locale,
       baseUrl: getBaseUrlFromEnv(),
-      slugMap: slugMapFromTranslations(publicRows.translations),
+      slugMap,
       eligible: true,
       activeCozinhas,
       // Defensivo: `null` (fora do pool) ⇒ sem rating ⇒ sem aggregateRating. count 0 idem (a borda gateia).
@@ -277,6 +314,7 @@ export default async function RecipeDetailPage({
       <DetailChrome
         view={view}
         locale={locale}
+        localePaths={recipeLocalePaths(view.id, slugMap)}
         reviewImage={false}
         jsonLd={jsonLd}
         catalogDisclosure={catalogDisclosure}
@@ -294,30 +332,34 @@ export default async function RecipeDetailPage({
   //    `null` (404 leak-safe) a quem não é dono — preserva o fluxo leitura+edição do dono. NUNCA
   //    redireciona nem revela slug aqui.
   const sp = await searchParams
-  // `headers()` (lido para resolver a sessão do dono abaixo) já marca ESTE branch como
+  // `headers()` (lido em `loadOwnerViewCached`, para resolver a sessão do dono) marca ESTE branch como
   // DINÂMICO (correto — leitura do dono), sem afetar o branch público acima (que retornou sem
   // tocar `headers()`/`cookies()`, ficando estaticamente renderizável/cacheável).
-  const headerStore = await headers()
-
   // Resolve o UUID interno (chave do loader): se o `[id]` JÁ é um UUID legado, usa-o direto;
   // se é um SLUG (link interno do dono), é o `id` da linha que o slug achou lá em cima — INCLUSIVE
   // privada do dono, porque só o veredito público reprovou. SÓ o id segue: o loader reimpõe a posse.
-  // Sem casamento ⇒ 404 leak-safe.
+  // Sem casamento, ou sem acesso ⇒ o slug pode ser do OUTRO idioma; senão, 404 leak-safe.
   const ownerUuid = route.kind === 'redirect-uuid' ? route.uuid : (bySlug?.row.id ?? null)
-  if (ownerUuid == null) notFound()
 
   const contentLocale = resolveContentLocale({ pageLocale: locale, original: sp.original })
   // Os headers da request levam o cookie de sessão: sem eles o loader vê leitor anônimo e o dono
   // nunca lê a própria privada. A view é JSON-pura (sem `Date`), então passá-la direto aos client
   // components equivale ao `res.json()` do antigo self-fetch.
-  const view = await loadRecipeDetailView(getDb(), {
-    id: ownerUuid,
-    requestLocale: contentLocale,
-    headers: headerStore,
-    pageLocale: locale,
-  })
-  if (view == null) notFound()
-  // As três leituras abaixo são independentes entre si (só pedem o id e o `view.origin`): em paralelo.
+  const view = ownerUuid == null ? null : await loadOwnerViewCached(ownerUuid, contentLocale, locale)
+  if (view == null) {
+    // Um slug que não existe neste idioma e um slug privado de outra pessoa respondem igual.
+    if (route.kind === 'slug') {
+      const sibling = await siblingRecipePath(getDb(), {
+        slug: route.slug,
+        locale,
+        headers: await headers(),
+      })
+      // Temporário (307): o slug pode vir a ser de outra receita neste idioma.
+      if (sibling != null) redirect(sibling)
+    }
+    notFound()
+  }
+  // As leituras abaixo são independentes entre si (só pedem o id e o `view.origin`): em paralelo.
   //  - #237: mesma cortesia editorial no caminho do dono (catálogo + ligado). A view do dono vem do
   //    loader do /api/recipes/[id] (sem a config), então resolvemos o aviso aqui também. Este branch
   //    já é dinâmico (cookie); a leitura extra da config não muda isso. Aditivo, não toca selos.
@@ -326,17 +368,19 @@ export default async function RecipeDetailPage({
   //    INDEPENDENTE de pool (não passa por resolveRecipeView), reusado pelo gate de engajamento.
   //  - #454: mesmo trilho no caminho do dono — não-personalizado (sem viewerId), a mesma vitrine
   //    pública que qualquer um veria; a leitura extra não muda a natureza dinâmica deste branch.
-  const [catalogDisclosure, reviewData, similar, cozinhaVocab] = await Promise.all([
+  const [catalogDisclosure, reviewData, similar, cozinhaVocab, slugMap] = await Promise.all([
     resolveCatalogDisclosure(view.origin),
-    loadRecipeReviews(getDb(), { id: ownerUuid }),
-    loadSimilarForDetail(ownerUuid, locale),
+    loadRecipeReviews(getDb(), { id: view.id }),
+    loadSimilarForDetail(view.id, locale),
     loadCozinhaVocab(locale),
+    loadRecipeSlugMap(getDb(), view.id),
   ])
   const reviews = serializeReviews(reviewData)
   return (
     <DetailChrome
       view={view}
       locale={locale}
+      localePaths={recipeLocalePaths(view.id, slugMap)}
       reviewImage={sp.reviewImage === '1'}
       catalogDisclosure={catalogDisclosure}
       reviews={reviews}
@@ -410,6 +454,7 @@ async function loadSimilarForDetail(recipeId: string, locale: string): Promise<S
 function DetailChrome({
   view,
   locale,
+  localePaths,
   reviewImage,
   jsonLd,
   catalogDisclosure,
@@ -419,6 +464,8 @@ function DetailChrome({
 }: {
   view: RecipeView
   locale: Locale
+  /** O caminho desta receita em cada idioma, para o seletor e o "Voltar". */
+  localePaths: LocalePaths
   reviewImage: boolean
   /**
    * JSON-LD `schema.org/Recipe` JÁ serializado (#234) — presente SÓ no caminho PÚBLICO/indexável
@@ -453,7 +500,13 @@ function DetailChrome({
   return (
     <Activity>
     <RecipeOwnershipProvider key={`${view.id}:${locale}`} view={view} locale={locale}>
-    <Container as="main" size="reading" className="flex flex-col gap-8 py-8 sm:py-12">
+    <Container
+      as="main"
+      size="reading"
+      className="flex flex-col gap-8 py-8 sm:py-12"
+      // O slug muda com o idioma: o seletor e o "Voltar" leem daqui.
+      {...{ [LOCALE_PATHS_ATTR]: JSON.stringify(localePaths) }}
+    >
       {/* JSON-LD Recipe (#234): só no caminho público. `dangerouslySetInnerHTML` é a forma idiomática
           de embutir JSON-LD; a string já vem com `<`→`<` (anti-XSS de `</script>`). */}
       {jsonLd != null && (

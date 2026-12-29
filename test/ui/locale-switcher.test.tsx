@@ -20,6 +20,7 @@ vi.mock('next/navigation', () => ({
 import { LocaleSwitcher } from '@/i18n/locale-switcher'
 import { LocaleProvider } from '@/i18n/provider'
 import type { Locale } from '@/i18n/locale'
+import { LOCALE_PATHS_ATTR, recipeLocalePaths } from '@/i18n/page-paths'
 
 /** Renderiza o switcher dentro do LocaleProvider REAL (o `setLocale` de verdade grava cookie +
  *  sincroniza `<html lang>`) — exercita o efeito completo da troca, não um mock de `useLocale`. */
@@ -97,6 +98,22 @@ describe('LocaleSwitcher (#228)', () => {
     // E não deixa `<html lang>` preso no SSR: a navegação re-renderiza o documento, mas o efeito
     // imediato já sincroniza o atributo com o novo idioma (sem janela de lang ≠ conteúdo).
     expect(document.documentElement.lang).toBe('en-US')
+  })
+
+  it('numa receita, vai para o caminho que a página declara para o idioma (o slug muda)', async () => {
+    pathname = '/pt-BR/recipes/bruschetta-de-tomate'
+    const page = document.createElement('main')
+    page.setAttribute(
+      LOCALE_PATHS_ATTR,
+      JSON.stringify(recipeLocalePaths('abc', { 'en-US': 'tomato-bruschetta' })),
+    )
+    document.body.append(page)
+    renderSwitcher()
+
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'en-US')
+
+    expect(push).toHaveBeenCalledWith('/en-US/recipes/tomato-bruschetta')
+    page.remove()
   })
 
   it('selecionar o MESMO locale não navega (no-op, sem push espúrio)', async () => {

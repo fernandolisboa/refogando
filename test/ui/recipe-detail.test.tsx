@@ -519,6 +519,9 @@ describe('RecipeDetailView (#57)', () => {
     expect(resolveContentLocale({ pageLocale: chrome, original: 'PT-br' })).toBe('pt-BR') // case-insensitive
 
     // Sem `?original` (caso comum) OU `?original` inválido → o conteúdo SEGUE a chrome (path).
+    expect(
+      resolveContentLocale({ pageLocale: chrome, original: ['pt-BR', 'en-US'] as unknown as string }),
+    ).toBe('en-US') // repetido na query
     expect(resolveContentLocale({ pageLocale: chrome, original: null })).toBe('en-US')
     expect(resolveContentLocale({ pageLocale: chrome, original: undefined })).toBe('en-US')
     expect(resolveContentLocale({ pageLocale: chrome, original: 'xx-YY' })).toBe('en-US')

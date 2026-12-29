@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /**
@@ -14,8 +14,11 @@ vi.mock('@/i18n/catalog', async () => {
 })
 
 import { LocaleSwitcher } from '@/i18n/locale-switcher'
+import { LOCALE_PATHS_ATTR, recipeLocalePaths } from '@/i18n/page-paths'
 import { LocaleProvider } from '@/i18n/provider'
 import { ptBR } from '@/i18n/messages/pt-BR'
+
+afterEach(cleanup)
 
 describe('troca de idioma sem os textos do outro no bundle', () => {
   it('voltar atrás antes de a página chegar navega de volta', async () => {
@@ -33,6 +36,23 @@ describe('troca de idioma sem os textos do outro no bundle', () => {
     expect(push).toHaveBeenLastCalledWith('/pt-BR/recipes')
     expect(screen.getByRole('combobox')).toHaveValue('pt-BR')
     expect(document.documentElement.lang).toBe('pt-BR')
+  })
+
+  it('voltar atrás numa receita usa o endereço atual, não o declarado pela página', async () => {
+    push.mockClear()
+    const user = userEvent.setup()
+    render(
+      <LocaleProvider initialLocale="pt-BR">
+        <main {...{ [LOCALE_PATHS_ATTR]: JSON.stringify(recipeLocalePaths('abc', {})) }} />
+        <LocaleSwitcher />
+      </LocaleProvider>,
+    )
+
+    await user.selectOptions(screen.getByRole('combobox'), 'en-US')
+    expect(push).toHaveBeenLastCalledWith('/en-US/recipes/abc')
+    await user.selectOptions(screen.getByRole('combobox'), 'pt-BR')
+
+    expect(push).toHaveBeenLastCalledWith('/pt-BR/recipes')
   })
 
   it('navega, mostra a escolha e mantém os textos atuais até a página nova chegar', async () => {

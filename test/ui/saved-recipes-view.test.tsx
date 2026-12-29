@@ -281,6 +281,19 @@ describe('SavedRecipesView — falhas e confirmação (revisão geral E1, E2, E4
     return screen.getByRole('alertdialog')
   }
 
+  it('sem nada salvo: o vazio leva a Descobrir', async () => {
+    sessionState = authed()
+    mockFetch({ recipes: [], lists: [] })
+    render(
+      <LocaleProvider initialLocale="pt-BR">
+        <SavedRecipesView />
+      </LocaleProvider>,
+    )
+
+    const link = await screen.findByRole('link', { name: ptBR.colecoes.vazioCta })
+    expect(link).toHaveAttribute('href', '/pt-BR')
+  })
+
   it('a foto não repete o nome que o link já diz', async () => {
     mockRoutes()
     renderView()
