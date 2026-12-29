@@ -114,6 +114,8 @@ export function AvatarUploader() {
     if (fileRef.current) fileRef.current.value = ''
   }
 
+  // Guarda o lugar: sem isto a foto entra depois e empurra o formulário.
+  if (session.isPending) return <div aria-hidden className="size-20 shrink-0 animate-pulse rounded-full bg-surface" />
   // Visitante não tem avatar pra editar (server-side requireSession é a barreira real; isto é chrome).
   if (!authed) return null
 

@@ -343,7 +343,10 @@
    esqueleto é mais baixo que a tela e o conteúdo chega depois, no mesmo HTML: um rodapé visível ali salta
    quando ele entra (review geral R7). `visibility` porque elemento invisível não conta como salto de layout;
    empurrar o rodapé para baixo com altura mínima só troca o salto de lugar nas telas curtas. */
-body:has(> #conteudo > [data-carregando-rota]) > footer {
+/* O mesmo vale para o carregamento no cliente (`data-carregando`, do `LoadingSkeleton` e da grade do
+   Cardápio): some o rodapé até o conteúdo chegar; se a carga falhar, o esqueleto sai e ele volta. */
+body:has(> #conteudo > [data-carregando-rota]) > footer,
+body:has(> #conteudo [data-carregando]) > footer {
   visibility: hidden;
 }
 

@@ -207,6 +207,9 @@ export function MealPlanWeekView() {
       // A refeição voltou por outro caminho (seletor, cópia, sugestão): o aviso dela caducou de vez, senão o
       // "Desfazer" antigo sobrescreveria as porções novas. O id poupa o aviso de um DELETE ainda em voo.
       setRemoved((prev) => prev.filter((r) => !body.entries.some((e) => e.id !== r.entry.id && sameMeal(r.entry, e))))
+      // Os dias são remontados quando a semana chega: quem estava num "Adicionar" volta para ele.
+      const focused = document.activeElement?.id
+      if (focused?.startsWith(addId(''))) setFocusRequest({ id: focused })
       setLoadedWeek(weekStart)
       setStatus('idle')
       return body.entries
@@ -612,15 +615,18 @@ export function MealPlanWeekView() {
 
       <ol
         aria-busy={loading}
+        data-carregando={loading && !loaded ? '' : undefined}
         className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
       >
         {days.map((day) => (
           <DayCard
-            key={day}
+            // Chave nova quando a semana chega: os dias entram no lugar do esboço em vez de o esticar.
+            key={`${day}:${loaded ? 'semana' : 'esboco'}`}
             day={day}
             isToday={day === today}
             known={known}
-            loading={loading}
+            // Só enquanto a semana não veio: numa recarga da mesma semana os dias ficam como estão.
+            loading={loading && !loaded}
             entries={[...visible, ...removed.map((r) => r.entry)]
               .filter((e) => e.day === day)
               .sort(compareOnScreen)}
@@ -739,8 +745,11 @@ function DayCard({
 
       {bySlot.length === 0 ? (
         loading ? (
-          // Da altura da linha "Nada planejado": o dia que vem vazio não muda de tamanho.
-          <div aria-hidden className="h-5 w-2/5 animate-pulse rounded bg-border" />
+          // O esboço de um dia com almoço e jantar: a semana planejada chega sem empurrar os dias de baixo.
+          <div aria-hidden className="flex animate-pulse flex-col gap-2 md:gap-3">
+            <div className="h-20 rounded-lg bg-border/60 md:h-36" />
+            <div className="h-20 rounded-lg bg-border/60 md:h-36" />
+          </div>
         ) : (
           <p className="min-h-5 text-sm text-muted">{known && m.vazioDia}</p>
         )
