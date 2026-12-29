@@ -341,6 +341,7 @@ export function ProfileForm() {
             setStatus('idle')
           }}
           uiSize="field"
+          disabled={locked}
         >
           <option value="">{m.nivelPadraoNenhum}</option>
           {NIVEIS_CHEF.map((n) => (
@@ -374,6 +375,7 @@ export function ProfileForm() {
                       onChange={(e) => setLinkTipo(i, e.target.value as LinkTipo)}
                       uiSize="field"
                       className="w-32 shrink-0"
+                      disabled={locked}
                     >
                       {LINK_TIPOS.map((tipo) => (
                         <option key={tipo} value={tipo}>
@@ -406,6 +408,7 @@ export function ProfileForm() {
                       variant="secondary"
                       size="sm"
                       onClick={() => removeLink(i)}
+                      disabled={locked}
                       aria-label={m.linkRemover}
                       className="shrink-0"
                     >
@@ -424,7 +427,7 @@ export function ProfileForm() {
         )}
 
         {links.length < LINKS_MAX && (
-          <Button type="button" variant="secondary" size="sm" onClick={addLink} className="self-start">
+          <Button type="button" variant="secondary" size="sm" onClick={addLink} disabled={locked} className="self-start">
             {m.linkAdicionar}
           </Button>
         )}

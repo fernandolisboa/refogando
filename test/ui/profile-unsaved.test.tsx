@@ -186,3 +186,24 @@ describe('perfil que não carregou', () => {
     expect(await screen.findByLabelText(P.nome)).toHaveValue('Ana')
   })
 })
+
+describe('perfil enquanto salva', () => {
+  it('os campos ficam travados até a resposta: nada do que se mexe no meio se perde calado', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PATCH') return new Promise<Response>(() => {})
+        return { ok: true, status: 200, json: async () => me } as Response
+      }),
+    )
+    render(
+      <LocaleProvider initialLocale="pt-BR">
+        <ProfileForm />
+      </LocaleProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: P.salvar }))
+    expect(screen.getByLabelText(P.bio)).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(P.nivelPadrao)).toBeDisabled()
+    expect(screen.getByRole('button', { name: P.linkAdicionar })).toBeDisabled()
+  })
+})
