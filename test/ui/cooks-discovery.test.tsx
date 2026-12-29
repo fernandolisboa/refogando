@@ -113,6 +113,24 @@ describe('CooksDiscovery (#308)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(ptBR.system.contaNaoVerificada)
   })
 
+  it('nova tentativa em voo (volta a pending) não traz o "Seguir" que leva ao login', () => {
+    forgetConfirmedVisitor()
+    authMock.current = { ...authMock.anon, error: { status: 0 } }
+    // Elemento novo a cada vez: o mesmo objeto não re-renderizaria.
+    const tela = () => (
+      <LocaleProvider initialLocale="pt-BR">
+        <CozinhaVocabProvider value={[]}>
+          <CooksDiscovery initialCooks={[seedCook('seed-a')]} initialNextCursor={null} locale="pt-BR" />
+        </CozinhaVocabProvider>
+      </LocaleProvider>
+    )
+    const { rerender } = render(tela())
+    authMock.current = { ...authMock.anon, isPending: true }
+    rerender(tela())
+    expect(screen.getByRole('status')).toHaveTextContent(ptBR.system.loading)
+    expect(screen.queryByRole('link', { name: ptBR.cozinheirosSugeridos.seguir })).toBeNull()
+  })
+
   it('digitar ≥3 chars dispara a busca e troca os resultados', async () => {
     const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ cooks: [{ name: 'Achado', handle: 'achado', image: null }], nextCursor: null }), {

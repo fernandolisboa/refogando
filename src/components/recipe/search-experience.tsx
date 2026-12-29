@@ -1383,7 +1383,7 @@ function BuscarNaWebCard({
  *    faceta), leva ao `/create` cru (gerar do zero) — sem `?q=` espúrio.
  *  - VISITANTE → convite de criar conta ou entrar (gerar exige conta), os dois voltando para a busca.
  *
- * Enquanto a sessão resolve (`sessionPending`), mostra o ramo logado (otimista): o pior caso é um clique
+ * Enquanto a sessão não responde (`sessionPending`: pendente ou falhada), mostra o ramo logado (otimista): o pior caso é um clique
  * que cai no gate de escrita do servidor — nunca um flash do convite pra quem está logado. O ícone Sparkles
  * é decorativo (`aria-hidden`); o rótulo nomeia o link/seção.
  */

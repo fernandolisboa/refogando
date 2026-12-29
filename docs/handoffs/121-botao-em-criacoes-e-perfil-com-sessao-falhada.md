@@ -3,7 +3,7 @@
 **Data:** 2026-12-29.
 **Base:** `ab5a89d`.
 **Migração:** nenhuma.
-**ADR:** nenhum (segue o ADR-0067).
+**ADR:** nota no 2º adendo de 29/12 do ADR-0067.
 **Política:** sem mudança (nenhum dado novo).
 
 ## 1. Escopo
@@ -21,6 +21,7 @@
 ## 3. Landmines
 
 - Convite para entrar só com `view === 'out'`.
+- A nova tentativa passa por `pending`: use `useAccountUnresolved` onde o convite reapareceria.
 - `ProfileFollowSection` agora usa `useLocale` (via `AccountCheckNotice`): teste que renderiza o perfil
   público precisa de `LocaleProvider`.
 

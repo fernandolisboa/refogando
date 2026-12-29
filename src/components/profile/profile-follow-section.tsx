@@ -87,7 +87,7 @@ export function ProfileFollowSection({
   initialFollowerCount: number
   /** Contagem de SEGUINDO — estática SSR (não muda no clique do viewer; perfil anon-cacheável). */
   followingCount: number
-  /** Rótulos já localizados (a view é prop-driven por `m`; a ilha só hooka a SESSÃO, não o locale). */
+  /** Rótulos já localizados (a view é prop-driven por `m`; do provider de locale só o `AccountCheckNotice` depende). */
   labels: Messages['perfilPublico']
 }) {
   const mp = labels
