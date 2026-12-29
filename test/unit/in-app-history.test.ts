@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { stepsBackInApp } from '@/lib/in-app-history'
+import { recipeLocalePaths, samePagePathnames } from '@/i18n/page-paths'
 
 const u = (path: string) => `https://refogando.example${path}`
 const steps = (...paths: string[]) => stepsBackInApp(paths.map(u), paths.length - 1)
@@ -48,9 +49,15 @@ describe('stepsBackInApp com âncoras', () => {
 
 describe('stepsBackInApp depois de trocar o idioma', () => {
   const at = (path: string) => `https://app.example${path}`
+  const samePage = samePagePathnames(recipeLocalePaths('abc', { 'pt-BR': 'tiramisu', 'en-US': 'tiramisu-1' }))
 
   it('pula a mesma tela com o slug do outro idioma', () => {
-    const urls = [at('/pt-BR'), at('/pt-BR/recipes/bolo'), at('/en-US/recipes/cake')]
-    expect(stepsBackInApp(urls, 2, ['/recipes/bolo', '/recipes/cake'])).toBe(2)
+    const urls = [at('/pt-BR'), at('/pt-BR/recipes/tiramisu'), at('/en-US/recipes/tiramisu-1')]
+    expect(stepsBackInApp(urls, 2, samePage)).toBe(2)
+  })
+
+  it('não pula outra receita que tem neste idioma o slug que esta tem no outro', () => {
+    const urls = [at('/pt-BR'), at('/pt-BR/recipes/tiramisu-1'), at('/pt-BR/recipes/tiramisu')]
+    expect(stepsBackInApp(urls, 2, samePage)).toBe(1)
   })
 })

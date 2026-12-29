@@ -25,3 +25,13 @@ export function readLocalePaths(): Partial<LocalePaths> {
   const value = document.querySelector(`[${LOCALE_PATHS_ATTR}]`)?.getAttribute(LOCALE_PATHS_ATTR)
   return value ? (JSON.parse(value) as LocalePaths) : {}
 }
+
+/**
+ * Os pathnames (com prefixo) que são a mesma tela: cada caminho no SEU idioma, e o do id em todos. Sem o
+ * prefixo não serve: o slug é único só dentro do idioma, e o de um pode ser o de outra receita no outro.
+ */
+export function samePagePathnames(paths: Partial<LocalePaths>): string[] {
+  return SUPPORTED_LOCALES.flatMap((locale) =>
+    [paths[locale], paths.id].flatMap((path) => (path ? [`/${locale}${path}`] : [])),
+  )
+}
