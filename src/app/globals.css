@@ -339,6 +339,14 @@
   }
 }
 
+/* Enquanto o esqueleto de rota (`(com-carregamento)/loading.tsx`) está na tela, o rodapé não pinta. O
+   esqueleto é mais baixo que a tela e o conteúdo chega depois, no mesmo HTML: um rodapé visível ali salta
+   quando ele entra (review geral R7). `visibility` porque elemento invisível não conta como salto de layout;
+   empurrar o rodapé para baixo com altura mínima só troca o salto de lugar nas telas curtas. */
+body:has(> #conteudo > [data-carregando-rota]) > footer {
+  visibility: hidden;
+}
+
 /* Barra de navegação pendente (`RecipeLink`): fina, no topo da tela, enquanto o clique num link de
    receita espera o servidor. Só aparece depois de 150 ms (navegação já pré-carregada não pisca) e anda
    devagar até 90% sem nunca "terminar": some quando a página nova chega. Com movimento reduzido, o gate
