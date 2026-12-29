@@ -64,3 +64,8 @@ As primitivas têm teste de componente no seam jsdom `test/ui/**` (ADR-0015): re
 - Telas novas e refatoradas compõem `<Button>/<Input>/<Select>/<Badge>/<Alert>/<ToggleGroup>/<Avatar>/<Card>` em vez de strings de `className` — uma fonte por primitiva, a11y de referência (Radix), variantes tipadas (CVA).
 - **Invariantes de ADR-0015 preservados:** erva só no selo `origin=catalog`; âmbar (não vermelho) no aviso; brand-strong=fundo / brand-ink=texto de marca; foco visível; nomes de componente de **domínio** continuam por Receita (o primitivo genérico `ui/card.tsx` existe, mas `recipe-result-item` **compõe** `Card` sem virar "RecipeCard").
 - **Reversível como ADR-0010 pede:** a camada de alias é aditiva; remover o shadcn é apagar `ui/*` e o bloco `@theme inline` — os tokens e o vocabulário `--color-*` originais ficam intactos.
+
+## Adendo (2026-12-29, review geral parte 12): toque e "tentar de novo"
+
+- **Toque (`pointer: coarse`).** Campos têm letra de 16px (regra no `globals.css`, fora de `@layer`, para valer também nos `<input>` crus): abaixo disso o Safari do iPhone dá zoom ao focar. `Input`, `NativeSelect` (`default`/`field`) e `Button` (`default`/`lg`, mais a ação principal em qualquer tamanho) têm 44px de altura. Com mouse nada muda. O `sm` secundário e o ícone continuam compactos, para as linhas densas.
+- **"Tentar de novo" é `ui/retry-button`** (`RetryButton`): quando o bloco de erro sai da tela, o foco fica no trecho em volta, não no `body`. `test/unit/retry-buttons.test.ts` reprova o `Button` cru. Botão que fica na tela e só trava (o "Carregar mais" dos feeds) usa `aria-disabled`.
