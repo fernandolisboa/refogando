@@ -40,6 +40,8 @@ type QueueItem = Omit<CatalogQueueItem, 'createdAt'> & { createdAt: string }
  */
 type DraftDetail = { view: RecipeView; gallery: GalleryImage[] }
 
+const FOCUS_TITLE = 'rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+
 export function CatalogRecipeQueue() {
   const { messages, locale } = useLocale()
   const m = messages.curadoria
@@ -84,7 +86,10 @@ export function CatalogRecipeQueue() {
     ;(target ?? fallback)?.focus()
   }, [focusRequest])
 
-  /** O vizinho do cartão que vai sair (o de baixo; no fim da lista, o de cima). */
+  /**
+   * O vizinho do cartão que vai sair (o de baixo; no fim da lista, o de cima). O foco vai ao TÍTULO dele, não a
+   * um botão: um segundo Enter (ou a tecla presa) aprovaria a próxima receita sem ela ter sido vista.
+   */
   function neighborId(list: QueueItem[], id: string): string | null {
     const i = list.findIndex((q) => q.recipeId === id)
     return (list[i + 1] ?? list[i - 1])?.recipeId ?? null
@@ -135,7 +140,7 @@ export function CatalogRecipeQueue() {
   async function approve(item: QueueItem): Promise<void> {
     const next = neighborId(shown, item.recipeId)
     await act(item.recipeId, `/api/curate/recipes/${item.recipeId}/approve`, () => {
-      setFocusRequest({ id: next && `fila-aprovar-${next}` })
+      setFocusRequest({ id: next && `fila-item-${next}` })
       setQueue((prev) => prev.filter((q) => q.recipeId !== item.recipeId))
     })
   }
@@ -160,7 +165,7 @@ export function CatalogRecipeQueue() {
       setRejected((prev) => [{ ...item, curationStatus: 'rejected', reviewNote: rejectedNote }, ...prev])
       setRejectingId(null)
       setNote('')
-      setFocusRequest({ id: next && `fila-aprovar-${next}` })
+      setFocusRequest({ id: next && `fila-item-${next}` })
     } catch {
       setErrorId(item.recipeId)
     } finally {
@@ -171,7 +176,7 @@ export function CatalogRecipeQueue() {
   async function restore(item: QueueItem): Promise<void> {
     const next = neighborId(rejected, item.recipeId)
     await act(item.recipeId, `/api/curate/recipes/${item.recipeId}/unreject`, () => {
-      setFocusRequest({ id: next && `fila-restaurar-${next}`, fallback: 'rejected' })
+      setFocusRequest({ id: next && `fila-rejeitada-${next}`, fallback: 'rejected' })
       setRejected((prev) => prev.filter((q) => q.recipeId !== item.recipeId))
       setQueue((prev) => [...prev, { ...item, curationStatus: 'pending', reviewNote: null }])
     })
@@ -356,7 +361,7 @@ export function CatalogRecipeQueue() {
                 key={item.recipeId}
                 className="flex flex-col gap-2 rounded-md border border-border bg-surface px-4 py-3"
               >
-                <span className="text-sm text-fg">
+                <span id={`fila-item-${item.recipeId}`} tabIndex={-1} className={`text-sm text-fg ${FOCUS_TITLE}`}>
                   <span className="font-medium">{item.titulo ?? '—'}</span>
                 </span>
                 <span className="text-xs text-muted">{meta(item)}</span>
@@ -443,7 +448,6 @@ export function CatalogRecipeQueue() {
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     <Button
-                      id={`fila-aprovar-${item.recipeId}`}
                       type="button"
                       size="sm"
                       onClick={() => void approve(item)}
@@ -527,12 +531,11 @@ export function CatalogRecipeQueue() {
                 key={item.recipeId}
                 className="flex flex-col gap-2 rounded-md border border-border bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
-                <span className="text-sm text-fg">
+                <span id={`fila-rejeitada-${item.recipeId}`} tabIndex={-1} className={`text-sm text-fg ${FOCUS_TITLE}`}>
                   <span className="font-medium">{item.titulo ?? '—'}</span>
                   {item.reviewNote && <span className="text-muted">{` · ${item.reviewNote}`}</span>}
                 </span>
                 <Button
-                  id={`fila-restaurar-${item.recipeId}`}
                   type="button"
                   variant="secondary"
                   size="sm"

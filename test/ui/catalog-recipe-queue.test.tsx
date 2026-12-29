@@ -188,8 +188,8 @@ describe('CatalogRecipeQueue — foco quando o botão sai da tela (R20)', () => 
   const queue = { ok: true, status: 200, body: { queue: [pending(A, 'Carbonara'), pending(B, 'Ramen')], rejected: [] } } as const
   const ok = { ok: true, status: 200, body: {} } as const
 
-  it('aprovar pelo teclado leva o foco ao "Aprovar" do vizinho; no último, ao título da fila', async () => {
-    mockFetch({
+  it('aprovar leva o foco ao título do vizinho (um Enter a mais não aprova); no último, ao título da fila', async () => {
+    const fetchMock = mockFetch({
       'GET /api/curate/recipes/queue': queue,
       [`POST /api/curate/recipes/${A}/approve`]: ok,
       [`POST /api/curate/recipes/${B}/approve`]: ok,
@@ -200,8 +200,13 @@ describe('CatalogRecipeQueue — foco quando o botão sai da tela (R20)', () => 
 
     screen.getAllByRole('button', { name: M.filaAprovar })[0].focus()
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(screen.getByRole('button', { name: M.filaAprovar })).toHaveFocus())
+    await waitFor(() => expect(screen.getByText('Ramen').parentElement).toHaveFocus())
 
+    await user.keyboard('{Enter}{Enter}')
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/approve'))).toHaveLength(1)
+
+    await user.tab()
+    expect(screen.getByRole('button', { name: M.filaAprovar })).toHaveFocus()
     await user.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByRole('heading', { name: M.filaTitulo })).toHaveFocus())
   })
@@ -224,6 +229,6 @@ describe('CatalogRecipeQueue — foco quando o botão sai da tela (R20)', () => 
     await user.keyboard('{Enter}')
     screen.getByRole('button', { name: M.filaRejeitarConfirmar }).focus()
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(screen.getByRole('button', { name: M.filaAprovar })).toHaveFocus())
+    await waitFor(() => expect(screen.getByText('Ramen').parentElement).toHaveFocus())
   })
 })
