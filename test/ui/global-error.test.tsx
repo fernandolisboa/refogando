@@ -51,6 +51,21 @@ describe('GlobalErrorScreen', () => {
     expect(screen.getByRole('heading', { name: ptBR.system.error })).toBeInTheDocument()
   })
 
+  it('chunk que não carregou: "tentar de novo" recarrega a página, porque o retry relançaria a falha', async () => {
+    const { reload, restore } = stubReload()
+    try {
+      // Reload quieto já gasto há pouco: a tela fica.
+      window.sessionStorage.setItem('app-update-reload', String(Date.now()))
+      const retry = vi.fn()
+      render(<GlobalErrorScreen error={Object.assign(new Error('x'), { name: 'ChunkLoadError' })} retry={retry} />)
+      await userEvent.setup().click(screen.getByRole('button', { name: ptBR.system.retry }))
+      expect(reload).toHaveBeenCalledTimes(1)
+      expect(retry).not.toHaveBeenCalled()
+    } finally {
+      restore()
+    }
+  })
+
   it('ChunkLoadError ⇒ reload quieto, sem relato', () => {
     const { reload, restore } = stubReload()
     try {

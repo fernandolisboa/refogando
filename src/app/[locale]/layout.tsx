@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import { connection } from 'next/server'
-import { LocaleProvider } from '@/i18n/provider'
+import { LocaleTexts } from '@/i18n/locale-texts'
 import { CozinhaVocabProvider } from '@/components/i18n/cozinha-vocab-provider'
 import { RecipeVariantProvider } from '@/components/recipe/recipe-variant-provider'
 import { HomeSearchProvider } from '@/components/recipe/home-search-context'
@@ -142,7 +142,7 @@ export default async function LocaleLayout({
         {/* Reaplica o tema do cookie quando o React monta o `<html>` no client sem o script do `<head>` ter
             rodado (404/500 da página da receita, erro de hidratação). Sem DOM; no caminho normal é no-op. */}
         <ThemeCookieSync />
-        <LocaleProvider initialLocale={locale}>
+        <LocaleTexts locale={locale}>
           <CozinhaVocabProvider value={cozinhaVocab}>
            <RecipeVariantProvider enabled={variantEnabled}>
             {/* ADR-0041: Restrições alimentares salvas no perfil — default pré-marcado na criação, na Sugestão
@@ -181,7 +181,7 @@ export default async function LocaleLayout({
             </RestricoesPerfilProvider>
            </RecipeVariantProvider>
           </CozinhaVocabProvider>
-        </LocaleProvider>
+        </LocaleTexts>
       </body>
     </html>
   )

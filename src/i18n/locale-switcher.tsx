@@ -40,12 +40,13 @@ function switchReturnTo(search: string, next: Locale): string {
 
 /** A troca de idioma, compartilhada pelo seletor e pelo menu da conta (review geral N8). */
 export function useSwitchLocale() {
-  const { locale, setLocale } = useLocale()
+  const { chosenLocale, setLocale } = useLocale()
   const router = useRouter()
   const pathname = usePathname()
 
   return function switchLocale(next: Locale) {
-    if (next === locale) return
+    // Contra o último pedido, não o da tela: voltar atrás com a navegação pendente tem que navegar de novo.
+    if (next === chosenLocale) return
     // Persiste o cookie + sincroniza a chrome (mesmos efeitos de antes). O cookie ainda importa:
     // decide o redirect da raiz `/` no proxy.
     setLocale(next)
@@ -59,13 +60,13 @@ export function useSwitchLocale() {
 }
 
 export function LocaleSwitcher() {
-  const { locale, messages } = useLocale()
+  const { chosenLocale, messages } = useLocale()
   const switchLocale = useSwitchLocale()
 
   return (
     <NativeSelect
       aria-label={messages.locale.label}
-      value={locale}
+      value={chosenLocale}
       onChange={(e) => switchLocale(e.target.value as Locale)}
       uiSize="sm"
       className="hover:border-brand-strong"

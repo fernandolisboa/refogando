@@ -48,7 +48,8 @@ vi.mock('@/server/app-config', async (importOriginal) => {
 })
 
 import Home, { generateMetadata } from '@/app/[locale]/(com-carregamento)/page'
-import { LocaleProvider } from '@/i18n/provider'
+import { LocaleProviderEnUs } from '@/i18n/locale-provider-en-us'
+import { LocaleProviderPtBr } from '@/i18n/locale-provider-pt-br'
 import type { Locale } from '@/i18n/locale'
 
 const BASE = 'https://refogando.example'
@@ -88,10 +89,9 @@ async function renderHome(locale: Locale = 'pt-BR') {
   })) as ReactElement
   // Envolve no LocaleProvider (o layout o faz em prod) pra os hooks de chrome do cliente resolverem.
   // `children` é passado como 3º arg de createElement (não como prop — evita o lint react/no-children-prop);
-  // o cast pra `ComponentType<{ initialLocale: Locale }>` apaga a exigência de `children` na assinatura de
-  // props do overload de createElement (o filho posicional já o supre).
-  const Provider = LocaleProvider as ComponentType<{ initialLocale: Locale }>
-  const Wrapper = () => createElement(Provider, { initialLocale: locale }, el as ReactNode)
+  // o cast apaga a exigência de `children` na assinatura de props do overload (o filho posicional já o supre).
+  const Provider = (locale === 'en-US' ? LocaleProviderEnUs : LocaleProviderPtBr) as ComponentType<object>
+  const Wrapper = () => createElement(Provider, {}, el as ReactNode)
   return renderToStaticMarkup(createElement(Wrapper))
 }
 
