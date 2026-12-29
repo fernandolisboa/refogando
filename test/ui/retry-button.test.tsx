@@ -1,4 +1,4 @@
-import { StrictMode, useState } from 'react'
+import { StrictMode, useRef, useState } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect } from 'vitest'
@@ -41,21 +41,31 @@ describe('RetryButton', () => {
     expect(region).not.toHaveAttribute('tabindex')
   })
 
-  it('não rouba o foco de quem já saiu do botão', async () => {
+  it('não rouba o foco quando o próprio clique o leva a outro lugar', async () => {
     const user = userEvent.setup()
-    function Later() {
+    function Heading() {
       const [shown, setShown] = useState(true)
+      const ref = useRef<HTMLHeadingElement>(null)
       return (
         <div>
-          {shown && <RetryButton>Tentar de novo</RetryButton>}
-          <Button type="button" onClick={() => setShown(false)}>
-            tirar
-          </Button>
+          <h2 ref={ref} tabIndex={-1}>
+            título
+          </h2>
+          {shown && (
+            <RetryButton
+              onClick={() => {
+                ref.current?.focus()
+                setShown(false)
+              }}
+            >
+              Tentar de novo
+            </RetryButton>
+          )}
         </div>
       )
     }
-    render(<Later />)
-    await user.click(screen.getByRole('button', { name: 'tirar' }))
-    expect(screen.getByRole('button', { name: 'tirar' })).toHaveFocus()
+    render(<Heading />)
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(screen.getByRole('heading', { name: 'título' })).toHaveFocus()
   })
 })

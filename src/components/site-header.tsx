@@ -181,7 +181,7 @@ export function SiteHeader() {
       }}
       aria-busy={createPending || undefined}
       className={cn(
-        'rounded-md border border-brand/60 px-3 py-1.5 text-brand-ink transition-colors hover:border-brand hover:bg-brand/10',
+        'rounded-md border border-brand/60 px-3 py-1.5 pointer-coarse:min-h-11 text-brand-ink transition-colors hover:border-brand hover:bg-brand/10',
         createPending && 'cursor-progress',
       )}
     >

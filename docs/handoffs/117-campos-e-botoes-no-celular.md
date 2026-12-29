@@ -3,7 +3,7 @@
 **Data:** 2026-12-29.
 **Base:** `eaf5437`.
 **Migração:** nenhuma.
-**ADR:** adendo ao 0018.
+**ADR:** adendos ao 0017 e ao 0018.
 **Política:** sem mudança (nenhum dado novo).
 
 ## 1. Escopo

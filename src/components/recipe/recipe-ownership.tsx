@@ -176,7 +176,7 @@ export function RecipeOwnerEditButton() {
           ref={button}
           type="button"
           variant="outline"
-          className="max-sm:size-9 max-sm:px-0 aria-disabled:opacity-50"
+          className="max-sm:size-9 pointer-coarse:min-h-9 max-sm:px-0 aria-disabled:opacity-50"
           title={label}
           aria-disabled={stale || undefined}
           onClick={(e) => {

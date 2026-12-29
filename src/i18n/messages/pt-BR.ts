@@ -713,7 +713,7 @@ export const ptBR = {
   // código de validação do handler), nunca a mensagem crua do servidor.
   criar: {
     titulo: 'Criar receita',
-    descricao: 'Escolha ingredientes, cozinha e restrições e a IA gera a receita.',
+    descricao: 'Escolha ingredientes, cozinha e restrições, e a IA gera a receita.',
     descricaoPromptAberto: 'Descreva a receita que você quer e a IA gera para você.',
     modoLegenda: 'Modo de criação',
     modoEstruturado: 'Escolher ingredientes',
@@ -2966,7 +2966,7 @@ export const ptBR = {
     buscaTitulo: 'Busque qualquer prato',
     buscaTexto: 'Digite um prato, um ingrediente ou um estilo. Não achou o que queria? Com a conta, dá para gerar a receita com IA a partir da própria busca.',
     criarTitulo: 'Crie a sua receita',
-    criarTexto: 'Em “Criar”, a IA monta uma receita do seu jeito: por um formulário, descrevendo o prato de uma vez ou conversando. O que você cria fica em “Minhas receitas”.',
+    criarTexto: 'Em “Criar”, a IA monta uma receita do seu jeito: escolhendo ingredientes, descrevendo o prato de uma vez ou conversando. O que você cria fica em “Minhas receitas”.',
     minhasReceitasTitulo: 'Suas receitas',
     minhasReceitasTexto: 'Aqui ficam as receitas que você criou e as que salvou. Toque em “Salvar” numa receita e ela aparece em “Salvos”, onde dá para organizar em coleções.',
     planejarTitulo: 'Planeje a semana',

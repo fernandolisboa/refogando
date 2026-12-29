@@ -641,7 +641,7 @@ export const enUS: Messages = {
   // Tela CRIAR estruturada (#58), mesma substância traduzida (ADR-0001, não byte-idêntica).
   criar: {
     titulo: 'Create a recipe',
-    descricao: 'Choose ingredients, cuisine and restrictions and the AI generates the recipe.',
+    descricao: 'Choose ingredients, cuisine and restrictions, and the AI generates the recipe.',
     descricaoPromptAberto: 'Describe the recipe you want and the AI generates it for you.',
     modoLegenda: 'Creation mode',
     modoEstruturado: 'Choose ingredients',
@@ -2805,7 +2805,7 @@ export const enUS: Messages = {
     buscaTitulo: 'Search for any dish',
     buscaTexto: 'Type a dish, an ingredient or a style. Can’t find what you want? With an account, you can generate the recipe with AI right from your search.',
     criarTitulo: 'Create your own recipe',
-    criarTexto: 'In “Create”, AI builds a recipe your way: with a form, by describing the dish in one go, or by chatting. What you create lives in “My recipes”.',
+    criarTexto: 'In “Create”, AI builds a recipe your way: by choosing ingredients, by describing the dish in one go, or by chatting. What you create lives in “My recipes”.',
     minhasReceitasTitulo: 'Your recipes',
     minhasReceitasTexto: 'The recipes you created and the ones you saved live here. Tap “Save” on a recipe and it shows up in “Saved”, where you can organize it into collections.',
     planejarTitulo: 'Plan your week',

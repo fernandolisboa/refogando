@@ -185,7 +185,9 @@ export function FollowListModal({
               type="button"
               variant="secondary"
               size="sm"
-              disabled={loadingMore}
+              // Travado sem `disabled`, para o foco não cair no `body` (o `onLoadMore` ignora o 2º clique).
+              aria-disabled={loadingMore}
+              className="aria-disabled:opacity-50"
               onClick={() => void onLoadMore()}
             >
               {mp.carregarMais}

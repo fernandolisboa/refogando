@@ -80,9 +80,9 @@ export function GenerationResultRegion({
         <p className="text-fg">{m.erroCarregarReceita}</p>
         {result.advisory && <p className="max-w-[60ch] text-muted">{result.advisory}</p>}
         <div>
-          <Button type="button" variant="secondary" onClick={onRecarregar}>
+          <RetryButton type="button" variant="secondary" onClick={onRecarregar}>
             {m.tentarCarregarNovamente}
-          </Button>
+          </RetryButton>
         </div>
       </>
     )

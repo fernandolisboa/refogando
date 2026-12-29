@@ -42,3 +42,5 @@ REST-sem-SDK mata o problema crônico de cutoff do npm e ainda deixa o provedor 
 - A config do admin cresce: `imageGen { enabled, model, dailyCapByRole }`.
 - Imagem gerada vira uma linha `recipe_image` (`provenance = ai_generated`, ADR-0016); imagem moderada **continua contando** no teto (custo já gasto, não devolve slot).
 - Trocar o provedor/modelo de imagem é trocar a config (ou a impl de `generateDishImage`), não migração de dado.
+
+**Adendo (2026-12-29, review geral parte 12).** Na miniatura da lista (foto de cerca de 128px) o selo aparece curto, "✨ IA" / "✨ AI"; o rótulo inteiro segue no `title` e no texto para leitor de tela. Nos cards grandes e na página da receita ele continua por extenso.

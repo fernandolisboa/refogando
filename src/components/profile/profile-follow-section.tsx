@@ -202,7 +202,8 @@ export function ProfileFollowSection({
             // "Seguir" é a ação principal do perfil alheio; "Seguindo" é estado feito, sem peso de botão principal.
             variant={isFollowing ? 'secondary' : 'default'}
             size="sm"
-            className="disabled:opacity-70"
+            // Mesma altura nos dois estados: sem isto, o toque em "Seguir" encolhe o botão e puxa a página.
+            className="pointer-coarse:min-h-11 disabled:opacity-70"
           >
             {isFollowing ? mp.seguindo : mp.seguir}
           </Button>

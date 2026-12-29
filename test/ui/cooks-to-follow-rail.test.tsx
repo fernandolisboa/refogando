@@ -160,3 +160,12 @@ describe('CooksToFollowRail (#278) — cartão rico (apresentacional)', () => {
     expect(seguindo).not.toHaveClass('text-brand-ink')
   })
 })
+
+describe('CookCard: contagem de receitas (R11)', () => {
+  it('não fica dentro de um trecho que corta o texto', () => {
+    renderRail([cook('joao-pedro', 'João Pedro', { recipeCount: 18 })])
+    const count = screen.getByText(M.receitasContagem.replace('{n}', '18'))
+    expect(count.closest('.truncate, [class*="line-clamp"]')).toBeNull()
+    expect(count).toHaveClass('whitespace-nowrap')
+  })
+})

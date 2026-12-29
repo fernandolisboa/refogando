@@ -22,6 +22,7 @@ import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { Textarea } from '@/components/ui/textarea'
 import { useConversationChat, type ChatMessage } from '@/hooks/use-conversation-chat'
 import { recipeDetailPath } from '@/domain/recipe-detail-route'
@@ -295,9 +296,9 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
             {/* Fase 2 de billing (flag-off): upsell ESTÁTICO junto da mensagem de limite, só `free`. */}
             {errorKey === 'limite_geracao' && isFreePlanViewer && <QuotaUpsellCard />}
             <div>
-              <Button type="button" variant="secondary" onClick={redestilar}>
+              <RetryButton type="button" variant="secondary" onClick={redestilar}>
                 {m.redestilar}
-              </Button>
+              </RetryButton>
             </div>
           </div>
         )}
@@ -308,9 +309,9 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
             <p className="font-medium text-fg">{m.quedaTitulo}</p>
             <p className="text-sm text-muted">{m.quedaNota}</p>
             <div>
-              <Button type="button" variant="secondary" onClick={redestilar}>
+              <RetryButton type="button" variant="secondary" onClick={redestilar}>
                 {m.retomar}
-              </Button>
+              </RetryButton>
             </div>
           </div>
         )}
@@ -328,7 +329,7 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
               <p className="text-fg">{m.erroCarregarReceita}</p>
               {result.advisory && <p className="max-w-[60ch] text-muted">{result.advisory}</p>}
               <div>
-                <Button
+                <RetryButton
                   type="button"
                   variant="secondary"
                   onClick={() => {
@@ -337,7 +338,7 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
                   }}
                 >
                   {m.tentarCarregarNovamente}
-                </Button>
+                </RetryButton>
               </div>
             </>
           ) : (

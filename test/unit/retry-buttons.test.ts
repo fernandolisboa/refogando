@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest'
  * Fora: `global-error-screen` (a tentativa troca o documento inteiro, não sobra para onde ir).
  */
 const root = join(__dirname, '..', '..', 'src')
-const RETRY = /\{(sys\.retry|messages\.system\.retry|retryLabel|m\.usuariosTentarDeNovo|m\.vocabTentarNovamente|m\.tentarNovamente)\}/
+const RETRY = /\{(sys\.retry|messages\.system\.retry|retryLabel|m\.usuariosTentarDeNovo|m\.vocabTentarNovamente|m\.tentarNovamente|m\.tentarCarregarNovamente|messages\.\w+\.tentarCarregarNovamente|m\.redestilar|m\.retomar)\}/
 
 const offenders = (readdirSync(root, { recursive: true }) as string[])
   .filter((f) => f.endsWith('.tsx') && !f.includes('global-error'))
