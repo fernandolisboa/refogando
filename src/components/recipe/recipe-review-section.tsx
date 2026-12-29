@@ -12,7 +12,7 @@
  *    caminho público) esconde o widget; se já tem avaliação, prefill + Editar/Apagar; senão, o
  *    widget de criar.
  *  - Anônimo (sessão resolvida, sem dado): convite "Entrar para avaliar" (Link p/ /sign-in).
- *  - Enquanto a sessão/fetch pendem: só lista/agregado, sem piscar o widget.
+ *  - Enquanto a sessão/fetch pendem, ou se a leitura da sessão falhou: só lista/agregado, sem widget nem convite.
  *
  * Consome os ROUTE HANDLERS via `fetch` (o servidor é a verdade — impõe sessão/gate/auto-
  * avaliação). Otimista no envio; no sucesso re-busca `GET /reviews` pra refrescar lista+agregado e chama
@@ -25,7 +25,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from '@/components/locale-link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
 import { useLocale } from '@/i18n/provider'
 import { resizeImage } from '@/lib/image-resize'
 import { REPORT_REASON_MAX } from '@/domain/report'
@@ -100,13 +100,12 @@ export function RecipeReviewSection({
 }) {
   const { locale, messages } = useLocale()
   const m = messages.avaliacoes
-  const session = useSession()
+  const account = useAccountView()
   const pathname = usePathname()
   const router = useRouter()
   const returnTo = pathname ?? '/'
 
-  const sessionSettled = !session.isPending
-  const loggedIn = sessionSettled && !session.error && !!session.data
+  const loggedIn = account.view === 'in'
 
   const [reviews, setReviews] = useState(initialReviews)
   const [average, setAverage] = useState(initialAverage)
@@ -442,7 +441,7 @@ export function RecipeReviewSection({
   // avaliação própria moderada é só-leitura; sem estrelas/Editar/Apagar, só o aviso de remoção).
   const showWidget = !canManage && !ownerClient && loggedIn && viewerResolved && !viewerModerated
   const showRemovedNotice = !canManage && !ownerClient && loggedIn && viewerResolved && viewerModerated
-  const showAnonInvite = !canManage && sessionSettled && !loggedIn
+  const showAnonInvite = !canManage && account.view === 'out'
 
   // #365: foto a exibir no widget — o pick novo vence; senão a existente (a menos que marcada p/ remoção).
   const photoDisplaySrc = photoFile ? photoPreview : removePhoto ? null : existingPhotoUrl

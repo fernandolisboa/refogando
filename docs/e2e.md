@@ -13,6 +13,10 @@ Issue #589, decisão no [ADR-0047](adr/0047-e2e-fumaca-playwright-modo-fake.md).
 | `despensa` | ovo e cenoura persistem → "Falta pouco" com farinha e açúcar → "Pôr o que falta na lista" → planeja → "Cozinhei" esvazia a Despensa |
 | `seus-dados` | /me/profile → Baixar meus dados (download JSON com o e-mail da conta e o login, sem a senha) → Excluir minha conta → confirma → home com "Sua conta foi excluída.", deslogado |
 | `console-celular` | admin do seed entra por `/api/auth/sign-in/email` → `/admin` e cada seção de `CONSOLE_GROUPS`: a página nunca fica mais larga que a tela (o rascunho pendente do seed põe um card na fila do Catálogo) |
+| `cardapio-celular` | linha compacta da refeição no celular, e tirar com "Desfazer" |
+| `perfil-sem-salvar` | a queda de rede não apaga o texto do perfil, e sair por um link pergunta antes (ADR-0067) |
+| `voltar-lista` | voltar do detalhe devolve busca, filtros e rolagem (ADR-0066) |
+| `sessao-falha` | leitura da sessão falhando: Receita e Criar mostram um aviso, sem convite para entrar, e "Tentar de novo" recupera (ADR-0067) |
 
 Tudo roda em dois perfis do Chromium: `desktop` e `celular` (Pixel 7, com o menu hambúrguer). `retries: 0`: teste instável é bug, não se mascara com retry.
 

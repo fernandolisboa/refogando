@@ -6,7 +6,8 @@
  * aqui o "Editar" não se repete.
  *
  *  - Dono (no caminho dinâmico, direto; no público, depois da busca): status → imagem → ações.
- *  - Caminho público + ANÔNIMO: `RecipeDetailActions` mostra o convite.
+ *  - Caminho público + ANÔNIMO: `RecipeDetailActions` mostra o convite. Se a leitura da sessão falhou, nada (o
+ *    aviso é o `AccountCheckNotice`, no topo da página).
  *  - PENDENTE (sessão resolvendo, ou logado e busca não voltou) ou INDETERMINADO (erro): nada, para não
  *    piscar "Criar minha versão" para o próprio dono (derivaria em vez de editar).
  *
@@ -64,7 +65,7 @@ export function RecipeManagementArea({
   }
 
   if (!sessionSettled) return null // sessão resolvendo — espera (sem flash).
-  // Anônimo: `RecipeDetailActions` resolve o convite pela própria sessão (sem fetch).
+  // Anônimo ou leitura da sessão que falhou: `RecipeDetailActions` decide pela própria sessão (sem fetch).
   if (!loggedIn) return <RecipeDetailActions view={view} locale={locale} />
   // Não-dono DEFINITIVO (pública de outro / 404): "Criar minha versão" / derivar.
   if (resolution === 'not-owner') {

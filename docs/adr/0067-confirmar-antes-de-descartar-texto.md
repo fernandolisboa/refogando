@@ -64,3 +64,24 @@ segunda.
 Junto, a queda de rede deixou de desmontar o formulário: o `useSession` do app esconde o erro de revalidação
 enquanto há sessão em mãos (só o 401 desloga). Por isso a saída confirmada pelo servidor recarrega a aba na hora
 e avisa as outras (`announceSignOut`), sem esperar o `get-session` seguinte, que pode falhar.
+
+## Adendo 2026-12-29 (2) — a primeira leitura da sessão falhou: não se sabe, não é Visitante
+
+Com sessão em mãos, a falha some no `useSession` (adendo acima). Sem sessão em mãos (a primeira leitura falhou por
+rede, 5xx ou 429), Criar, a Receita e o topo tratavam quem está logado como Visitante e convidavam a entrar (R18).
+
+1. **Três respostas, não duas:** quem decide entre conta e convite usa `useAccountView`. Só `out` (o servidor disse
+   que não há sessão) convida a entrar; `unknown` mostra erro com "Tentar de novo". Quem já foi confirmado como
+   Visitante continua `out` se uma leitura seguinte falhar, até entrar na conta (`forgetConfirmedVisitor`).
+2. **Um aviso por tela.** Tela que é toda da conta troca o conteúdo por `LoadError`. Tela com conteúdo público (a
+   Receita, a escolha do caminho em Criar) mantém o conteúdo, esconde as ações da conta e usa `AccountCheckNotice`.
+3. **O topo** troca "Entrar" por "Tentar de novo". Antes, a falha valia como Visitante para não travar a página; ela
+   continua sem travar, e a leitura pública segue livre.
+4. **Retomar conversa espera a sessão:** a busca parte quando há sessão, senão a mesma queda de rede a deixaria
+   como "não encontrada" mesmo depois de a sessão voltar.
+
+Fora daqui, por enquanto: a Busca, o perfil público ("Entrar para seguir"), Cozinheiros e a faixa da home ainda
+tratam a falha como Visitante, e o topo esconde as seções pessoais e o sino até a sessão responder.
+
+Limite: quem estava como Visitante, entrou por **outra aba** e tem a leitura seguinte desta aba falhando ainda vê o
+convite, até a próxima leitura que der certo.

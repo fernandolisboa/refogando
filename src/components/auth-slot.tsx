@@ -14,10 +14,9 @@
  * - carregando (isPending): espaçador puramente visual com dimensão concreta (sem CLS).
  *   É `aria-hidden` (sai da árvore de a11y) — não anuncia "carregando"; é só reserva de
  *   espaço pra a barra não pular. Sem `aria-busy` aqui: num nó aria-hidden ele seria morto;
- * - erro de leitura (error != null): fail-open → trata como anônimo (Visitante preserva
- *   acesso público de leitura; o gating de escrita real é server-side requireSession,
- *   não da chrome — nunca travar a chrome num erro de get-session);
- * - anônimo: Link "Entrar" → /sign-in;
+ * - falha de leitura (rede, 5xx, 429, sem sessão em mãos): não se sabe se a pessoa entrou, então nem menu
+ *   nem "Entrar": um botão de nova tentativa. A leitura pública segue livre (o gate de escrita é do servidor);
+ * - anônimo (o servidor disse que não há sessão): Link "Entrar" → /sign-in;
  * - autenticado (#267): avatar + nome viram o GATILHO de um menu dropdown (Radix) com os atalhos
  *   da conta — Ver meu perfil público (`/u/<handle>`), Editar perfil (`/me/profile`), Painel
  *   (`/admin`, só curador+), tema e idioma, e Sair (signOut + refetch). "Painel" e "Sair" deixaram a nav/cluster
@@ -30,10 +29,13 @@ import { ChevronDownIcon } from 'lucide-react'
 import { useLocale } from '@/i18n/provider'
 import { localePrefixedPath } from '@/i18n/locale-path'
 import { useSession, signOut } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
 import { useOnTabReturn } from '@/components/use-tab-return'
 import { forgetTabs } from '@/components/nav/last-tab-store'
 import { PreferencesMenuItems } from '@/components/preferences-menu-items'
 import { Button } from '@/components/ui/button'
+import { LoadError } from '@/components/ui/load-error'
+import { RetryButton } from '@/components/ui/retry-button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,11 +53,12 @@ import { leaveThen } from '@/lib/leave-guard'
 export function AuthSlot({
   preferences = true,
 }: {
-  /** Idioma e tema no menu da conta (review geral N8). O menu do celular já os mostra fora do menu. */
+  /** Idioma e tema no menu da conta (review geral N8). `false` no menu do celular, que já os mostra fora dele. */
   preferences?: boolean
 }) {
   const { locale, messages } = useLocale()
-  const { data: session, isPending, error, refetch } = useSession()
+  const { data: session, isPending, refetch } = useSession()
+  const account = useAccountView()
   const pathname = usePathname()
   // `firstNavRef` e os dois efeitos ficam ACIMA de todos os early returns (regra dos hooks:
   // ordem incondicional). São PURAMENTE aditivos — não mudam nada do comportamento abaixo.
@@ -89,10 +92,26 @@ export function AuthSlot({
     return <span aria-hidden="true" className="inline-flex h-8 min-w-[5rem] items-center" />
   }
 
-  // Anônimo (sem sessão) OU erro de leitura (fail-open): afordância de "Entrar".
+  if (account.view === 'unknown') {
+    const motivo = messages.system.contaNaoVerificada
+    // No menu do celular o motivo vai escrito: no toque, o `title` não aparece.
+    if (!preferences) return <LoadError message={motivo} onRetry={account.retry} />
+    return (
+      <RetryButton
+        variant="secondary"
+        size="sm"
+        title={motivo}
+        onClick={account.retry}
+      >
+        {messages.system.retry}
+      </RetryButton>
+    )
+  }
+
+  // Anônimo (sem sessão): afordância de "Entrar".
   // variant="secondary" (não primária): no header a única ação destacada é o pill "Criar"
   // (protótipo). "Entrar" é silenciosa.
-  if (error || !session) {
+  if (!session) {
     const returnTo = pathname ?? '/'
     return (
       <Button asChild variant="secondary" size="sm">

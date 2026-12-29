@@ -21,7 +21,7 @@ import { useEffect, useState } from 'react'
 import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { ShoppingCart } from 'lucide-react'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
 import { useLocale } from '@/i18n/provider'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -42,19 +42,17 @@ export function RecipeShoppingListButton({
 }) {
   const { messages } = useLocale()
   const m = messages.listaDeCompras
-  const session = useSession()
+  const account = useAccountView()
   const pathname = usePathname()
   const returnTo = pathname ?? '/'
   const { porcoes } = usePortionScale()
 
   const [open, setOpen] = useState(false)
 
-  const sessionSettled = !session.isPending
-  const loggedIn = sessionSettled && !session.error && !!session.data
+  // Sem saber se há conta (carregando ou falha), nem o botão nem o convite: quem avisa é o `AccountCheckNotice`.
+  if (account.view === 'pending' || account.view === 'unknown') return null
 
-  if (!sessionSettled) return null
-
-  if (!loggedIn) {
+  if (account.view === 'out') {
     return (
       <Link
         href={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`}

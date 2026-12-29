@@ -39,6 +39,8 @@ import { useLocale } from '@/i18n/provider'
 import { useReportFlag } from '@/hooks/use-report-flag'
 import { VisitorInvite } from './visitor-invite'
 import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -144,6 +146,7 @@ export function CreateStructuredExperience({
   const cozinhaVocab = useCozinhaVocab() // #317: opções de cozinha do leitor data-driven
   const variantEnabled = useRecipeVariantEnabled() // #423: a feature "gerar 2" está ligada?
   const session = useSession()
+  const account = useAccountView()
   const pathname = usePathname()
   const returnTo = pathname ?? '/create'
   // Fase 2 de billing (flag-off): o guard abaixo já garante sessão presente quando este ramo
@@ -415,15 +418,15 @@ export function CreateStructuredExperience({
   useReportFlag(status === 'result' && view != null, onRecipeShownChange)
 
   // ── Guard de sessão (decisão 4) ─────────────────────────────────────────────
-  if (session.isPending) {
+  if (account.view === 'pending') {
     return (
       <div aria-busy="true" className="text-muted">
         {messages.system.loading}
       </div>
     )
   }
-  // Sem `session.data`: um erro passageiro do refetch com a sessão ainda na mão não troca os campos.
-  if (!session.data) {
+  if (account.view === 'unknown') return <LoadError message={messages.system.contaNaoVerificada} onRetry={account.retry} />
+  if (account.view === 'out') {
     return (
       <div className="mx-auto flex max-w-sm flex-col gap-4">
         {!hideIntro && (

@@ -21,6 +21,8 @@ import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { RetryButton } from '@/components/ui/retry-button'
 import { Textarea } from '@/components/ui/textarea'
@@ -71,6 +73,7 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
   const m = messages.conversa
   const cozinhaVocab = useCozinhaVocab() // #317: rótulo de cozinha do leitor (contexto ativo)
   const session = useSession()
+  const account = useAccountView()
   const pathname = usePathname()
   const returnTo = pathname ?? '/create'
 
@@ -103,7 +106,7 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
     redestilar,
     confirmarApagar,
     novaConversa,
-  } = useConversationChat({ locale, resumeSessionId })
+  } = useConversationChat({ locale, resumeSessionId, sessionReady: account.view === 'in' })
 
   // Modal da transcrição completa (#104 S3) — estado LOCAL desta vista (o hook não o conhece).
   const [transcricaoAberta, setTranscricaoAberta] = useState(false)
@@ -123,14 +126,14 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
   const placeholderAtual = placeholders[placeholderIdx % placeholders.length]
 
   // ── Guard de sessão (Visitante não usa o chat) ──────────────────────────────
-  if (session.isPending || resuming) {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
-  if (session.error || !session.data) {
+  const carregando = (
+    <div aria-busy="true" className="text-muted">
+      {messages.system.loading}
+    </div>
+  )
+  if (account.view === 'pending') return carregando
+  if (account.view === 'unknown') return <LoadError message={messages.system.contaNaoVerificada} onRetry={account.retry} />
+  if (!session.data) {
     return (
       <div className="mx-auto flex max-w-sm flex-col gap-4">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">{m.titulo}</h1>
@@ -141,6 +144,7 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
       </div>
     )
   }
+  if (resuming) return carregando
   // Retomada falhou (404/rede): mensagem clara + caminho para uma conversa NOVA. A entrada
   // limpa do Modo Conversa agora é a tela CRIAR unificada (NÃO `/conversation`).
   if (resumeFailed) {
