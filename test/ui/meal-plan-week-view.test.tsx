@@ -526,11 +526,18 @@ describe('MealPlanWeekView — carregando a semana (review geral R19)', () => {
   })
 
   it('a recarga depois de uma ação falha: a refeição na tela fica, e nenhum dia é dado como vazio', async () => {
+    let release = () => {}
     let fail = false
+    let gated = false
     mockFetch({
       entries: [entry()],
       copy: { status: 200, body: { ok: true, addedCount: 2, skippedCount: 0 } },
-      loadGate: () => (fail ? Promise.reject(new Error('rede')) : Promise.resolve()),
+      loadGate: () =>
+        fail
+          ? Promise.reject(new Error('rede'))
+          : gated
+            ? new Promise((res) => (release = res))
+            : Promise.resolve(),
     })
     render(view())
     await waitLoaded(1)
@@ -539,6 +546,17 @@ describe('MealPlanWeekView — carregando a semana (review geral R19)', () => {
     expect(await screen.findByText(M.erroCarregar)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Feijoada' })).toBeInTheDocument()
     expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
+
+    // "Tentar de novo" avisa que carrega, sem tirar a refeição da tela.
+    fail = false
+    gated = true
+    await userEvent.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(screen.getByText(ptBR.system.loading)).toBeInTheDocument()
+    expect(dayCard(TODAY).closest('ol')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('link', { name: 'Feijoada' })).toBeInTheDocument()
+    release()
+    await waitLoaded(1)
+    expect(screen.getAllByText(M.vazioDia)).toHaveLength(6)
   })
 
   it('trocar de semana pela URL (aba, voltar) não relê o aviso da refeição tirada', async () => {

@@ -476,8 +476,8 @@ export function MealPlanWeekView() {
   const removedIds = new Set(removed.map((r) => r.entry.id))
   const loaded = loadedWeek === weekStart
   const visible = loaded ? entries.filter((e) => !removedIds.has(e.id)) : []
-  // Sem a semana na mão e sem erro: ainda vem. `known`: a tela pode afirmar o que a semana tem (ou não tem).
-  const loading = !loaded && status !== 'error'
+  // `loading`: a semana ainda vem (inclusive no "Tentar de novo"). `known`: a tela pode afirmar o que ela tem ou não.
+  const loading = status === 'loading' || (!loaded && status !== 'error')
   const known = loaded && status === 'idle'
   const planned = visible.length
   // Anotações não têm ingredientes: sem nenhuma Receita na semana, não há lista a gerar.
@@ -518,8 +518,8 @@ export function MealPlanWeekView() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* Sempre no lugar, com largura fixa: aparecer depois da carga quebraria a linha dos botões. */}
-          <span className="min-w-[9.75rem] text-sm text-muted md:text-right">
+          {/* Sempre no lugar, com tamanho reservado: aparecer depois da carga empurraria os botões e os dias. */}
+          <span className="min-h-5 min-w-[9.75rem] text-sm text-muted">
             {known && (planned === 1 ? m.resumoSemanaSingular : m.resumoSemana.replace('{n}', String(planned)))}
           </span>
           <Button
@@ -735,11 +735,13 @@ function DayCard({
         )}
       </div>
 
-      {loading ? (
-        // Da altura da linha "Nada planejado": o dia que vem vazio não muda de tamanho.
-        <div aria-hidden className="h-5 w-2/5 animate-pulse rounded bg-border" />
-      ) : bySlot.length === 0 ? (
-        <p className="min-h-5 text-sm text-muted">{known && m.vazioDia}</p>
+      {bySlot.length === 0 ? (
+        loading ? (
+          // Da altura da linha "Nada planejado": o dia que vem vazio não muda de tamanho.
+          <div aria-hidden className="h-5 w-2/5 animate-pulse rounded bg-border" />
+        ) : (
+          <p className="min-h-5 text-sm text-muted">{known && m.vazioDia}</p>
+        )
       ) : (
         <div className="flex flex-col gap-2 md:gap-3">
           {bySlot.map((g) => (
