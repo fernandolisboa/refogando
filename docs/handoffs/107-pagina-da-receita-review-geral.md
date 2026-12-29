@@ -38,3 +38,17 @@ números de produção só saem depois do deploy.
 - **Landmine:** a receita que deixa de ser pública continua navegando pela forma UUID. Um `router.refresh()` que
   passa a mesma página do caminho público para o do dono duplica o conteúdo na tela (build de produção, Next
   16.5.3; com e sem o `Activity`). Se outra ação tirar do ar a receita que está na tela, navegue, não só releia.
+
+## Adendo: textos por idioma
+
+- O navegador baixa só o catálogo do idioma da página: `src/i18n/locale-texts.tsx` (`next/dynamic`, sem `loading`,
+  então sem limite de Suspense) escolhe `locale-provider-pt-br.tsx` ou `locale-provider-en-us.tsx`, que registram o
+  catálogo em `src/i18n/catalog.ts`.
+- **Landmine:** módulo de cliente não importa `@/i18n/messages`, nem por tabela (`import type` pode). Um import só
+  traz os dois idiomas de volta; `test/unit/i18n-bundle.test.ts` percorre o grafo e reprova.
+- Dois componentes de cliente importados direto pelo layout descem os dois: a separação depende do `import()`.
+- Na troca de idioma a tela só muda quando a página nova chega. `useLocale().chosenLocale` é o idioma pedido;
+  `locale` é o que está na tela.
+- O `global-error` leva uma cópia dos seus dois textos (o teste confere contra o catálogo).
+- Teste que monta `LocaleProvider` direto continua valendo: `test/ui/setup.ts` registra os dois catálogos. Depois de
+  `vi.resetModules()`, use o provider do idioma.
