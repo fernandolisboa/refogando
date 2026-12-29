@@ -55,9 +55,16 @@ function subscribeNever() {
  * o React refaz a árvore no client. Aqui, enquanto hidrata, o hook devolve o estado do servidor
  * (pendente) e, logo depois, o valor real; fora da hidratação (componente montado depois, navegação
  * client-side) devolve o valor real direto, sem render extra.
+ *
+ * E uma correção de rede: quando a REVALIDAÇÃO falha (sem rede, 5xx, 429), o Better Auth mantém o `data`
+ * e acrescenta `error`. Aqui o `error` some enquanto há `data`: quem está logado continua logado, e uma tela
+ * não desmonta (levando junto o texto digitado) porque o sinal caiu no mercado. Só o 401 diz "sem sessão"
+ * (e ele zera o `data`). Sem `data`, o erro passa: não deu para saber quem é (`useAccountView`).
  */
 export function useSession(): ReturnType<typeof useSessionStore> {
-  const session = useSessionStore()
+  const store = useSessionStore()
+  const stale = store.data != null && store.error != null && (store.error as { status?: unknown }).status !== 401
+  const session = stale ? { ...store, error: null } : store
   const hydrated = useSyncExternalStore(
     subscribeNever,
     () => true,

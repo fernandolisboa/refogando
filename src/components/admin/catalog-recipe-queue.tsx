@@ -28,6 +28,7 @@ import type { CatalogQueueItem } from '@/server/curate/recipe-curation'
 import { CatalogEditModal } from '@/components/admin/catalog-edit-modal'
 import { CatalogImageControls } from '@/components/admin/catalog-image-controls'
 import { NativeSelect } from '@/components/ui/native-select'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 /** A fila chega via `res.json()` ⇒ `createdAt` vira STRING (não renderizamos data). */
 type QueueItem = Omit<CatalogQueueItem, 'createdAt'> & { createdAt: string }
@@ -301,7 +302,7 @@ export function CatalogRecipeQueue() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-2">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p role="alert" className="rounded-md border border-border bg-bg px-3 py-2 text-sm font-medium text-fg">

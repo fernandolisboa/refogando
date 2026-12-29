@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
 import { formatUsd, type AiCostSummary } from '@/domain/ai-cost-read'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 export function AiCostSection() {
   const { locale, messages } = useLocale()
@@ -63,7 +64,7 @@ export function AiCostSection() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-6">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

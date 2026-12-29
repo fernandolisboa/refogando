@@ -26,6 +26,7 @@ import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 import {
   TRANSLATION_PROVENANCES,
   type TranslationProvenance,
@@ -214,7 +215,7 @@ export function StaleTranslations() {
           desmontado entre estados; só o conteúdo troca. Mesmo recorte de search-experience.tsx. */}
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-3">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

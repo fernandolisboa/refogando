@@ -25,12 +25,13 @@ import Link, { useLinkStatus } from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useOptionalLocale } from '@/i18n/provider'
 import { localizeHref } from '@/i18n/locale-path'
+import { holdLink } from '@/lib/leave-guard'
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types'
 
 /** Quanto o mouse precisa ficar sobre o link para valer o pré-carregamento (passar por cima a caminho de outro não conta). */
 export const HOVER_DWELL_MS = 100
 
-type RecipeLinkProps = Omit<ComponentProps<typeof Link>, 'href'> & { href: string }
+type RecipeLinkProps = Omit<ComponentProps<typeof Link>, 'href' | 'onNavigate'> & { href: string }
 
 export function RecipeLink({ children, href: rawHref, onMouseEnter, onMouseLeave, ...props }: RecipeLinkProps) {
   const router = useRouter()
@@ -49,6 +50,9 @@ export function RecipeLink({ children, href: rawHref, onMouseEnter, onMouseLeave
     <Link
       {...props}
       href={href}
+      onNavigate={(e) => {
+        if (holdLink(href, props.replace === true)) e.preventDefault()
+      }}
       onMouseEnter={(e) => {
         onMouseEnter?.(e)
         cancel()

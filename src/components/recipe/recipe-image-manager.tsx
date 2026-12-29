@@ -24,6 +24,7 @@ import { useRouter } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
 import { resizeImage } from '@/lib/image-resize'
+import { forgetReturnBoxes } from '@/lib/use-return-box'
 import { formatCountdown } from '@/lib/countdown'
 import { Button } from '@/components/ui/button'
 import {
@@ -112,6 +113,11 @@ export function RecipeImageManager({
   const m = messages.detalhe
   const cenarioLabel = messages.cenarioLabel
   const router = useRouter()
+  /** A foto da Receita mudou: relê a página e esquece as listas guardadas com a miniatura antiga (ADR-0066). */
+  function faceChanged() {
+    forgetReturnBoxes()
+    router.refresh()
+  }
   // Fase 2 de billing (flag-off): este componente só monta pro DONO (`view.canManage`), então a
   // sessão já está presente aqui — só o plano decide se o upsell aparece no limite.
   const session = useSession()
@@ -291,7 +297,7 @@ export function RecipeImageManager({
       setGeneratedThisSession(false) // já demos refresh; evita um 2º no close
       setPreview(null)
       setEditBaseId(null) // #285: sai do modo edição ao aplicar
-      router.refresh()
+      faceChanged()
     } catch {
       setGenError('falha')
       setStatus('idle')
@@ -317,7 +323,7 @@ export function RecipeImageManager({
         return
       }
       setStatus('idle')
-      router.refresh()
+      faceChanged()
     } catch {
       setGalleryError('falha')
       setStatus('idle')
@@ -374,7 +380,7 @@ export function RecipeImageManager({
         return
       }
       setStatus('idle')
-      router.refresh() // relê a page server → o hero reflete a nova foto
+      faceChanged() // relê a page server → o hero reflete a nova foto
     } catch {
       setError('falha')
       setStatus('idle')
@@ -394,7 +400,7 @@ export function RecipeImageManager({
         return
       }
       setStatus('idle')
-      router.refresh()
+      faceChanged()
     } catch {
       setError('falha')
       setStatus('idle')

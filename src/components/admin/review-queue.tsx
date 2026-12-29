@@ -26,6 +26,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ModerationCategorySelect } from '@/components/admin/moderation-category-select'
 import type { ModerationCategory } from '@/domain/moderation-category'
 import type { ReviewQueueItem } from '@/server/curate/review'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 /** A fila chega via `res.json()` ⇒ `createdAt` vira STRING ISO (não Date). */
 type ReviewQueueItemJson = Omit<ReviewQueueItem, 'createdAt'> & { createdAt: string }
@@ -154,7 +155,7 @@ export function ReviewQueue() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-3">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

@@ -15,6 +15,9 @@ import '@testing-library/jest-dom/vitest'
 
 const refresh = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
+// ADR-0066: mudou a capa, as listas guardadas para o "voltar" são esquecidas.
+const forgetReturnBoxes = vi.fn()
+vi.mock('@/lib/use-return-box', () => ({ forgetReturnBoxes: (p?: string) => forgetReturnBoxes(p) }))
 const resizeImage = vi.fn(async (f: File): Promise<Blob> => f)
 vi.mock('@/lib/image-resize', () => ({ resizeImage: (f: File) => resizeImage(f) }))
 
@@ -89,6 +92,7 @@ function deferred<T>() {
 }
 
 beforeEach(() => {
+  forgetReturnBoxes.mockClear()
   refresh.mockClear()
   resizeImage.mockClear()
   setPlan('free')
@@ -166,6 +170,7 @@ describe('RecipeImageManager — foto + galeria + preview (#130/#222)', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
     expect(calls.find((c) => c.method === 'DELETE')!.url).toBe(`/api/recipes/${RID}/image`)
     await waitFor(() => expect(refresh).toHaveBeenCalled())
+      expect(forgetReturnBoxes).toHaveBeenCalled()
   })
 
   it('falha do servidor no upload: erro inline e NÃO chama refresh', async () => {
@@ -177,6 +182,7 @@ describe('RecipeImageManager — foto + galeria + preview (#130/#222)', () => {
 
     expect(await screen.findByText(M.imagemErro)).toBeInTheDocument()
     expect(refresh).not.toHaveBeenCalled()
+      expect(forgetReturnBoxes).not.toHaveBeenCalled()
   })
 
   it('resize acima do cap (2 MB): mostra imagemGrande e NÃO chama a rede', async () => {

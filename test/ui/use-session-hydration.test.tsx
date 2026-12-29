@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
  */
 type SessionState = {
   data: { user: { name: string } } | null
-  error: null
+  error: { status?: number } | null
   isPending: boolean
   isRefetching: boolean
   refetch: () => void
@@ -98,5 +98,36 @@ describe('useSession: hidratação casa com o servidor', () => {
     })
     expect(seen[0]).toBe(false)
     expect(container.textContent).toBe('anônimo')
+  })
+})
+
+describe('useSession: revalidação que falha', () => {
+  async function read(state: Partial<SessionState>) {
+    store.set({ ...PENDING, isPending: false, ...state })
+    const { createRoot } = await import('react-dom/client')
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    let last: SessionState | undefined
+    await act(async () => {
+      createRoot(container).render(<Probe onRender={(s) => (last = s)} />)
+    })
+    return last!
+  }
+  const ana = { user: { name: 'Ana' } }
+
+  it('sem rede, 5xx ou 429 com a sessão em mãos: continua logado, sem erro', async () => {
+    for (const error of [{}, { status: 500 }, { status: 429 }]) {
+      const s = await read({ data: ana, error })
+      expect(s.data).toBe(ana)
+      expect(s.error).toBeNull()
+    }
+  })
+
+  it('401 não é escondido', async () => {
+    expect((await read({ data: ana, error: { status: 401 } })).error).toEqual({ status: 401 })
+  })
+
+  it('sem sessão em mãos, o erro passa (não deu para saber quem é)', async () => {
+    expect((await read({ data: null, error: { status: 500 } })).error).toEqual({ status: 500 })
   })
 })

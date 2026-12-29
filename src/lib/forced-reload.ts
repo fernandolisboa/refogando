@@ -10,6 +10,11 @@ export function forceReload(): void {
   window.location.reload()
 }
 
+/** A tela vai embora de qualquer jeito (a conta foi excluída): o `beforeunload` não pergunta. */
+export function allowUnload(): void {
+  forced = true
+}
+
 export const isReloadForced = (): boolean => forced
 
 /** Só para testes: o módulo vive entre testes no jsdom. */

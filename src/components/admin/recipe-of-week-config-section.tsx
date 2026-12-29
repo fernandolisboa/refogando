@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 const SEARCH_DEBOUNCE_MS = 300
 
@@ -175,7 +176,7 @@ export function RecipeOfWeekConfigSection() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-4">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p role="alert" className="rounded-md border border-border bg-bg px-3 py-2 text-sm font-medium text-fg">

@@ -45,6 +45,7 @@ import Link from '@/components/locale-link'
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { errorCode } from '@/lib/http-error'
+import { allowUnload, forceReload } from '@/lib/forced-reload'
 import { signOut } from '@/lib/auth-client'
 import { tourStorageKey } from '@/domain/onboarding-tour'
 import { avisoLegalStorageKey } from '@/domain/legal-notice'
@@ -184,6 +185,7 @@ export function DeleteAccountDialog({
       }
     }
     await signOutWithTimeout()
+    allowUnload() // a conta já não existe: texto não salvo no perfil não segura a saída
     window.location.assign(`/${locale}`)
   }
 
@@ -193,7 +195,7 @@ export function DeleteAccountDialog({
     markAccountNotice('sessao')
     forgetTabs()
     await signOutWithTimeout()
-    window.location.reload()
+    forceReload()
   }
 
   async function excluir() {

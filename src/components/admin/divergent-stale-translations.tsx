@@ -27,6 +27,7 @@ import {
   type TranslationProvenance,
 } from '@/domain/recipe'
 import type { DivergentStaleReason } from '@/domain/translation-divergent-stale'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type DivergentItem = {
   recipeId: string
@@ -188,7 +189,7 @@ export function DivergentStaleTranslations() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-3">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

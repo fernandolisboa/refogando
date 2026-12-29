@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
 import { CatalogRecipeDrawer } from './catalog-recipe-drawer'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type PromotionItem = { rawText: string; count: number }
 
@@ -99,7 +100,7 @@ export function CatalogCuration() {
             é desmontado entre estados; só o conteúdo troca. Recorte de search-experience.tsx. */}
         <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-2">
           {loading ? (
-            <p className="text-sm text-muted">{sys.loading}</p>
+            <LoadingSkeleton label={sys.loading} />
           ) : loadError ? (
             <div className="flex flex-col items-start gap-2">
               <p

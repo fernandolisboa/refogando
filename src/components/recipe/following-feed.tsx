@@ -27,6 +27,9 @@ import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import type { SearchResult } from '@/domain/recipe-search-read'
 import type { FeedResponse } from '@/domain/recipe-feed-read'
@@ -47,7 +50,8 @@ export function FollowingFeed() {
   const pathname = usePathname()
   const returnTo = pathname ?? '/following'
   // Visitante só busca depois que a sessão resolveu E está logado (sem disparar um 401 inútil).
-  const authed = !session.isPending && !session.error && !!session.data
+  const account = useAccountView()
+  const authed = account.view === 'in'
   const signature = `${locale}|${session.data?.user?.id ?? ''}`
 
   const { saved, keep } = useReturnBox<{ list: Kept }>(`seguindo:${pathname}`)
@@ -190,13 +194,8 @@ export function FollowingFeed() {
   }, [loadMore, loadMoreError, hasSentinel])
 
   // ── Guard de sessão (Visitante não tem feed Seguindo) ───────────────────────
-  if (session.isPending) {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
+  if (account.view === 'pending') return <LoadingSkeleton label={messages.system.loading} shape="cards" />
+  if (account.view === 'unknown') return <LoadError message={messages.system.error} onRetry={account.retry} />
   if (!authed) {
     return (
       <div className="flex flex-col items-start gap-4">
@@ -259,6 +258,9 @@ export function FollowingFeed() {
         </div>
       )}
 
+      {/* O desenho do que vem; o texto para o leitor de tela fica na região viva, que persiste. */}
+      {status === 'loading' && <LoadingSkeleton shape="cards" />}
+
       {/* Paginação (fora da live region). O botão fica montado enquanto há mais; o sentinel
           auto-carrega ao scrollar. */}
       {hasMore && items.length > 0 && (
@@ -278,7 +280,7 @@ export function FollowingFeed() {
 
       {/* Live region: só mensagens efêmeras CURTAS (loading/erro/fim). */}
       <div aria-live="polite" className="flex flex-col items-center gap-2 text-sm text-muted">
-        {status === 'loading' && <p>{messages.system.loading}</p>}
+        {status === 'loading' && <span className="sr-only">{messages.system.loading}</span>}
         {(status === 'error' || loadMoreError) && (
           <p role="alert" className="font-medium text-fg">
             {messages.system.error}

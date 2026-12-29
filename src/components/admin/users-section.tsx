@@ -43,6 +43,7 @@ import {
   type AdminUserStatus,
 } from '@/domain/admin-user-list'
 import { NativeSelect } from '@/components/ui/native-select'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 const SEARCH_DEBOUNCE_MS = 300
 
@@ -394,6 +395,11 @@ export function UsersSection() {
             <Button type="button" variant="outline" size="sm" onClick={() => setReload((n) => n + 1)}>
               {m.usuariosTentarDeNovo}
             </Button>
+          </div>
+        ) : loading && users.length === 0 ? (
+          // A contagem acima já diz "Carregando…" numa região viva: aqui é só o desenho da lista.
+          <div className="p-4">
+            <LoadingSkeleton />
           </div>
         ) : !loading && users.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted">{m.usuariosVazio}</p>

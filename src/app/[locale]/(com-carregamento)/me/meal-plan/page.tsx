@@ -9,6 +9,7 @@
 import { Suspense } from 'react'
 import { cookies, headers } from 'next/headers'
 import { Container } from '@/components/container'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 import { MealPlanWeekView } from '@/components/meal-plan/meal-plan-week-view'
 import { LOCALE_COOKIE } from '@/i18n/cookie'
 import { MESSAGES } from '@/i18n/messages'
@@ -38,7 +39,7 @@ export default async function MealPlanPage() {
         </h1>
         <p className="text-muted">{m.descricao}</p>
       </div>
-      <Suspense fallback={<p className="text-muted">{MESSAGES[locale].system.loading}</p>}>
+      <Suspense fallback={<LoadingSkeleton label={MESSAGES[locale].system.loading} />}>
         <MealPlanWeekView />
       </Suspense>
     </Container>
