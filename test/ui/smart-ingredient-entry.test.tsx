@@ -156,7 +156,7 @@ describe('Entrada inteligente (#112)', () => {
     // Pendurado: o botão mostra "Estruturando…", aria-busy, desabilitado.
     const busyBtn = screen.getByRole('button', { name: M.estruturando })
     expect(busyBtn).toHaveAttribute('aria-busy', 'true')
-    expect(busyBtn).toBeDisabled()
+    expect(busyBtn).toHaveAttribute('aria-disabled', 'true')
 
     release([{ rawText: 'cebola', quantidade: '2', unidade: 'unidade', strength: 'required' }])
     // Volta para "Estruturar" após resolver.

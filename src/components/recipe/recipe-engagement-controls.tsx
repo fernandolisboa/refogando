@@ -26,6 +26,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Bookmark } from 'lucide-react'
 import { useAccountView } from '@/lib/use-account-view'
 import { useLocale } from '@/i18n/provider'
+import { FocusSafeButton } from '@/components/ui/focus-safe-button'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -186,7 +187,7 @@ export function RecipeEngagementControls({
     <div className="flex flex-col items-end gap-1">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
-          <button
+          <FocusSafeButton
             type="button"
             onClick={() => {
               void handleSave()
@@ -206,7 +207,7 @@ export function RecipeEngagementControls({
               fill={saved ? 'currentColor' : 'none'}
               aria-hidden
             />
-          </button>
+          </FocusSafeButton>
         </PopoverAnchor>
         <PopoverContent
           onMouseEnter={clearTimers}

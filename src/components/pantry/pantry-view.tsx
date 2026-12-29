@@ -29,6 +29,7 @@ import {
 import { createFromSearchHref } from '@/domain/generate-from-search'
 import { recipeDetailPath } from '@/domain/recipe-detail-route'
 import { useAccountView } from '@/lib/use-account-view'
+import { FocusSafeButton } from '@/components/ui/focus-safe-button'
 import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -319,7 +320,7 @@ export function PantryView() {
             <ul className="flex flex-wrap gap-2">
               {suggestions.map((s) => (
                 <li key={s}>
-                  <button
+                  <FocusSafeButton
                     type="button"
                     disabled={adding}
                     aria-label={m.sugestaoAdicionar.replace('{nome}', () => s)}
@@ -327,7 +328,7 @@ export function PantryView() {
                     className="rounded-full border border-dashed border-border px-3 py-1 text-sm text-muted hover:border-brand hover:text-fg disabled:opacity-50"
                   >
                     + {s}
-                  </button>
+                  </FocusSafeButton>
                 </li>
               ))}
             </ul>
@@ -661,7 +662,7 @@ function PantryBasicsEditor({
                   className="inline-flex items-center gap-1 rounded-full border border-border bg-surface py-1 pr-1 pl-3 text-sm text-fg"
                 >
                   {b}
-                  <button
+                  <FocusSafeButton
                     type="button"
                     disabled={saving}
                     aria-label={m.basicoRemover.replace('{nome}', () => b)}
@@ -669,7 +670,7 @@ function PantryBasicsEditor({
                     className="inline-flex size-6 items-center justify-center rounded-full text-muted hover:bg-brand/10 hover:text-fg disabled:opacity-50"
                   >
                     <X className="size-3.5" aria-hidden />
-                  </button>
+                  </FocusSafeButton>
                 </li>
               ))}
             </ul>

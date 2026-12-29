@@ -57,7 +57,7 @@ describe('RecipeCookMode (#455)', () => {
 
     await user.click(proximo)
     expect(screen.getByText('Sirva quente')).toBeInTheDocument()
-    expect(proximo).toBeDisabled() // último passo: sem próximo
+    expect(proximo).toHaveAttribute('aria-disabled', 'true') // último passo: sem próximo
 
     await user.click(anterior)
     expect(screen.getByText('Asse por 20 minutos')).toBeInTheDocument()

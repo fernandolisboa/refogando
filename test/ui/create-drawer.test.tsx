@@ -812,8 +812,8 @@ describe('CreateDrawer — caminho Conversa (#194)', () => {
     render(<Harness conversaHint />)
 
     await enviar(user, 'algo')
-    // Em voo (streaming): o input fica travado (fieldset disabled).
-    await waitFor(() => expect(screen.getByLabelText(CV.inputLabel)).toBeDisabled())
+    // Em voo (streaming): o input fica travado (só leitura, sem perder o foco).
+    await waitFor(() => expect(screen.getByLabelText(CV.inputLabel)).toHaveAttribute('readonly'))
 
     // ESC com o stream in-flight: o dismiss é bloqueado.
     await user.keyboard('{Escape}')

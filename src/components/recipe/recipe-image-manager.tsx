@@ -26,6 +26,7 @@ import { useSession } from '@/lib/auth-client'
 import { resizeImage } from '@/lib/image-resize'
 import { forgetReturnBoxes } from '@/lib/use-return-box'
 import { formatCountdown } from '@/lib/countdown'
+import { FocusSafeButton } from '@/components/ui/focus-safe-button'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -541,14 +542,14 @@ export function RecipeImageManager({
                 className="flex w-full items-center justify-between gap-2 rounded-md border border-border bg-bg px-3 py-2 text-sm"
               >
                 <span className="font-medium text-fg">{m.imagemEditandoDesta}</span>
-                <button
+                <FocusSafeButton
                   type="button"
                   onClick={() => setEditBaseId(null)}
                   disabled={busy}
                   className="inline-flex min-h-6 min-w-6 items-center text-muted underline hover:text-fg disabled:opacity-50"
                 >
                   {m.imagemCancelarEdicao}
-                </button>
+                </FocusSafeButton>
               </div>
             )}
             {preview ? (
@@ -821,7 +822,7 @@ function RecipeImageGallery({
         <ul className="flex flex-wrap gap-3">
           {gallery.map((img) => (
             <li key={img.id} className="flex flex-col items-stretch gap-1">
-              <button
+              <FocusSafeButton
                 type="button"
                 onClick={() => onSelect(img.id)}
                 // #225: imagem moderada (#133) não vira face pública ⇒ select desabilitado por afordância
@@ -852,7 +853,7 @@ function RecipeImageGallery({
                     {m.imagemRemovida}
                   </span>
                 )}
-              </button>
+              </FocusSafeButton>
               <div className="flex items-center justify-between gap-1 text-xs">
                 {img.moderated ? (
                   <span className="font-medium text-muted">{m.imagemRemovida}</span>
@@ -862,25 +863,25 @@ function RecipeImageGallery({
                   <span className="text-muted">{m.imagemSelecionar}</span>
                 )}
                 {/* A face em uso não pode ser apagada (in_use); desabilita por afordância. */}
-                <button
+                <FocusSafeButton
                   type="button"
                   onClick={() => onDelete(img.id)}
                   disabled={busy || img.selected}
                   className="inline-flex min-h-6 min-w-6 items-center text-muted underline hover:text-fg disabled:no-underline disabled:opacity-50"
                 >
                   {m.imagemApagar}
-                </button>
+                </FocusSafeButton>
               </div>
               {/* #285: "Editar a partir desta" (image-to-image). Habilitado mesmo na MODERADA (pode ser
                   fonte — ADR-0022 dec.4; a variante re-entra na revisão). Só `busy` desabilita. */}
-              <button
+              <FocusSafeButton
                 type="button"
                 onClick={() => onEditFrom(img.id)}
                 disabled={busy}
                 className="inline-flex min-h-6 items-center text-left text-xs text-muted underline hover:text-fg disabled:no-underline disabled:opacity-50"
               >
                 {m.imagemEditarDesta}
-              </button>
+              </FocusSafeButton>
             </li>
           ))}
         </ul>

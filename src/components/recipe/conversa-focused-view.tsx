@@ -24,6 +24,7 @@ import { useSession } from '@/lib/auth-client'
 import { useAccountView } from '@/lib/use-account-view'
 import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { RetryButton } from '@/components/ui/retry-button'
 import { Textarea } from '@/components/ui/textarea'
 import { useConversationChat, type ChatMessage } from '@/hooks/use-conversation-chat'
@@ -224,7 +225,8 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
       {/* Entrada — sempre disponível (multi-turno); travada no turno em voo via fieldset. O
           placeholder ROTATIVO cicla só com o input vazio e ocioso. */}
       <form onSubmit={onSubmit} aria-busy={inFlight}>
-        <fieldset disabled={inFlight} className="flex flex-col gap-3 border-0 p-0 disabled:opacity-60">
+        {/* Sem `disabled` no fieldset: ele tiraria o foco da caixa (ou do botão) a cada envio. */}
+        <fieldset className={cn('flex flex-col gap-3 border-0 p-0', inFlight && 'opacity-60')}>
           <label htmlFor="conversa-input" className="text-sm font-medium text-fg">
             {m.inputLabel}
           </label>
@@ -233,6 +235,7 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
             ref={inputRef}
             rows={3}
             value={input}
+            readOnly={inFlight}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder={placeholderAtual}
@@ -253,6 +256,7 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
               <Button
                 type="button"
                 variant="secondary"
+                disabled={inFlight}
                 onClick={() => setTranscricaoAberta(true)}
               >
                 {m.verTranscricao}
@@ -264,6 +268,7 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
               <Button
                 type="button"
                 variant="secondary"
+                disabled={inFlight}
                 onClick={(e) => {
                   deleteTriggerRef.current = e.currentTarget
                   setDeleteOpen(true)
@@ -273,7 +278,7 @@ export function ConversaFocusedView({ resumeSessionId }: { resumeSessionId?: str
               </Button>
             )}
             {transcript.length > 0 && (
-              <Button type="button" variant="secondary" onClick={novaConversa}>
+              <Button type="button" variant="secondary" disabled={inFlight} onClick={novaConversa}>
                 {m.novaConversa}
               </Button>
             )}

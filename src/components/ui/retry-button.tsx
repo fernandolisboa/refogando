@@ -2,7 +2,8 @@
 /**
  * Botão de "tentar de novo". Ao tentar, o bloco de erro costuma sair da tela (vira "carregando"), e o foco do
  * teclado cairia no `body`. Este botão leva o foco para o trecho em volta que sobreviveu: o próximo Tab segue
- * dali. Serve para o botão que SAI da tela; o que fica nela e só trava usa `aria-disabled`, não `disabled`.
+ * dali. Serve para o botão que SAI da tela; o que fica nela e só trava passa `disabled` ao `Button`, que já
+ * mantém o foco (ui/focus-safe-button.tsx).
  */
 import * as React from 'react'
 import { Button } from '@/components/ui/button'

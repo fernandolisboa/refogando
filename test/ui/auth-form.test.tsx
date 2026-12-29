@@ -224,7 +224,7 @@ describe('AuthForm — entrar/criar consumindo /api/auth (#55)', () => {
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
     const btn = screen.getByRole('button', { name: 'Enviando…' })
-    expect(btn).toBeDisabled()
+    expect(btn).toHaveAttribute('aria-disabled', 'true')
     expect(btn).toHaveAttribute('aria-busy', 'true')
     release?.()
   })

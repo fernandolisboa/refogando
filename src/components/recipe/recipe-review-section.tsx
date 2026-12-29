@@ -29,6 +29,7 @@ import { useAccountView } from '@/lib/use-account-view'
 import { useLocale } from '@/i18n/provider'
 import { resizeImage } from '@/lib/image-resize'
 import { REPORT_REASON_MAX } from '@/domain/report'
+import { FocusSafeButton } from '@/components/ui/focus-safe-button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -474,7 +475,7 @@ export function RecipeReviewSection({
                 // nada foi escolhido ainda (rating 0). O resto sai da ordem de tab (as setas navegam).
                 const tabbable = rating === n || (rating === 0 && n === 1)
                 return (
-                  <button
+                  <FocusSafeButton
                     key={n}
                     ref={(el) => {
                       starRefs.current[i] = el
@@ -490,7 +491,7 @@ export function RecipeReviewSection({
                     className="text-2xl leading-none text-fg transition-opacity hover:opacity-80 disabled:opacity-50"
                   >
                     <span aria-hidden="true">{n <= rating ? '★' : '☆'}</span>
-                  </button>
+                  </FocusSafeButton>
                 )
               })}
             </div>

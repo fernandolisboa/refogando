@@ -146,7 +146,7 @@ describe('WebSearchConfigSection — domínios sugeridos (#273)', () => {
     expect(textarea.value).toBe('receitasnestle.com.br')
     // após o clique, o chip vira "já na lista" e fica desabilitado (dedup).
     const present = screen.getByRole('button', { name: /receitasnestle\.com\.br/ })
-    expect(present).toBeDisabled()
+    expect(present).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('chip de domínio já presente na allowlist nasce desabilitado', async () => {

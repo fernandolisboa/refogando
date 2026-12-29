@@ -126,6 +126,9 @@
    token-driven (sem `dark:`); esta variante é rede de segurança para casos pontuais. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* `disabled:` vale também para o botão travado que ainda tem o foco (ui/focus-safe-button.tsx): mesmo visual. */
+@custom-variant disabled (&:is(:disabled, [data-focus-locked]));
+
 /**
  * Dark mode — mesmos pares re-verificados em AA. Mecânica do toggle (ADR-0018):
  *   - cookie ausente  → o SO decide via @media (sem flash, CSS puro);
@@ -268,7 +271,7 @@
   input[type="radio"]:not(.sr-only):checked {
     background-image: radial-gradient(circle closest-side, var(--color-on-brand) 0 38%, transparent 42%);
   }
-  :is(input[type="checkbox"]:not(.sr-only), input[type="radio"]:not(.sr-only), [data-slot="checkbox"]):disabled {
+  :is(input[type="checkbox"]:not(.sr-only), input[type="radio"]:not(.sr-only), [data-slot="checkbox"]):is(:disabled, [data-focus-locked]) {
     cursor: not-allowed;
     opacity: 0.5;
   }

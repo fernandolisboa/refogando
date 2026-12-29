@@ -112,9 +112,10 @@ describe('VariantChoiceRegion (#423)', () => {
     const onEscolher = renderRegion([variant({ generationId: 'g-1' }), variant({ generationId: 'g-2', view: baseView({ id: 'r-2' }) })])
     const botoes = screen.getAllByRole('button', { name: M.variacaoEscolher })
     await user.click(botoes[0])
-    for (const b of screen.getAllByRole('button', { name: M.variacaoEscolher })) {
-      expect(b).toBeDisabled()
-    }
+    const [clicado, outro] = screen.getAllByRole('button', { name: M.variacaoEscolher })
+    // O clicado trava sem soltar o foco; o outro trava com `disabled`.
+    expect(clicado).toHaveAttribute('aria-disabled', 'true')
+    expect(outro).toBeDisabled()
     // Um 2º clique não dispara outra escolha.
     await user.click(botoes[1])
     expect(onEscolher).toHaveBeenCalledTimes(1)

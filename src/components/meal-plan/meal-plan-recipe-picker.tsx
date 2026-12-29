@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from '@/components/locale-link'
 import { Sparkles } from 'lucide-react'
 import { useLocale } from '@/i18n/provider'
+import { FocusSafeButton } from '@/components/ui/focus-safe-button'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import {
@@ -274,7 +275,7 @@ function PickerBody({
         </div>
         <div className="flex flex-wrap gap-2">
           {m.anotacaoSugestoes.map((s) => (
-            <button
+            <FocusSafeButton
               key={s}
               type="button"
               disabled={busyId != null}
@@ -283,7 +284,7 @@ function PickerBody({
               className="rounded-full border border-border px-3 py-1 text-xs font-medium text-fg hover:border-brand-ink hover:bg-brand/10 disabled:opacity-60"
             >
               {s}
-            </button>
+            </FocusSafeButton>
           ))}
         </div>
         <p id="cardapio-anotacao-dica" className="text-xs text-muted">
@@ -332,7 +333,7 @@ function PickerBody({
         <ul className="flex max-h-[45vh] flex-col gap-1 overflow-y-auto pr-1">
           {filtered.map((c) => (
             <li key={c.id}>
-              <button
+              <FocusSafeButton
                 type="button"
                 disabled={busyId != null}
                 onClick={() => plan(c.id)}
@@ -349,7 +350,7 @@ function PickerBody({
                 <span className="text-xs font-medium text-brand-ink">
                   {busyId === c.id ? m.planejando : m.planejar}
                 </span>
-              </button>
+              </FocusSafeButton>
             </li>
           ))}
         </ul>

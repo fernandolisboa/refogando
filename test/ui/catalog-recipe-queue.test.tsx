@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 
@@ -181,5 +181,54 @@ describe('CatalogRecipeQueue', () => {
     await userEvent.click(screen.getByRole('button', { name: new RegExp(M.filaVerMais) }))
     expect(screen.getByText('Receita 20')).toBeInTheDocument()
     expect(screen.getByText('Receita 24')).toBeInTheDocument()
+  })
+})
+
+describe('CatalogRecipeQueue — foco quando o botão sai da tela (R20)', () => {
+  const queue = { ok: true, status: 200, body: { queue: [pending(A, 'Carbonara'), pending(B, 'Ramen')], rejected: [] } } as const
+  const ok = { ok: true, status: 200, body: {} } as const
+
+  it('aprovar leva o foco ao título do vizinho (um Enter a mais não aprova); no último, ao título da fila', async () => {
+    const fetchMock = mockFetch({
+      'GET /api/curate/recipes/queue': queue,
+      [`POST /api/curate/recipes/${A}/approve`]: ok,
+      [`POST /api/curate/recipes/${B}/approve`]: ok,
+    })
+    const user = userEvent.setup()
+    renderQueue()
+    await screen.findByText('Carbonara')
+
+    screen.getAllByRole('button', { name: M.filaAprovar })[0].focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByText('Ramen').parentElement).toHaveFocus())
+
+    await user.keyboard('{Enter}{Enter}')
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/approve'))).toHaveLength(1)
+
+    await user.tab()
+    expect(screen.getByRole('button', { name: M.filaAprovar })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('heading', { name: M.filaTitulo })).toHaveFocus())
+  })
+
+  it('rejeitar leva o foco à nota; cancelar devolve ao botão; confirmar, ao vizinho', async () => {
+    mockFetch({ 'GET /api/curate/recipes/queue': queue, [`POST /api/curate/recipes/${A}/reject`]: ok })
+    const user = userEvent.setup()
+    renderQueue()
+    await screen.findByText('Carbonara')
+    const rejeitar = () => screen.getAllByRole('button', { name: M.filaRejeitar })[0]
+
+    rejeitar().focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('textbox', { name: M.filaRejeitarNota })).toHaveFocus())
+
+    screen.getByRole('button', { name: M.filaRejeitarCancelar }).focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(rejeitar()).toHaveFocus())
+
+    await user.keyboard('{Enter}')
+    screen.getByRole('button', { name: M.filaRejeitarConfirmar }).focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByText('Ramen').parentElement).toHaveFocus())
   })
 })
