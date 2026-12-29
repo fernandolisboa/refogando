@@ -59,6 +59,7 @@ import { ptBR } from '@/i18n/messages/pt-BR'
 import { SearchExperience } from '@/components/recipe/search-experience'
 import { HomeSearchProvider } from '@/components/recipe/home-search-context'
 import { HomeSearchBar } from '@/components/recipe/home-search-bar'
+import { forgetConfirmedVisitor } from '@/lib/use-account-view'
 
 const M = ptBR.busca
 const MI = ptBR.minhasCriacoes
@@ -117,6 +118,17 @@ describe('SearchExperience — "Gerar com IA" no estado vazio (#5, ADR-0019 emen
     const cta = await screen.findByRole('link', { name: M.gerarComIa })
     // Sem termo: leva ao /create cru (sem ?q= vazio espúrio) — preserva a guarda do ramo bare-/create.
     expect(cta).toHaveAttribute('href', '/pt-BR/create')
+  })
+
+  it('sessão que falhou: o cartão leva ao /create, sem convite para entrar (R18)', async () => {
+    forgetConfirmedVisitor()
+    sessionState = { ...anon(), error: { status: 0 } }
+    stubFetchOk({ minhas: [], catalogo: [], comunidade: [] })
+    renderSearch()
+    await userEvent.setup().type(screen.getByRole('searchbox'), 'feijao tropeiro')
+    const cta = await screen.findByRole('link', { name: M.gerarComIa })
+    expect(cta).toHaveAttribute('href', '/pt-BR/create?q=feijao%20tropeiro')
+    expect(screen.queryByRole('link', { name: NAV.signIn })).toBeNull()
   })
 
   it('C2 — logado: termo sem resultado → cartão leva ao /create?q=<termo>', async () => {

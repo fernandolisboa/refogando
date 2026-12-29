@@ -26,6 +26,7 @@ vi.mock('@/lib/auth-client', () => ({
 import { LocaleProvider } from '@/i18n/provider'
 import { CozinhaVocabProvider } from '@/components/i18n/cozinha-vocab-provider'
 import { CooksDiscovery } from '@/components/recipe/cooks-discovery'
+import { forgetConfirmedVisitor } from '@/lib/use-account-view'
 import { ptBR } from '@/i18n/messages/pt-BR'
 
 // jsdom não tem IntersectionObserver (scroll infinito) — stub inerte que só GUARDA o callback do observer
@@ -100,6 +101,34 @@ describe('CooksDiscovery (#308)', () => {
     // estado-seed (recs/global/anon) ⇒ NÃO busca no mount
     await new Promise((r) => setTimeout(r, 50))
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('sessão que falhou: cartões sem "Seguir" (nem link pro login) e um aviso com nova tentativa', () => {
+    forgetConfirmedVisitor()
+    authMock.current = { ...authMock.anon, error: { status: 0 } }
+    renderDiscovery()
+    expect(screen.getByText('Cook seed-a')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: ptBR.cozinheirosSugeridos.seguir })).toBeNull()
+    expect(screen.queryByRole('button', { name: ptBR.cozinheirosSugeridos.seguir })).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent(ptBR.system.contaNaoVerificada)
+  })
+
+  it('nova tentativa em voo (volta a pending) não traz o "Seguir" que leva ao login', () => {
+    forgetConfirmedVisitor()
+    authMock.current = { ...authMock.anon, error: { status: 0 } }
+    // Elemento novo a cada vez: o mesmo objeto não re-renderizaria.
+    const tela = () => (
+      <LocaleProvider initialLocale="pt-BR">
+        <CozinhaVocabProvider value={[]}>
+          <CooksDiscovery initialCooks={[seedCook('seed-a')]} initialNextCursor={null} locale="pt-BR" />
+        </CozinhaVocabProvider>
+      </LocaleProvider>
+    )
+    const { rerender } = render(tela())
+    authMock.current = { ...authMock.anon, isPending: true }
+    rerender(tela())
+    expect(screen.getByRole('status')).toHaveTextContent(ptBR.system.loading)
+    expect(screen.queryByRole('link', { name: ptBR.cozinheirosSugeridos.seguir })).toBeNull()
   })
 
   it('digitar ≥3 chars dispara a busca e troca os resultados', async () => {

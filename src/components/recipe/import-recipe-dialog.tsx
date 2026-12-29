@@ -9,7 +9,7 @@
  *
  * VISITANTE (não logado): importar exige conta — o diálogo troca a confirmação por um convite de
  * entrar (espelha o gate de `GerarComIaCta`/`RecipeDetailActions`: o gate de escrita REAL é
- * server-side, 401; aqui é só a afordância). Otimista durante o `sessionPending` (mostra o ramo
+ * server-side, 401; aqui é só a afordância). Otimista sem resposta da sessão (`sessionPending`) (mostra o ramo
  * logado — o pior caso é um clique que cai no 401 do servidor, nunca um flash de convite a quem
  * está logado).
  *

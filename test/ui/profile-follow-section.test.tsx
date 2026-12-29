@@ -31,6 +31,8 @@ vi.mock('@/lib/auth-client', () => ({ useSession: () => mockSession }))
 
 import { ptBR } from '@/i18n/messages/pt-BR'
 import { ProfileFollowSection } from '@/components/profile/profile-follow-section'
+import { LocaleProvider } from '@/i18n/provider'
+import { forgetConfirmedVisitor } from '@/lib/use-account-view'
 
 const MP = ptBR.perfilPublico
 
@@ -64,6 +66,7 @@ function renderSection(opts: { followers?: number; recipes?: number; following?:
       followingCount={following}
       labels={MP}
     />,
+    { wrapper: ({ children }) => <LocaleProvider initialLocale="pt-BR">{children}</LocaleProvider> },
   )
 }
 
@@ -165,7 +168,7 @@ describe('ProfileFollowSection — botão na LINHA ABAIXO dos stats', () => {
     renderSection({ recipes: 5, followers: 10, following: 3 })
     const nudge = screen.getByRole('link', { name: MP.entrarParaSeguir })
     // #458: propaga returnTo = pathname atual do perfil.
-    expect(nudge).toHaveAttribute('href', '/sign-in?returnTo=%2Fu%2Fchef-ana')
+    expect(nudge).toHaveAttribute('href', '/pt-BR/sign-in?returnTo=%2Fu%2Fchef-ana')
     // O nudge NÃO está dentro do <p> de stats (linha separada, abaixo).
     const statsP = screen.getByRole('link', { name: countLabel(MP.receitasContagem, 5) }).closest('p')
     expect(statsP).not.toBeNull()
@@ -185,11 +188,16 @@ describe('ProfileFollowSection — botão na LINHA ABAIXO dos stats', () => {
     expect(statsP).not.toContainElement(btn)
   })
 
-  it('erro de sessão (fail-open): trata como anônimo → nudge, sem tocar a API', () => {
-    mockSession = { data: null, error: new Error('get-session falhou'), isPending: false, isRefetching: false, refetch: () => {} }
+  it('sessão que falhou: aviso com nova tentativa, nunca "Entrar para seguir"', async () => {
+    forgetConfirmedVisitor()
+    const refetch = vi.fn()
+    mockSession = { data: null, error: { status: 0 }, isPending: false, isRefetching: false, refetch }
     const fetchMock = mockFetch(() => ({ ok: true, body: {} }))
     renderSection()
-    expect(screen.getByRole('link', { name: MP.entrarParaSeguir })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(ptBR.system.contaNaoVerificada)
+    expect(screen.queryByRole('link', { name: MP.entrarParaSeguir })).toBeNull()
+    await userEvent.setup().click(screen.getByRole('button', { name: ptBR.system.retry }))
+    expect(refetch).toHaveBeenCalledTimes(1)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

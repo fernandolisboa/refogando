@@ -9,7 +9,7 @@
  * - `out`: o servidor disse que não há sessão. Continua valendo se uma leitura seguinte falhar: quem lê sem conta
  *   e perde o sinal não vira "não sei", o que trocaria os convites por um aviso no meio da leitura.
  */
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSession } from '@/lib/auth-client'
 
 export type AccountView = 'pending' | 'in' | 'unknown' | 'out'
@@ -31,4 +31,15 @@ export function useAccountView(): { view: AccountView; retry: () => void } {
     else if (view === 'in') confirmedVisitor = false
   }, [view])
   return { view, retry: () => void session.refetch() }
+}
+
+/**
+ * `true` enquanto não se sabe se há conta por causa de uma falha: no `unknown` e durante a nova tentativa, que
+ * passa por `pending` e sozinha pareceria a primeira carga (quem monta convites os mostraria de novo).
+ */
+export function useAccountUnresolved(view: AccountView): boolean {
+  const [failed, setFailed] = useState(false)
+  // Estado ajustado no render (sem efeito).
+  if (view === 'unknown' ? !failed : view !== 'pending' && failed) setFailed(!failed)
+  return view === 'unknown' || (view === 'pending' && failed)
 }

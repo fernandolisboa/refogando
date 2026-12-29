@@ -10,7 +10,8 @@
  *
  * `authed`: logado → `CookFollowButton` inline (otimista, #278); anônimo → "Seguir" vira um LINK pro
  * sign-in com `?returnTo=` (preserva a intenção — volta à página após login, guarda anti open-redirect).
- * O trilho é só-logado (Modelo B), então usa o default `authed=true`.
+ * `authed={null}`: não deu para ler a sessão ⇒ sem controle (nem convite, nem toggle); quem monta a lista
+ * mostra o aviso. O trilho é só-logado (Modelo B), então usa o default `authed=true`.
  */
 import type { ReactNode } from 'react'
 import Link from '@/components/locale-link'
@@ -57,7 +58,7 @@ export function CookCard({
   aiLabel: string
   /** Rótulo "texto gerado por IA" (#618), mostrado sob o título das receitas embutidas com texto da IA. */
   textAiLabel?: string
-  authed?: boolean
+  authed?: boolean | null
   /** Caminho interno pra onde voltar após o sign-in (anon). */
   returnTo?: string
 }) {
@@ -71,7 +72,7 @@ export function CookCard({
   const recipes = cook.recipes ?? []
   // Controle de seguir: anônimo ⇒ link pro sign-in; logado ⇒ toggle inline, exceto no PRÓPRIO cartão (nada).
   let followControl: ReactNode = null
-  if (!authed) {
+  if (authed === false) {
     // "Seguir" leva ao sign-in preservando a intenção (volta pra returnTo após login).
     followControl = (
       <Link
@@ -81,7 +82,7 @@ export function CookCard({
         {labels.seguir}
       </Link>
     )
-  } else if (!cook.isSelf) {
+  } else if (authed && !cook.isSelf) {
     // `key` pelo estado inicial: sem remontar, o `useState` do toggle ficaria preso no estado de quando o
     // cartão nasceu. Dois casos com o MESMO handle: o seed global (sem `following`) trocado pela página
     // personalizada, e (#588) o cartão da busca que nasce "Seguir" e só recebe o status

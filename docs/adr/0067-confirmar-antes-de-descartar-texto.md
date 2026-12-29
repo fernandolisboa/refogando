@@ -80,8 +80,10 @@ rede, 5xx ou 429), Criar, a Receita e o topo tratavam quem está logado como Vis
 4. **Retomar conversa espera a sessão:** a busca parte quando há sessão, senão a mesma queda de rede a deixaria
    como "não encontrada" mesmo depois de a sessão voltar.
 
-Fora daqui, por enquanto: a Busca, o perfil público ("Entrar para seguir"), Cozinheiros e a faixa da home ainda
-tratam a falha como Visitante, e o topo esconde as seções pessoais e o sino até a sessão responder.
+Fora daqui, por enquanto: a faixa da home ainda trata a falha como Visitante (#631), e o topo esconde as seções
+pessoais e o sino até a sessão responder. A parte 16 (handoff 121) levou a regra ao perfil público, a Cozinheiros
+e à Busca; onde há convite na própria lista (Cozinheiros), a nova tentativa em voo também conta como falha
+(`useAccountUnresolved`).
 
 Limite: quem estava como Visitante, entrou por **outra aba** e tem a leitura seguinte desta aba falhando ainda vê o
 convite, até a próxima leitura que der certo.

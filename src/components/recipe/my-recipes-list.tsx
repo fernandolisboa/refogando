@@ -44,6 +44,8 @@ export function MyRecipesList() {
   const [items, setItems] = useState<RecipeListItem[]>([])
   const [status, setStatus] = useState<Status>('loading')
 
+  const [attempt, setAttempt] = useState(0)
+
   // Req em voo: cancelada quando o locale muda ou no unmount (AbortError ignorado).
   const abortRef = useRef<AbortController | null>(null)
 
@@ -84,7 +86,7 @@ export function MyRecipesList() {
       clearTimeout(t)
       controller.abort()
     }
-  }, [locale, authed])
+  }, [locale, authed, attempt])
 
   /** Selos de estado de UM card, na ordem proveniência → visibilidade → linhagem (NEUTROS). */
   function selos(item: RecipeListItem): string[] {
@@ -207,14 +209,11 @@ export function MyRecipesList() {
 
       {status === 'loading' && <LoadingSkeleton shape="cards" />}
 
-      {/* Live region: mensagens efêmeras curtas (loading/erro). */}
+      {status === 'error' && <LoadError message={m.erro} onRetry={() => setAttempt((n) => n + 1)} />}
+
+      {/* Live region: só o anúncio do carregamento (o erro se anuncia sozinho). */}
       <div aria-live="polite" className="flex flex-col gap-2 text-sm text-muted">
         {status === 'loading' && <span className="sr-only">{messages.system.loading}</span>}
-        {status === 'error' && (
-          <p role="alert" className="font-medium text-fg">
-            {m.erro}
-          </p>
-        )}
       </div>
     </div>
   )
