@@ -10,7 +10,7 @@ import { seedSessionHeaders } from '../helpers/users'
  * `generateMetadata` da rota de detalhe (#232/#233/#234) — a SUPERFÍCIE de fato shipada — contra
  * Postgres real. Os builders puros já são cobertos em `test/domain/recipe-seo.test.ts`; aqui
  * exercitamos a casca: `generateMetadata({ params })` REAL (importada da page), com DB semeado,
- * provando a junção carregamento-público + gate + builders; o caminho público não toca `headers()`/`cookies()`.
+ * provando a junção carregamento-público + gate + builders; o caminho público não toca `headers()`.
  *
  * Casos cobertos:
  *  (a) slug público ELEGÍVEL ⇒ robots index/follow + canonical absoluto do slug do locale;
@@ -23,7 +23,8 @@ import { seedSessionHeaders } from '../helpers/users'
  */
 
 // Fora do caminho público o metadata lê o cookie do request (título da aba do dono); aqui, visitante.
-vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
+const headersMock = vi.hoisted(() => vi.fn(async () => new Headers()))
+vi.mock('next/headers', () => ({ headers: headersMock }))
 
 const BASE = 'https://refogando.example'
 const db = () => getDb()
@@ -71,7 +72,9 @@ describe('generateMetadata — caminho público elegível (a)', () => {
       slug: 'bolo-indexavel',
     })
 
+    headersMock.mockClear()
     const meta = await metaFor('bolo-indexavel')
+    expect(headersMock).not.toHaveBeenCalled()
     const robots = robotsOf(meta)
     expect(robots.index).toBe(true)
     expect(robots.follow).toBe(true)

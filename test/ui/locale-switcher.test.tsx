@@ -20,7 +20,7 @@ vi.mock('next/navigation', () => ({
 import { LocaleSwitcher } from '@/i18n/locale-switcher'
 import { LocaleProvider } from '@/i18n/provider'
 import type { Locale } from '@/i18n/locale'
-import { LOCALE_NEUTRAL_PATH_ATTR } from '@/i18n/locale-path'
+import { LOCALE_PATHS_ATTR, recipeLocalePaths } from '@/i18n/page-paths'
 
 /** Renderiza o switcher dentro do LocaleProvider REAL (o `setLocale` de verdade grava cookie +
  *  sincroniza `<html lang>`) — exercita o efeito completo da troca, não um mock de `useLocale`. */
@@ -100,16 +100,19 @@ describe('LocaleSwitcher (#228)', () => {
     expect(document.documentElement.lang).toBe('en-US')
   })
 
-  it('numa receita, navega pelo caminho neutro da página (o slug muda com o idioma)', async () => {
+  it('numa receita, vai para o caminho que a página declara para o idioma (o slug muda)', async () => {
     pathname = '/pt-BR/recipes/bruschetta-de-tomate'
     const page = document.createElement('main')
-    page.setAttribute(LOCALE_NEUTRAL_PATH_ATTR, '/recipes/0b9a67d0-0000-4000-8000-000000000001')
+    page.setAttribute(
+      LOCALE_PATHS_ATTR,
+      JSON.stringify(recipeLocalePaths('abc', { 'en-US': 'tomato-bruschetta' })),
+    )
     document.body.append(page)
     renderSwitcher()
 
     await userEvent.selectOptions(screen.getByRole('combobox'), 'en-US')
 
-    expect(push).toHaveBeenCalledWith('/en-US/recipes/0b9a67d0-0000-4000-8000-000000000001')
+    expect(push).toHaveBeenCalledWith('/en-US/recipes/tomato-bruschetta')
     page.remove()
   })
 

@@ -11,12 +11,13 @@
  * anunciaria conteúdo PT como EN). `setLocale` ainda roda (persiste o cookie, que decide o redirect
  * da RAIZ `/` no proxy); o `router.push` é o que faz lang/URL/corpo concordarem. Trocamos o PREFIXO de
  * locale, preservando o resto do path e a query. Onde o resto do path também muda com o idioma (o slug da
- * receita), a página declara um caminho neutro (`LOCALE_NEUTRAL_PATH_ATTR`) e vamos por ele.
+ * receita), a página declara o caminho de cada um (`@/i18n/page-paths`) e vamos por ele.
  */
 import { useRouter, usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import type { Locale } from '@/i18n/locale'
-import { splitLocalePrefix, localePrefixedPath, LOCALE_NEUTRAL_PATH_ATTR } from '@/i18n/locale-path'
+import { splitLocalePrefix, localePrefixedPath } from '@/i18n/locale-path'
+import { readLocalePaths } from '@/i18n/page-paths'
 import { NativeSelect } from '@/components/ui/native-select'
 
 /** Cada idioma no próprio idioma, para quem não lê o atual. */
@@ -38,11 +39,6 @@ function switchReturnTo(search: string, next: Locale): string {
   return `?${params}`
 }
 
-/** O caminho neutro declarado pela página na tela, se ela tiver um. */
-function neutralPath(): string | null {
-  return document.querySelector(`[${LOCALE_NEUTRAL_PATH_ATTR}]`)?.getAttribute(LOCALE_NEUTRAL_PATH_ATTR) ?? null
-}
-
 /** A troca de idioma, compartilhada pelo seletor e pelo menu da conta (review geral N8). */
 export function useSwitchLocale() {
   const { chosenLocale, setLocale } = useLocale()
@@ -60,7 +56,7 @@ export function useSwitchLocale() {
     // cai no `rest` inteiro, então prefixamos do zero — nunca duplica.
     const { locale: current, rest: samePath } = splitLocalePrefix(pathname || '/')
     // Voltando para o idioma da URL (navegação ainda pendente), o caminho atual já é o certo.
-    const rest = next === current ? samePath : (neutralPath() ?? samePath)
+    const rest = next === current ? samePath : (readLocalePaths()[next] ?? samePath)
     // Query e hash vão junto: `?reauth=1&returnTo=…` e `?q=…` fazem parte da tela em que a pessoa está.
     router.push(localePrefixedPath(next, rest) + switchReturnTo(window.location.search, next) + window.location.hash)
   }

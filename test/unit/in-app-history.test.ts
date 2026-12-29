@@ -45,3 +45,12 @@ describe('stepsBackInApp com âncoras', () => {
     expect(stepsBackInApp([at('/'), at('/guia#passo'), at('/recipes/x')], 2)).toBe(1)
   })
 })
+
+describe('stepsBackInApp depois de trocar o idioma', () => {
+  const at = (path: string) => `https://app.example${path}`
+
+  it('pula a mesma tela com o slug do outro idioma', () => {
+    const urls = [at('/pt-BR'), at('/pt-BR/recipes/bolo'), at('/en-US/recipes/cake')]
+    expect(stepsBackInApp(urls, 2, ['/recipes/bolo', '/recipes/cake'])).toBe(2)
+  })
+})

@@ -82,7 +82,8 @@ O app é bilíngue desde o início (ADR-0001), mas o Locale vivia só no **cooki
 
 A consequência "o switcher vai para o slug irmão" não tinha sido feita: o seletor trocava só o prefixo, e o slug de um idioma aberto no outro dava 404.
 
-- A página da receita declara um caminho neutro, `/recipes/<uuid>`, no atributo `data-locale-neutral-path`; o seletor (rodapé, menu do celular e da conta) navega por ele, e o servidor faz o 308 de sempre para o slug do destino. Sem slug no destino (receita não traduzida), o uuid renderiza. Isso vale no lugar do "some/desabilita": a pessoa pode trocar o idioma da interface em qualquer receita.
+- A página da receita declara o caminho dela em cada idioma no atributo `data-locale-paths` (`@/i18n/page-paths`), no caminho público e no do dono; o seletor (rodapé, menu do celular e da conta) vai direto para o do destino, com query e âncora. Idioma sem slug (receita não traduzida) fica com `/recipes/<uuid>`, que renderiza. Isso vale no lugar do "some/desabilita": a pessoa troca o idioma da interface em qualquer receita.
+- O "Voltar" lê o mesmo atributo: o slug do outro idioma no histórico é a mesma tela.
 - Slug de outro idioma aberto direto redireciona (**307**, porque o slug pode vir a ser de outra receita neste idioma), só quando quem pede pode ler a receita (`siblingRecipePath`, com o gate do próprio detalhe). Se o slug neste idioma é de uma receita que a pessoa não pode ler, a resposta é a mesma de um slug inexistente.
-- A navegação do seletor não passa pelo slug porque o mesmo slug pode ser de receitas diferentes em cada idioma.
+- O seletor não depende desse redirect porque o mesmo slug pode ser de receitas diferentes em cada idioma.
 - O caminho do dono passou a ter título de aba (segue `noindex`, sem canonical).

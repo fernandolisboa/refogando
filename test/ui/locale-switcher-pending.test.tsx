@@ -14,7 +14,7 @@ vi.mock('@/i18n/catalog', async () => {
 })
 
 import { LocaleSwitcher } from '@/i18n/locale-switcher'
-import { LOCALE_NEUTRAL_PATH_ATTR } from '@/i18n/locale-path'
+import { LOCALE_PATHS_ATTR, recipeLocalePaths } from '@/i18n/page-paths'
 import { LocaleProvider } from '@/i18n/provider'
 import { ptBR } from '@/i18n/messages/pt-BR'
 
@@ -38,12 +38,12 @@ describe('troca de idioma sem os textos do outro no bundle', () => {
     expect(document.documentElement.lang).toBe('pt-BR')
   })
 
-  it('voltar atrás numa receita usa o endereço atual, não o caminho neutro', async () => {
+  it('voltar atrás numa receita usa o endereço atual, não o declarado pela página', async () => {
     push.mockClear()
     const user = userEvent.setup()
     render(
       <LocaleProvider initialLocale="pt-BR">
-        <main {...{ [LOCALE_NEUTRAL_PATH_ATTR]: '/recipes/abc' }} />
+        <main {...{ [LOCALE_PATHS_ATTR]: JSON.stringify(recipeLocalePaths('abc', {})) }} />
         <LocaleSwitcher />
       </LocaleProvider>,
     )

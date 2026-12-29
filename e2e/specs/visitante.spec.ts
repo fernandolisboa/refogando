@@ -37,8 +37,11 @@ test('busca "cenoura", abre a Receita do seed pelo slug e recarrega', async ({ p
 })
 
 test('trocar o idioma na Receita abre o slug do outro idioma, e o slug errado redireciona', async ({ page }) => {
-  await page.goto(RECIPE_PATH)
+  await page.goto('/pt-BR')
   await waitForHydration(page)
+  await page.getByRole('searchbox', { name: t.busca.buscarLabel }).fill('cenoura')
+  await page.getByRole('region', { name: t.busca.secaoCatalogo }).getByRole('link', { name: SEED_RECIPE.titulo }).click()
+  await expect(page).toHaveURL(RECIPE_PATH)
   const idioma = (label: string) => page.getByRole('contentinfo').getByRole('combobox', { name: label })
 
   await idioma(t.locale.label).selectOption('en-US')
@@ -48,6 +51,16 @@ test('trocar o idioma na Receita abre o slug do outro idioma, e o slug errado re
   await idioma(enUS.locale.label).selectOption('pt-BR')
   await expect(page).toHaveURL(RECIPE_PATH)
   await expect(page.getByRole('heading', { level: 1, name: SEED_RECIPE.titulo })).toBeVisible()
+
+  // "Voltar" sai da Receita: o slug do outro idioma é a mesma tela, não a anterior.
+  await page.getByRole('main').getByRole('link', { name: t.detalhe.voltar }).click()
+  await expect(page).toHaveURL(/\/pt-BR(\?q=cenoura)?$/)
+
+  // A âncora do passo atravessa a troca.
+  await page.goto(`${RECIPE_PATH}#passo-2`)
+  await waitForHydration(page)
+  await idioma(t.locale.label).selectOption('en-US')
+  await expect(page).toHaveURL(`${recipePath(SEED_RECIPE.tituloEn, 'en-US')}#passo-2`)
 
   // Endereço montado à mão (ou um link antigo) com o slug do outro idioma.
   await page.goto(RECIPE_PATH.replace('/pt-BR/', '/en-US/'))

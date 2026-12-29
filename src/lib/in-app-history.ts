@@ -6,6 +6,7 @@
  * home. Navegador sem a API (Safari < 26.2, Firefox < 147) também cai no link, o comportamento de antes.
  */
 import { splitLocalePrefix } from '@/i18n/locale-path'
+import { readLocalePaths } from '@/i18n/page-paths'
 
 /** Telas de entrar na conta: voltar para elas não leva a lugar nenhum (quem volta já entrou). */
 const AUTH_PATHS: ReadonlySet<string> = new Set([
@@ -38,15 +39,19 @@ function withState(urls: readonly (string | null)[], i: number): number {
 /**
  * Quantas entradas voltar a partir de `index`, ou `null` quando não há tela anterior que sirva. Pula as
  * telas de entrar na conta e as entradas da PRÓPRIA página (âncora de passo, `?original=1`, o mesmo detalhe
- * depois do login).
+ * depois do login). `samePage`: outros caminhos da tela atual (o slug dela nos outros idiomas).
  */
-export function stepsBackInApp(urls: readonly (string | null)[], index: number): number | null {
+export function stepsBackInApp(
+  urls: readonly (string | null)[],
+  index: number,
+  samePage: readonly string[] = [],
+): number | null {
   const current = pagePath(urls[index])
   if (current == null) return null
   for (let i = index - 1; i >= 0; i--) {
     const path = pagePath(urls[i])
     if (path == null) return null
-    if (path !== current && !AUTH_PATHS.has(path)) return index - withState(urls, i)
+    if (path !== current && !samePage.includes(path) && !AUTH_PATHS.has(path)) return index - withState(urls, i)
   }
   return null
 }
@@ -64,5 +69,6 @@ export function currentStepsBack(): number | null {
   return stepsBackInApp(
     navigation.entries().map((e) => e.url),
     navigation.currentEntry.index,
+    Object.values(readLocalePaths()),
   )
 }

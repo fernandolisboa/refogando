@@ -131,6 +131,12 @@ describe('slug de outro idioma (R4)', () => {
     expect(await open('en-US', r.pt)).toMatchObject({ kind: 'notFound' })
   })
 
+  it('rascunho do catálogo ainda não aprovado: 404', async () => {
+    const r = await seed({ origin: 'catalog', visibility: 'private', curationStatus: 'pending' })
+
+    expect(await open('en-US', r.pt)).toMatchObject({ kind: 'notFound' })
+  })
+
   it('slug que neste idioma é de receita privada alheia responde como se não existisse', async () => {
     const r = await seed()
     const owner = await user('colisao')

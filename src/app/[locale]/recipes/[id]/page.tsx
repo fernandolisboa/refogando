@@ -85,10 +85,14 @@ import {
 } from '@/server/recipe/load'
 import { loadRecipeDetailView } from '@/server/recipe/detail-view'
 import { siblingRecipePath } from '@/server/recipe/sibling-slug'
-import { LOCALE_NEUTRAL_PATH_ATTR } from '@/i18n/locale-path'
+import { LOCALE_PATHS_ATTR, recipeLocalePaths, type LocalePaths } from '@/i18n/page-paths'
 import { loadDerivedCredit } from '@/server/recipe/derived-credit'
 import { loadRecipeReviews } from '@/server/recipe/review'
-import { buildRecipeSeoInputFromRows, slugMapFromTranslations } from '@/server/recipe/seo'
+import {
+  buildRecipeSeoInputFromRows,
+  loadRecipeSlugMap,
+  slugMapFromTranslations,
+} from '@/server/recipe/seo'
 import { getBaseUrlFromEnv } from '@/server/http/base-url'
 import { resolvePageLocale, resolveContentLocale } from '@/server/http/page-locale'
 
@@ -138,9 +142,9 @@ const loadOwnerViewCached = cache(async (id: string, contentLocale: string, page
 
 /**
  * Metadados indexáveis do detalhe (#232 OG, #233 canonical/hreflang/x-default/robots, #234 alimenta
- * o JSON-LD via o mesmo input) — `generateMetadata` da MESMA rota do render. CACHEÁVEL por design:
- * NÃO toca `headers()`/`cookies()` (usa `getBaseUrlFromEnv`, env-only) e lê SÓ pelo caminho PÚBLICO
- * por slug (`loadRecipeRowBySlug` com `publicRead`, anônimo). Assim a página indexável NÃO vira dinâmica.
+ * o JSON-LD via o mesmo input) — `generateMetadata` da MESMA rota do render. No caminho PÚBLICO é CACHEÁVEL
+ * por design: NÃO toca `headers()`/`cookies()` (usa `getBaseUrlFromEnv`, env-only) e lê por slug
+ * (`loadRecipeRowBySlug` com `publicRead`, anônimo). Assim a página indexável NÃO vira dinâmica.
  *
  * Dois desfechos, espelhando o render:
  *  - SLUG público elegível ⇒ metadados completos (OG/canonical/hreflang/robots index,follow).
@@ -288,11 +292,12 @@ export default async function RecipeDetailPage({
       ...(publicRows.imageAiGenerated ? { imageAiGenerated: publicRows.imageAiGenerated } : {}),
       ...(publicRows.imageModerated ? { imageModerated: publicRows.imageModerated } : {}),
     })
+    const slugMap = slugMapFromTranslations(publicRows.translations)
     const seoInput = buildRecipeSeoInputFromRows({
       rows: publicRows,
       locale,
       baseUrl: getBaseUrlFromEnv(),
-      slugMap: slugMapFromTranslations(publicRows.translations),
+      slugMap,
       eligible: true,
       activeCozinhas,
       // Defensivo: `null` (fora do pool) ⇒ sem rating ⇒ sem aggregateRating. count 0 idem (a borda gateia).
@@ -309,6 +314,7 @@ export default async function RecipeDetailPage({
       <DetailChrome
         view={view}
         locale={locale}
+        localePaths={recipeLocalePaths(view.id, slugMap)}
         reviewImage={false}
         jsonLd={jsonLd}
         catalogDisclosure={catalogDisclosure}
@@ -353,7 +359,7 @@ export default async function RecipeDetailPage({
     }
     notFound()
   }
-  // As três leituras abaixo são independentes entre si (só pedem o id e o `view.origin`): em paralelo.
+  // As leituras abaixo são independentes entre si (só pedem o id e o `view.origin`): em paralelo.
   //  - #237: mesma cortesia editorial no caminho do dono (catálogo + ligado). A view do dono vem do
   //    loader do /api/recipes/[id] (sem a config), então resolvemos o aviso aqui também. Este branch
   //    já é dinâmico (cookie); a leitura extra da config não muda isso. Aditivo, não toca selos.
@@ -362,17 +368,19 @@ export default async function RecipeDetailPage({
   //    INDEPENDENTE de pool (não passa por resolveRecipeView), reusado pelo gate de engajamento.
   //  - #454: mesmo trilho no caminho do dono — não-personalizado (sem viewerId), a mesma vitrine
   //    pública que qualquer um veria; a leitura extra não muda a natureza dinâmica deste branch.
-  const [catalogDisclosure, reviewData, similar, cozinhaVocab] = await Promise.all([
+  const [catalogDisclosure, reviewData, similar, cozinhaVocab, slugMap] = await Promise.all([
     resolveCatalogDisclosure(view.origin),
     loadRecipeReviews(getDb(), { id: view.id }),
     loadSimilarForDetail(view.id, locale),
     loadCozinhaVocab(locale),
+    loadRecipeSlugMap(getDb(), view.id),
   ])
   const reviews = serializeReviews(reviewData)
   return (
     <DetailChrome
       view={view}
       locale={locale}
+      localePaths={recipeLocalePaths(view.id, slugMap)}
       reviewImage={sp.reviewImage === '1'}
       catalogDisclosure={catalogDisclosure}
       reviews={reviews}
@@ -446,6 +454,7 @@ async function loadSimilarForDetail(recipeId: string, locale: string): Promise<S
 function DetailChrome({
   view,
   locale,
+  localePaths,
   reviewImage,
   jsonLd,
   catalogDisclosure,
@@ -455,6 +464,8 @@ function DetailChrome({
 }: {
   view: RecipeView
   locale: Locale
+  /** O caminho desta receita em cada idioma, para o seletor e o "Voltar". */
+  localePaths: LocalePaths
   reviewImage: boolean
   /**
    * JSON-LD `schema.org/Recipe` JÁ serializado (#234) — presente SÓ no caminho PÚBLICO/indexável
@@ -493,8 +504,8 @@ function DetailChrome({
       as="main"
       size="reading"
       className="flex flex-col gap-8 py-8 sm:py-12"
-      // O slug muda com o idioma: o seletor navega por aqui (o uuid vira o slug de destino no servidor).
-      {...{ [LOCALE_NEUTRAL_PATH_ATTR]: `/recipes/${view.id}` }}
+      // O slug muda com o idioma: o seletor e o "Voltar" leem daqui.
+      {...{ [LOCALE_PATHS_ATTR]: JSON.stringify(localePaths) }}
     >
       {/* JSON-LD Recipe (#234): só no caminho público. `dangerouslySetInnerHTML` é a forma idiomática
           de embutir JSON-LD; a string já vem com `<`→`<` (anti-XSS de `</script>`). */}

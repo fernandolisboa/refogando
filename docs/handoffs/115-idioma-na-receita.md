@@ -14,16 +14,16 @@
 
 ## 2. O que ler primeiro
 
-1. `src/i18n/locale-switcher.tsx` (`neutralPath`).
+1. `src/i18n/page-paths.ts` e `src/i18n/locale-switcher.tsx`.
 2. `src/server/recipe/sibling-slug.ts`.
 3. `src/app/[locale]/recipes/[id]/page.tsx` (`loadOwnerViewCached`, `generateMetadata`, o fim do caminho do dono).
 
 ## 3. Armadilhas
 
-- Página nova com URL que muda de um idioma para o outro precisa declarar `LOCALE_NEUTRAL_PATH_ATTR`; sem ele o seletor só troca o prefixo.
+- Página nova com URL que muda de um idioma para o outro precisa declarar `LOCALE_PATHS_ATTR`; sem ele o seletor só troca o prefixo e o "Voltar" a trata como outra tela.
 - O `redirect()` de slug de outro idioma só funciona como 307 porque não há Suspense/`loading.tsx` acima do detalhe (#578).
 - `generateMetadata` só pode ler `headers()` fora do caminho público por slug.
 
 ## 4. Testes
 
-`test/integration/recipe-language-switch.test.ts`, `test/ui/locale-switcher*.test.tsx`, `test/ui/saved-recipes-view.test.tsx` e o cenário de idioma em `e2e/specs/visitante.spec.ts`.
+`test/integration/recipe-language-switch.test.ts`, `test/ui/locale-switcher*.test.tsx`, `test/unit/in-app-history.test.ts`, `test/ui/saved-recipes-view.test.tsx` e o cenário de idioma em `e2e/specs/visitante.spec.ts`.
