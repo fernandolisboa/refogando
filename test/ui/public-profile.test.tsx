@@ -157,7 +157,7 @@ describe('PublicProfileView (#129)', () => {
   })
 
   // BUG 2: a foto de capa carrega no card do perfil (era o branch placeholder por falta de imageUrl).
-  it('receita COM imageUrl renderiza <img> (não o placeholder); alt === título', () => {
+  it('receita COM imageUrl renderiza <img> (não o placeholder); alt vazio', () => {
     renderProfile(
       baseProfile({
         // avatar null ⇒ o ÚNICO <img> da árvore é a thumbnail da receita.
@@ -171,9 +171,9 @@ describe('PublicProfileView (#129)', () => {
         ],
       }),
     )
-    const img = screen.getByRole('img')
+    const img = document.querySelector('img')
     expect(img).toHaveAttribute('src', 'https://abc.public.blob.vercel-storage.com/r/x.webp')
-    expect(img).toHaveAttribute('alt', 'Bolo de fubá')
+    expect(img).toHaveAttribute('alt', '')
   })
 
   it('receita gerada por IA mostra o selo "gerada por IA" sobre a foto (#132)', () => {
@@ -200,7 +200,7 @@ describe('PublicProfileView (#129)', () => {
         recipes: [{ recipeId: 'r-1', displayedTitle: 'Pão caseiro', origin: 'user_edited' }],
       }),
     )
-    expect(screen.queryByRole('img')).toBeNull()
+    expect(document.querySelector('img')).toBeNull()
   })
 
   // Linha de stats estilo Instagram: a ORDEM é receitas → seguidores → seguindo num único <p>, e o

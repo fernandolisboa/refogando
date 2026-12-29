@@ -162,6 +162,7 @@ export function DiscoveryFeed({
               imageSrcSet={it.imageSrcSet}
               imageAiGenerated={it.imageAiGenerated}
               aiLabel={m.imagemSeloIa}
+              aiShortLabel={m.imagemSeloIaCurto}
               textAiGenerated={it.textAiGenerated}
               textAiLabel={m.textoSeloIa}
             />
@@ -178,8 +179,11 @@ export function DiscoveryFeed({
             type="button"
             variant="secondary"
             onClick={loadMore}
-            disabled={loadingMore}
+            // `aria-disabled` e não `disabled`: travado, o botão continua com o foco (o `loadMore` já
+            // ignora o segundo clique).
+            aria-disabled={loadingMore}
             aria-busy={loadingMore}
+            className="aria-disabled:opacity-50"
           >
             {loadMoreError ? messages.system.retry : mf.carregarMais}
           </Button>

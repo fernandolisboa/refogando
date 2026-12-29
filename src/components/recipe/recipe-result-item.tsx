@@ -69,6 +69,8 @@ export type RecipeResultItemProps = {
   imageAiGenerated?: boolean
   /** Rótulo do selo "gerada por IA", já localizado. Lido só quando `imageAiGenerated`. */
   aiLabel?: string
+  /** Versão curta do selo, para a miniatura do layout de lista. Ausente ⇒ o rótulo inteiro. */
+  aiShortLabel?: string
   /**
    * Texto gerado por IA (#618, regra do #597)? Entra no kicker como sufixo, NO LUGAR do de tradução
    * automática. Fica longe do selo da imagem: uma receita da IA com foto do dono ainda mostra o sinal.
@@ -108,6 +110,7 @@ export function RecipeResultItem({
   imageSrcSet,
   imageAiGenerated = false,
   aiLabel,
+  aiShortLabel,
   textAiGenerated = false,
   textAiLabel,
   layout = 'list',
@@ -144,7 +147,8 @@ export function RecipeResultItem({
           // `sizes`; grade: o thumb, ver `IMAGE_SLOTS`). Sem derivados ⇒ só o `src` original.
           {...imageSrcSetProps(imageSrcSet, layout === 'grid' ? 'resultGrid' : 'resultList')}
           src={imageUrl}
-          alt={displayedTitle}
+          // Vazio: o título vem logo ao lado; repetido no alt, o leitor o diria duas vezes.
+          alt=""
           referrerPolicy="no-referrer"
           // #462: feed infinito (Descoberta/Busca/Seguindo) — thumb abaixo da dobra só baixa ao chegar
           // perto da viewport (economia de banda; espelha review-section/moderation-queue).
@@ -158,8 +162,19 @@ export function RecipeResultItem({
       )}
       {/* Selo "gerada por IA": pílula BRANCA com sombra leve e tinta escura (protótipo Direção C). */}
       {imageAiGenerated && aiLabel && (
-        <span className="absolute left-2 top-2 rounded-full bg-bg px-2 py-0.5 text-[0.65rem] font-medium text-fg shadow-sm">
-          {aiLabel}
+        <span
+          title={aiLabel}
+          className="absolute left-2 top-2 rounded-full bg-bg px-2 py-0.5 text-[0.65rem] font-medium text-fg shadow-sm"
+        >
+          {layout === 'list' && aiShortLabel ? (
+            // Miniatura pequena: o selo curto à vista; o rótulo inteiro para o leitor de tela.
+            <>
+              <span aria-hidden>{aiShortLabel}</span>
+              <span className="sr-only">{aiLabel}</span>
+            </>
+          ) : (
+            aiLabel
+          )}
         </span>
       )}
     </div>

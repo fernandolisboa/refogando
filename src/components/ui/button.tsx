@@ -10,6 +10,9 @@ import { cn } from '@/lib/utils'
  * (os utilitários `bg-primary`/`bg-destructive`/`text-brand-ink` herdam o dark via @theme inline).
  * NÃO tem "use client": `Slot.Root` é só estrutural e funciona em RSC.
  *
+ * Toque (`pointer-coarse`): 44px de altura nos tamanhos `default`/`lg` e na ação principal de qualquer
+ * tamanho. Com mouse nada muda.
+ *
  * Variantes mapeiam o vocabulário canônico de `button.ts` (que isto deprecia): `default` =
  * `btnPrimary` (páprica de FUNDO), `secondary`/`outline` = borda que vira `brand-ink` no hover,
  * `ghost` = lavagem de páprica `bg-brand/10` (NUNCA `bg-accent` — erva é só do selo do Catálogo),
@@ -31,11 +34,17 @@ const buttonVariants = cva(
       },
       size: {
         sm: 'h-8 px-3.5 py-1.5 text-sm',
-        default: 'h-9 px-4 py-2',
-        lg: 'h-10 px-5 py-2.5 text-base',
+        default: 'h-9 pointer-coarse:min-h-11 px-4 py-2',
+        lg: 'h-10 pointer-coarse:min-h-11 px-5 py-2.5 text-base',
         icon: 'size-9',
       },
     },
+    // Ação principal (páprica ou destrutiva) tem 44px no toque em qualquer tamanho; o `sm` das outras
+    // variantes fica compacto (linhas densas).
+    compoundVariants: [
+      { variant: ['default', 'destructive'], size: 'sm', class: 'pointer-coarse:min-h-11' },
+      { variant: ['default', 'destructive'], size: 'icon', class: 'pointer-coarse:min-h-11 pointer-coarse:min-w-11' },
+    ],
     defaultVariants: {
       variant: 'default',
       size: 'default',

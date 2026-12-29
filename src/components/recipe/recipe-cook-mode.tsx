@@ -203,7 +203,7 @@ function CookModeOverlay({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-12 flex-1 whitespace-normal px-3 py-2 text-base leading-tight sm:flex-none sm:px-6"
+          className="h-auto min-h-12 pointer-coarse:min-h-12 flex-1 whitespace-normal px-3 py-2 text-base leading-tight sm:flex-none sm:px-6"
           onClick={() => goTo(stepIndex - 1)}
           disabled={stepIndex === 0}
         >
@@ -212,7 +212,7 @@ function CookModeOverlay({
         {/* Checkmark discreto no botão "Próximo" quando o passo corrente já foi marcado feito. */}
         <Button
           type="button"
-          className="h-auto min-h-12 flex-1 whitespace-normal px-3 py-2 text-base leading-tight sm:flex-none sm:px-6"
+          className="h-auto min-h-12 pointer-coarse:min-h-12 flex-1 whitespace-normal px-3 py-2 text-base leading-tight sm:flex-none sm:px-6"
           onClick={() => goTo(stepIndex + 1)}
           disabled={stepIndex >= total - 1}
         >

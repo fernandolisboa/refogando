@@ -32,6 +32,7 @@ import { useSession } from '@/lib/auth-client'
 import { Container } from '@/components/container'
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { cn } from '@/lib/utils'
 import { CATEGORIAS, RESTRICOES, type Restricao } from '@/domain/vocabulary'
 import {
@@ -940,9 +941,9 @@ export function SearchExperience({
             {status === 'error' && (
               <div className="flex flex-col items-start gap-3">
                 <p className="text-fg">{messages.system.error}</p>
-                <Button variant="secondary" type="button" onClick={() => void doSearch()}>
+                <RetryButton variant="secondary" type="button" onClick={() => void doSearch()}>
                   {messages.system.retry}
-                </Button>
+                </RetryButton>
               </div>
             )}
 
@@ -1023,7 +1024,7 @@ export function SearchExperience({
               badgeLabels={badgeLabels}
               ownLabel={ownLabel}
               autoTranslationLabel={m.traducaoAutomatica}
-              byLabel={m.porAutor} aiLabel={m.imagemSeloIa} textAiLabel={m.textoSeloIa}
+              byLabel={m.porAutor} aiLabel={m.imagemSeloIa} aiShortLabel={m.imagemSeloIaCurto} textAiLabel={m.textoSeloIa}
               locale={locale}
               results={data.minhas}
             />
@@ -1033,7 +1034,7 @@ export function SearchExperience({
               badgeLabels={badgeLabels}
               ownLabel={ownLabel}
               autoTranslationLabel={m.traducaoAutomatica}
-              byLabel={m.porAutor} aiLabel={m.imagemSeloIa} textAiLabel={m.textoSeloIa}
+              byLabel={m.porAutor} aiLabel={m.imagemSeloIa} aiShortLabel={m.imagemSeloIaCurto} textAiLabel={m.textoSeloIa}
               locale={locale}
               results={data.catalogo}
             />
@@ -1043,7 +1044,7 @@ export function SearchExperience({
               badgeLabels={badgeLabels}
               ownLabel={ownLabel}
               autoTranslationLabel={m.traducaoAutomatica}
-              byLabel={m.porAutor} aiLabel={m.imagemSeloIa} textAiLabel={m.textoSeloIa}
+              byLabel={m.porAutor} aiLabel={m.imagemSeloIa} aiShortLabel={m.imagemSeloIaCurto} textAiLabel={m.textoSeloIa}
               locale={locale}
               results={data.comunidade}
             />
@@ -1054,7 +1055,7 @@ export function SearchExperience({
                 badgeLabels={badgeLabels}
                 ownLabel={ownLabel}
                 autoTranslationLabel={m.traducaoAutomatica}
-                byLabel={m.porAutor} aiLabel={m.imagemSeloIa} textAiLabel={m.textoSeloIa}
+                byLabel={m.porAutor} aiLabel={m.imagemSeloIa} aiShortLabel={m.imagemSeloIaCurto} textAiLabel={m.textoSeloIa}
                 locale={locale}
                 results={data.sugestoes}
               />
@@ -1260,9 +1261,9 @@ function WebManualCta({
     return (
       <div className="flex flex-col items-start gap-2">
         <p className="text-sm text-fg">{erroLabel}</p>
-        <Button variant="secondary" type="button" onClick={onSearch}>
+        <RetryButton variant="secondary" type="button" onClick={onSearch}>
           {retryLabel}
-        </Button>
+        </RetryButton>
       </div>
     )
   }
@@ -1346,9 +1347,9 @@ function BuscarNaWebCard({
       ) : state === 'error' ? (
         <div className="flex flex-col items-start gap-2 sm:shrink-0">
           <p className="text-sm text-fg">{erroLabel}</p>
-          <Button variant="outline" type="button" onClick={onSearch}>
+          <RetryButton variant="outline" type="button" onClick={onSearch}>
             {retryLabel}
-          </Button>
+          </RetryButton>
         </div>
       ) : (
         <Button

@@ -373,3 +373,13 @@ body:has(> #conteudo > [data-carregando-rota]) > footer {
     transform: scaleX(0.9);
   }
 }
+
+/* Toque: campo com letra menor que 16px faz o Safari do iPhone dar zoom ao focar. FORA de @layer de propósito:
+   precisa valer por cima do `text-sm`/`text-xs` das primitivas e dos `<input>` crus. Desktop não muda. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio']),
+  textarea,
+  select {
+    font-size: max(16px, 1rem);
+  }
+}

@@ -22,6 +22,7 @@
 import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import type { ModelOption } from '@/domain/claude-models'
 import {
   AI_TASKS,
@@ -121,9 +122,9 @@ export function ConfigSection() {
             >
               {sys.error}
             </p>
-            <Button type="button" size="sm" onClick={() => void load()}>
+            <RetryButton type="button" size="sm" onClick={() => void load()}>
               {sys.retry}
-            </Button>
+            </RetryButton>
           </div>
         ) : null}
       </div>

@@ -31,6 +31,7 @@ import { useAccountView } from '@/lib/use-account-view'
 import { LoadError } from '@/components/ui/load-error'
 import { LoadingSkeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import type { SearchResult } from '@/domain/recipe-search-read'
 import type { FeedResponse } from '@/domain/recipe-feed-read'
 import { useReturnBox } from '@/lib/use-return-box'
@@ -238,6 +239,7 @@ export function FollowingFeed() {
               imageSrcSet={it.imageSrcSet}
               imageAiGenerated={it.imageAiGenerated}
               aiLabel={mb.imagemSeloIa}
+              aiShortLabel={mb.imagemSeloIaCurto}
               textAiGenerated={it.textAiGenerated}
               textAiLabel={mb.textoSeloIa}
             />
@@ -270,8 +272,11 @@ export function FollowingFeed() {
             type="button"
             variant="secondary"
             onClick={loadMore}
-            disabled={loadingMore}
+            // `aria-disabled` e não `disabled`: travado, o botão continua com o foco (o `loadMore` já
+            // ignora o segundo clique).
+            aria-disabled={loadingMore}
             aria-busy={loadingMore}
+            className="aria-disabled:opacity-50"
           >
             {loadMoreError ? messages.system.retry : mf.carregarMais}
           </Button>
@@ -290,13 +295,13 @@ export function FollowingFeed() {
             retry). O loadMore mantém o próprio botão "carregar mais" montado, então só a página 1
             precisa desta afordância. Bumpar `reloadKey` re-dispara o effect de fetch. */}
         {status === 'error' && (
-          <Button
+          <RetryButton
             type="button"
             variant="secondary"
             onClick={() => setReloadKey((k) => k + 1)}
           >
             {messages.system.retry}
-          </Button>
+          </RetryButton>
         )}
         {loadingMore && <p>{messages.system.loading}</p>}
         {endReached && items.length > 0 && <p>{mf.fim}</p>}

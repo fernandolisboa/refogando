@@ -14,6 +14,7 @@
 import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import {
   SOCIAL_PLATFORMS,
   SOCIAL_LINKS_MAX,
@@ -144,9 +145,9 @@ export function SocialLinksConfigSection() {
             >
               {sys.error}
             </p>
-            <Button type="button" size="sm" onClick={() => void load()}>
+            <RetryButton type="button" size="sm" onClick={() => void load()}>
               {sys.retry}
-            </Button>
+            </RetryButton>
           </div>
         ) : (
           <>

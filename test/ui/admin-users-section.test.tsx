@@ -119,6 +119,8 @@ describe('UsersSection — lista', () => {
       'aria-pressed',
       'false',
     )
+    // O atalho ativo usa a páprica dos outros filtros do app, não o preto.
+    expect(within(presets).getByRole('button', { name: `${A.usuariosPresetTodos} 42` })).toHaveClass('bg-primary')
 
     const table = screen.getByRole('table')
     expect(within(table).getByText('ana@exemplo.com')).toBeInTheDocument()

@@ -24,6 +24,7 @@
 import { useEffect, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { Textarea } from '@/components/ui/textarea'
 import { ModerationCategorySelect } from '@/components/admin/moderation-category-select'
 import type { ModerationCategory } from '@/domain/moderation-category'
@@ -357,9 +358,9 @@ export function ModerationQueue() {
             >
               {sys.error}
             </p>
-            <Button type="button" size="sm" onClick={() => void load()}>
+            <RetryButton type="button" size="sm" onClick={() => void load()}>
               {sys.retry}
-            </Button>
+            </RetryButton>
           </div>
         ) : items.length === 0 ? (
           <p className="text-sm text-muted">{m.filaVazia}</p>

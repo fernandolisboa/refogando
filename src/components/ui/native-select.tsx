@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
  * É nativo de propósito (teclado, leitor de tela e roleta do celular de graça; testável por `selectOptions`).
  * Não usar `<select>` cru fora daqui (test/unit/form-controls.test.ts). `className` é só para LAYOUT
  * (largura, `shrink`); o tamanho sai de `uiSize`, para casar com o campo do lado:
- *  - `default`: 36px, ao lado de `Input` e botões;
+ *  - `default`: 36px (44px no toque), ao lado de `Input` e botões;
  *  - `field`: sem altura fixa e com o texto do tamanho do formulário (formulários longos);
  *  - `sm`: 32px, linhas densas e rodapé.
  */
@@ -17,8 +17,8 @@ const nativeSelectVariants = cva(
   {
     variants: {
       uiSize: {
-        default: 'h-9 px-2 text-sm',
-        field: 'px-3 py-2',
+        default: 'h-9 pointer-coarse:min-h-11 px-2 text-sm',
+        field: 'pointer-coarse:min-h-11 px-3 py-2',
         sm: 'h-8 px-1.5 text-xs',
       },
     },

@@ -20,6 +20,7 @@ import { useLocale } from '@/i18n/provider'
 import { useCozinhaVocab } from '@/components/i18n/cozinha-vocab-provider'
 import { CATEGORIAS, type Categoria } from '@/domain/vocabulary'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { RecipeView, GalleryImage } from '@/domain/recipe-read'
@@ -308,9 +309,9 @@ export function CatalogRecipeQueue() {
             <p role="alert" className="rounded-md border border-border bg-bg px-3 py-2 text-sm font-medium text-fg">
               {sys.error}
             </p>
-            <Button type="button" size="sm" onClick={() => void load()}>
+            <RetryButton type="button" size="sm" onClick={() => void load()}>
               {sys.retry}
-            </Button>
+            </RetryButton>
           </div>
         ) : queue.length === 0 ? (
           <p className="text-sm text-muted">{m.filaVazia}</p>

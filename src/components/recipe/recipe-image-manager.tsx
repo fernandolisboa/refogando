@@ -722,7 +722,14 @@ function GenerateSplitButton({
   const cenarioLabel = messages.cenarioLabel
   if (cena === null) {
     return (
-      <Button type="button" size="sm" variant={variant} onClick={onGenerate} disabled={disabled}>
+      <Button
+        type="button"
+        size="sm"
+        variant={variant}
+        onClick={onGenerate}
+        disabled={disabled}
+        className="pointer-coarse:min-h-11"
+      >
         {label}
       </Button>
     )
@@ -736,7 +743,7 @@ function GenerateSplitButton({
         variant={variant}
         onClick={onGenerate}
         disabled={disabled}
-        className="min-w-0 rounded-r-none"
+        className="min-w-0 rounded-r-none pointer-coarse:min-h-11"
       >
         {/* Rótulo longo ("Gerar outra · Rústico e tradicional") corta com reticências num celular estreito. */}
         <span className="truncate">
@@ -752,7 +759,7 @@ function GenerateSplitButton({
             disabled={disabled}
             aria-label={m.imagemCenarioEscolher.replace('{cenario}', atual)}
             className={cn(
-              'rounded-l-none px-2',
+              'rounded-l-none px-2 pointer-coarse:min-h-11',
               variant === 'default' ? 'border-l border-primary-foreground/30' : '-ml-px',
             )}
           >

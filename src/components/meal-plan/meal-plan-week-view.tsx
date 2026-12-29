@@ -47,6 +47,7 @@ import { useAccountView } from '@/lib/use-account-view'
 import { LoadError } from '@/components/ui/load-error'
 import { LoadingSkeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
+import { RetryButton } from '@/components/ui/retry-button'
 import { cn } from '@/lib/utils'
 import {
   MEAL_PLAN_MAX_DATE,
@@ -585,9 +586,9 @@ export function MealPlanWeekView() {
       {status === 'error' && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm font-medium text-fg">
           <p>{m.erroCarregar}</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
+          <RetryButton type="button" variant="outline" size="sm" onClick={() => void load()}>
             {messages.system.retry}
-          </Button>
+          </RetryButton>
         </div>
       )}
 
