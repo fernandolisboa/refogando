@@ -217,7 +217,7 @@ export function ProfileForm() {
   }
 
   // ── Guard de sessão (Visitante não tem perfil pra editar) ───────────────────
-  if (account.view === 'pending') return <LoadingSkeleton label={messages.system.loading} />
+  if (account.view === 'pending') return <LoadingSkeleton label={messages.system.loading} shape="form" />
   if (account.view === 'unknown') return <LoadError message={messages.system.error} onRetry={account.retry} />
   if (!authed) {
     return (
@@ -230,7 +230,7 @@ export function ProfileForm() {
     )
   }
 
-  if (status === 'loading') return <LoadingSkeleton label={messages.system.loading} />
+  if (status === 'loading') return <LoadingSkeleton label={messages.system.loading} shape="form" />
   // Sem a leitura, o formulário sairia vazio, e salvar apagaria a bio e os links guardados.
   if (status === 'error' && saved === null) {
     return (

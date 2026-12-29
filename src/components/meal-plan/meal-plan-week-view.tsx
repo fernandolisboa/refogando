@@ -612,11 +612,13 @@ export function MealPlanWeekView() {
 
       <ol
         aria-busy={loading}
+        data-carregando={loading ? '' : undefined}
         className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
       >
         {days.map((day) => (
           <DayCard
-            key={day}
+            // Chave nova quando a semana chega: os dias entram no lugar do esboço em vez de o esticar.
+            key={`${day}:${loading ? 'esboco' : 'semana'}`}
             day={day}
             isToday={day === today}
             known={known}
@@ -739,8 +741,11 @@ function DayCard({
 
       {bySlot.length === 0 ? (
         loading ? (
-          // Da altura da linha "Nada planejado": o dia que vem vazio não muda de tamanho.
-          <div aria-hidden className="h-5 w-2/5 animate-pulse rounded bg-border" />
+          // O esboço de um dia com almoço e jantar: a semana planejada chega sem empurrar os dias de baixo.
+          <div aria-hidden className="flex animate-pulse flex-col gap-2 md:gap-3">
+            <div className="h-20 rounded-lg bg-border/60 md:h-36" />
+            <div className="h-20 rounded-lg bg-border/60 md:h-36" />
+          </div>
         ) : (
           <p className="min-h-5 text-sm text-muted">{known && m.vazioDia}</p>
         )

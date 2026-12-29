@@ -448,9 +448,14 @@ describe('MealPlanWeekView — carregando a semana (review geral R19)', () => {
     expect(screen.queryByText(M.vazioSemana)).not.toBeInTheDocument()
     expect(screen.getByText(ptBR.system.loading)).toHaveAttribute('role', 'status')
     expect(dayCard(TODAY).closest('ol')).toHaveAttribute('aria-busy', 'true')
+    // O rodapé some enquanto a grade é esboço, e os dias de verdade entram como elementos novos.
+    expect(dayCard(TODAY).closest('ol')).toHaveAttribute('data-carregando')
+    const esboco = dayCard(TODAY)
 
     release()
     await waitLoaded(1)
+    expect(dayCard(TODAY).closest('ol')).not.toHaveAttribute('data-carregando')
+    expect(dayCard(TODAY)).not.toBe(esboco)
     expect(screen.getAllByText(M.vazioDia)).toHaveLength(6)
     expect(screen.queryByText(ptBR.system.loading)).not.toBeInTheDocument()
     expect(dayCard(TODAY).closest('ol')).toHaveAttribute('aria-busy', 'false')

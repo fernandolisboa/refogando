@@ -91,6 +91,13 @@ describe('AvatarUploader — controle de avatar (#126)', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
+  it('sessão pendente: guarda o lugar da foto, sem controle', () => {
+    sessionState = { ...guest(), isPending: true }
+    const { container } = renderUploader()
+    expect(container.querySelector('[aria-hidden]')).toBeInTheDocument()
+    expect(screen.queryByText(M.avatarEnviar)).not.toBeInTheDocument()
+  })
+
   it('sem foto: mostra iniciais (fallback) e o botão "Enviar foto"', () => {
     sessionState = authed({ image: null })
     renderUploader()
