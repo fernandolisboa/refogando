@@ -26,6 +26,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { ModerationCategorySelect } from '@/components/admin/moderation-category-select'
 import type { ModerationCategory } from '@/domain/moderation-category'
 import type { ReviewQueueItem } from '@/server/curate/review'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
+import { forgetReturnBoxes } from '@/lib/use-return-box'
 
 /** A fila chega via `res.json()` ⇒ `createdAt` vira STRING ISO (não Date). */
 type ReviewQueueItemJson = Omit<ReviewQueueItem, 'createdAt'> & { createdAt: string }
@@ -109,6 +111,7 @@ export function ReviewQueue() {
         setErrorKey(removalErrorKey(body?.error))
       } else {
         setRemovingId(null)
+        forgetReturnBoxes() // a retirada tem que sumir das listas guardadas (ADR-0066)
       }
     } catch {
       setItems(snapshot)
@@ -154,7 +157,7 @@ export function ReviewQueue() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-3">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

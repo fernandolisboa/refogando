@@ -43,7 +43,9 @@ import {
   X,
 } from 'lucide-react'
 import { useLocale } from '@/i18n/provider'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { LoadError } from '@/components/ui/load-error'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
@@ -112,8 +114,8 @@ type M = Messages['cardapio']
 export function MealPlanWeekView() {
   const { locale, messages } = useLocale()
   const m = messages.cardapio
-  const session = useSession()
-  const authed = !session.isPending && !session.error && !!session.data
+  const account = useAccountView()
+  const authed = account.view === 'in'
   const pathname = usePathname()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -443,13 +445,8 @@ export function MealPlanWeekView() {
   }
 
   // ── Guards de sessão ─────────────────────────────────────────────────────────
-  if (session.isPending) {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
+  if (account.view === 'pending') return <LoadingSkeleton label={messages.system.loading} />
+  if (account.view === 'unknown') return <LoadError message={messages.system.error} onRetry={account.retry} />
   if (!authed) {
     const returnTo = pathname ?? '/me/meal-plan'
     return (

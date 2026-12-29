@@ -25,6 +25,7 @@ import {
   type SlaLevel,
 } from '@/domain/dsar-sla'
 import { formatDate } from '@/domain/relative-time'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type Ticket = {
   id: string
@@ -152,7 +153,7 @@ export function TakedownSlaSection() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-3">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

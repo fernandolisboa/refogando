@@ -25,6 +25,7 @@ import {
 } from '@/domain/suggested-domains'
 import { isImportable, type ProbeReport } from '@/domain/web-search-probe'
 import type { Messages } from '@/i18n/messages'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 /** textarea (uma linha por domínio) → string[] (descarta linhas vazias/espaços). */
 function textToAllowlist(text: string): string[] {
@@ -171,7 +172,7 @@ export function WebSearchConfigSection() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-4">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

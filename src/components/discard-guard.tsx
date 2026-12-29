@@ -12,14 +12,19 @@
  *  - Voltar/avançar do navegador (e o gesto de voltar do Android): a Navigation API cancela a travessia e
  *    o diálogo pergunta. É progressivo: onde ela não existe, ou o navegador não deixa cancelar (um
  *    segundo "voltar" seguido), a navegação segue.
+ *
+ * Painel cobre os links por conta própria (a gaveta mora fora da página). Um formulário que É a página usa o
+ * `usePageDiscardGuard`, que também segura os links e a troca de idioma.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { isReloadForced } from '@/lib/forced-reload'
+import { holdLeaving, isSameScreen } from '@/lib/leave-guard'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
 /** O pedaço da Navigation API que usamos (ela ainda não está em todo `lib.dom`). */
-type TraverseEvent = Event & { navigationType: string; destination: { key: string } }
+type TraverseEvent = Event & { navigationType: string; destination: { key: string; url?: string } }
 type NavigationLike = EventTarget & {
   traverseTo: (key: string) => { committed?: Promise<unknown>; finished?: Promise<unknown> }
 }
@@ -28,7 +33,10 @@ export function useDiscardGuard({
   dirty,
   busy = false,
   onDiscard,
+  keepsSameScreen = false,
 }: {
+  /** O texto é da própria página: um "voltar" que só muda o `#` não o perde e não pergunta. */
+  keepsSameScreen?: boolean
   /** Há texto que se perderia agora. */
   dirty: boolean
   /** Há um pedido em voo (geração, salvar, apagar): não se fecha nem se pergunta. */
@@ -72,6 +80,7 @@ export function useDiscardGuard({
     const onNavigate = (event: Event) => {
       const e = event as TraverseEvent
       if (confirmed || e.navigationType !== 'traverse' || !e.cancelable) return
+      if (keepsSameScreen && e.destination.url && isSameScreen(e.destination.url)) return
       e.preventDefault()
       const { key } = e.destination
       request(() => {
@@ -89,7 +98,7 @@ export function useDiscardGuard({
       window.removeEventListener('beforeunload', onBeforeUnload)
       navigation?.removeEventListener('navigate', onNavigate)
     }
-  }, [atRisk, request])
+  }, [atRisk, request, keepsSameScreen])
 
   const dialog = (
     <ConfirmDialog
@@ -110,4 +119,26 @@ export function useDiscardGuard({
   )
 
   return { request, dialog }
+}
+
+const nothingToClose = () => {}
+
+/**
+ * A proteção de um formulário que é a própria página (perfil): além do "voltar" e do recarregar, segura os
+ * links do app e a troca de idioma. Devolve o diálogo, para renderizar em qualquer lugar da página.
+ */
+export function usePageDiscardGuard(dirty: boolean) {
+  const router = useRouter()
+  const { request, dialog } = useDiscardGuard({ dirty, onDiscard: nothingToClose, keepsSameScreen: true })
+
+  // `useLayoutEffect`: o aviso vale no mesmo commit da digitação.
+  useLayoutEffect(() => {
+    if (!dirty) return
+    return holdLeaving({
+      ask: request,
+      go: (href, replace) => (replace ? router.replace(href) : router.push(href)),
+    })
+  }, [dirty, request, router])
+
+  return dialog
 }

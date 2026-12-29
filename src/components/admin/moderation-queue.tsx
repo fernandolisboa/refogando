@@ -29,6 +29,8 @@ import { ModerationCategorySelect } from '@/components/admin/moderation-category
 import type { ModerationCategory } from '@/domain/moderation-category'
 import { ORIGENS, RESULT_KINDS, type Origin, type ResultKind } from '@/domain/recipe'
 import type { ReportQueueItem } from '@/server/curate/reports'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
+import { forgetReturnBoxes } from '@/lib/use-return-box'
 
 /** Variante alvo-RECEITA da fila (#366) — carrega os campos flat (recipeId/origin/ownerId/…). */
 type RecipeReportItem = Extract<ReportQueueItem, { target: 'recipe' }>
@@ -191,6 +193,7 @@ export function ModerationQueue() {
         setErrorKey(removalErrorKey(body?.error))
       } else {
         setRemovingId(null)
+        forgetReturnBoxes() // a retirada tem que sumir das listas guardadas (ADR-0066)
       }
     } catch {
       setItems(snapshot)
@@ -230,6 +233,7 @@ export function ModerationQueue() {
         setErrorKey(removalErrorKey(body?.error, { sem_imagem: 'erroSemImagem' }))
       } else {
         setRemovingId(null)
+        forgetReturnBoxes() // a retirada tem que sumir das listas guardadas (ADR-0066)
       }
     } catch {
       setItems(snapshot)
@@ -269,6 +273,7 @@ export function ModerationQueue() {
         setErrorKey(removalErrorKey(body?.error, { sem_avaliacao: 'erroSemAvaliacao' }))
       } else {
         setRemovingId(null)
+        forgetReturnBoxes() // a retirada tem que sumir das listas guardadas (ADR-0066)
       }
     } catch {
       setItems(snapshot)
@@ -343,7 +348,7 @@ export function ModerationQueue() {
           desmontado entre estados; só o conteúdo troca. Mesmo recorte de search-experience.tsx. */}
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-3">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

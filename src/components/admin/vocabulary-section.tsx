@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { VISUAL_NOTE_MAX } from '@/domain/image-scene'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type Cozinha = {
   slug: string
@@ -253,9 +254,7 @@ export function VocabularySection() {
 
       {/* Lista de cozinhas. */}
       {loading ? (
-        <p aria-live="polite" className="text-sm text-muted">
-          {m.vocabCarregando}
-        </p>
+        <LoadingSkeleton label={m.vocabCarregando} />
       ) : loadError ? (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="text-sm font-medium text-fg">

@@ -19,6 +19,7 @@ import type { Locale } from '@/i18n/locale'
 import { splitLocalePrefix, localePrefixedPath } from '@/i18n/locale-path'
 import { readLocalePaths } from '@/i18n/page-paths'
 import { NativeSelect } from '@/components/ui/native-select'
+import { leaveThen } from '@/lib/leave-guard'
 
 /** Cada idioma no próprio idioma, para quem não lê o atual. */
 export const LANGUAGES: { value: Locale; name: string }[] = [
@@ -45,7 +46,7 @@ export function useSwitchLocale() {
   const router = useRouter()
   const pathname = usePathname()
 
-  return function switchLocale(next: Locale) {
+  function switchNow(next: Locale) {
     // Contra o último pedido, não o da tela: voltar atrás com a navegação pendente tem que navegar de novo.
     if (next === chosenLocale) return
     // Persiste o cookie + sincroniza a chrome (mesmos efeitos de antes). O cookie ainda importa:
@@ -59,6 +60,11 @@ export function useSwitchLocale() {
     const rest = next === current ? samePath : (readLocalePaths()[next] ?? samePath)
     // Query e hash vão junto: `?reauth=1&returnTo=…` e `?q=…` fazem parte da tela em que a pessoa está.
     router.push(localePrefixedPath(next, rest) + switchReturnTo(window.location.search, next) + window.location.hash)
+  }
+
+  // Numa página com texto não salvo, pergunta ANTES de mexer no cookie (ADR-0067): desistir deixa tudo como está.
+  return function switchLocale(next: Locale) {
+    if (next !== chosenLocale) leaveThen(() => switchNow(next))
   }
 }
 

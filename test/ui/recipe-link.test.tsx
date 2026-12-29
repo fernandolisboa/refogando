@@ -10,8 +10,27 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 let pending = false
 vi.mock('next/link', () => ({
   useLinkStatus: () => ({ pending }),
-  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
-    <a href={href} {...rest}>
+  default: ({
+    href,
+    children,
+    onNavigate,
+    ...rest
+  }: {
+    href: string
+    children: ReactNode
+    onNavigate?: (e: { preventDefault: () => void }) => void
+  }) => (
+    <a
+      href={href}
+      data-held={undefined}
+      {...rest}
+      onClick={(e) => {
+        e.preventDefault()
+        const link = e.currentTarget
+        link.dataset.held = 'false'
+        onNavigate?.({ preventDefault: () => (link.dataset.held = 'true') })
+      }}
+    >
       {children}
     </a>
   ),
@@ -19,6 +38,7 @@ vi.mock('next/link', () => ({
 const prefetch = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ prefetch }) }))
 
+import { holdLeaving } from '@/lib/leave-guard'
 import { HOVER_DWELL_MS, RecipeLink } from '@/components/recipe/recipe-link'
 
 beforeEach(() => {
@@ -95,5 +115,18 @@ describe('RecipeLink (ADR-0053)', () => {
     expect(bar?.parentElement).toBe(document.body)
     expect(bar).toHaveAttribute('aria-hidden')
     expect(screen.getByRole('link', { name: 'X' }).contains(bar)).toBe(false)
+  })
+})
+
+describe('RecipeLink com texto não salvo na tela (ADR-0067)', () => {
+  it('segura a navegação e pergunta', () => {
+    const ask = vi.fn()
+    const release = holdLeaving({ ask, go: vi.fn() })
+    render(<RecipeLink href={HREF}>Ramen</RecipeLink>)
+    const link = screen.getByRole('link', { name: 'Ramen' })
+    fireEvent.click(link)
+    expect(link.dataset.held).toBe('true')
+    expect(ask).toHaveBeenCalledOnce()
+    release()
   })
 })

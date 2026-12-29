@@ -16,11 +16,15 @@
  * Owner-only de verdade é server-side (`requireSession` na rota); aqui o guard é só afordância de
  * chrome (Visitante vê o convite de entrar, não o form).
  */
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from '@/components/locale-link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { forgetReturnBoxes } from '@/lib/use-return-box'
+import { useUnsavedChanges } from '@/components/profile/unsaved-changes'
+import { LoadError } from '@/components/ui/load-error'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -60,6 +64,12 @@ function handleErrorFor(code: string | undefined): HandleError {
 /** Linha editável do editor de links: o `url` pode estar incompleto enquanto o usuário digita. */
 type LinkRow = { tipo: LinkTipo; url: string }
 
+/** Os campos editáveis como um texto só, para saber se há mudança por salvar. Linha de link vazia não conta. */
+function fingerprint(name: string, bio: string, handle: string, links: LinkRow[], nivel: string): string {
+  const filled = links.filter((l) => l.url.trim() !== '').map((l) => [l.tipo, l.url])
+  return JSON.stringify([name, bio, handle, filled, nivel])
+}
+
 /**
  * Rótulo i18n para cada tipo de link. Mapa fechado sobre `LINK_TIPOS` (allowlist do domínio):
  * acrescentar um tipo lá quebra o typecheck aqui até traduzir, mantendo a paridade.
@@ -82,11 +92,11 @@ function linkTipoLabel(m: { linkTipoInstagram: string; linkTipoX: string; linkTi
 export function ProfileForm() {
   const { messages } = useLocale()
   const m = messages.perfil
-  const session = useSession()
+  const account = useAccountView()
   const pathname = usePathname()
   const returnTo = pathname ?? '/me/profile'
   // Visitante só busca depois que a sessão resolveu E está logado (sem disparar um 401 inútil).
-  const authed = !session.isPending && !session.error && !!session.data
+  const authed = account.view === 'in'
 
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
@@ -97,7 +107,23 @@ export function ProfileForm() {
   // Nível de habilidade padrão (#421): '' = sem preferência (o servidor guarda NULL = eixo neutro).
   const [nivelPadrao, setNivelPadrao] = useState<string>('')
   const [status, setStatus] = useState<Status>('loading')
+  // O que o servidor tem (lido ou salvo por último); `null` até a carga dar certo.
+  const [saved, setSaved] = useState<string | null>(null)
+  // Incrementar re-dispara a carga ("Tentar de novo").
+  const [attempt, setAttempt] = useState(0)
   const router = useRouter()
+  useUnsavedChanges(authed && saved !== null && saved !== fingerprint(name, bio, handle, links, nivelPadrao))
+
+  /** Mostra o que o servidor devolveu e passa a comparar com isso. */
+  const show = useCallback((p: Profile) => {
+    const rows = (p.links ?? []).map((l) => ({ tipo: l.tipo, url: l.url }))
+    setName(p.name)
+    setBio(p.bio ?? '')
+    setHandle(p.handle)
+    setLinks(rows)
+    setNivelPadrao(p.nivelPadrao ?? '')
+    setSaved(fingerprint(p.name, p.bio ?? '', p.handle, rows, p.nivelPadrao ?? ''))
+  }, [])
 
   // Carrega o perfil ao montar (só logado). AbortController cancela no unmount.
   useEffect(() => {
@@ -113,11 +139,7 @@ export function ProfileForm() {
         }
         const p = (await res.json()) as Profile
         setEmail(p.email)
-        setName(p.name)
-        setBio(p.bio ?? '')
-        setHandle(p.handle)
-        setLinks((p.links ?? []).map((l) => ({ tipo: l.tipo, url: l.url })))
-        setNivelPadrao(p.nivelPadrao ?? '')
+        show(p)
         setStatus('idle')
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
@@ -125,7 +147,7 @@ export function ProfileForm() {
       }
     })()
     return () => controller.abort()
-  }, [authed])
+  }, [authed, show, attempt])
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -161,13 +183,11 @@ export function ProfileForm() {
       const p = (await res.json()) as Profile
       // Nome e @ aparecem na autoria das receitas, que ficam 5 minutos no cache do roteador (ADR-0053): limpa.
       router.refresh()
+      // As listas guardadas para o "voltar" mostrariam o nome e o @ antigos (ADR-0066).
+      forgetReturnBoxes()
       // Reflete os valores canônicos retornados pelo servidor (name trimado, bio vazia → null,
       // handle normalizado pra minúsculas, links normalizados/trimados).
-      setName(p.name)
-      setBio(p.bio ?? '')
-      setHandle(p.handle)
-      setLinks((p.links ?? []).map((l) => ({ tipo: l.tipo, url: l.url })))
-      setNivelPadrao(p.nivelPadrao ?? '')
+      show(p)
       setStatus('saved')
     } catch {
       setStatus('error')
@@ -197,13 +217,8 @@ export function ProfileForm() {
   }
 
   // ── Guard de sessão (Visitante não tem perfil pra editar) ───────────────────
-  if (session.isPending) {
-    return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
-    )
-  }
+  if (account.view === 'pending') return <LoadingSkeleton label={messages.system.loading} />
+  if (account.view === 'unknown') return <LoadError message={messages.system.error} onRetry={account.retry} />
   if (!authed) {
     return (
       <div className="flex flex-col items-start gap-4">
@@ -215,13 +230,22 @@ export function ProfileForm() {
     )
   }
 
-  if (status === 'loading') {
+  if (status === 'loading') return <LoadingSkeleton label={messages.system.loading} />
+  // Sem a leitura, o formulário sairia vazio, e salvar apagaria a bio e os links guardados.
+  if (status === 'error' && saved === null) {
     return (
-      <div aria-busy="true" className="text-muted">
-        {messages.system.loading}
-      </div>
+      <LoadError
+        message={messages.system.error}
+        onRetry={() => {
+          setStatus('loading')
+          setAttempt((n) => n + 1)
+        }}
+      />
     )
   }
+
+  // Só leitura enquanto salva: a resposta substitui os campos, e o digitado no meio sumiria.
+  const locked = status === 'saving'
 
   return (
     <form onSubmit={onSubmit} className="flex max-w-xl flex-col gap-6">
@@ -234,6 +258,7 @@ export function ProfileForm() {
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
+          readOnly={locked}
           required
         />
       </div>
@@ -251,6 +276,7 @@ export function ProfileForm() {
             setHandleError(null) // limpa o erro ao editar (feedback some quando o usuário corrige)
           }}
           required
+          readOnly={locked}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
@@ -293,6 +319,7 @@ export function ProfileForm() {
           id="profile-bio"
           value={bio}
           onChange={(e) => setBio(e.target.value)}
+          readOnly={locked}
           maxLength={BIO_MAX_LEN}
           rows={4}
           placeholder={m.bioPlaceholder}
@@ -314,6 +341,7 @@ export function ProfileForm() {
             setStatus('idle')
           }}
           uiSize="field"
+          disabled={locked}
         >
           <option value="">{m.nivelPadraoNenhum}</option>
           {NIVEIS_CHEF.map((n) => (
@@ -347,6 +375,7 @@ export function ProfileForm() {
                       onChange={(e) => setLinkTipo(i, e.target.value as LinkTipo)}
                       uiSize="field"
                       className="w-32 shrink-0"
+                      disabled={locked}
                     >
                       {LINK_TIPOS.map((tipo) => (
                         <option key={tipo} value={tipo}>
@@ -364,6 +393,7 @@ export function ProfileForm() {
                       inputMode="url"
                       value={link.url}
                       onChange={(e) => setLinkUrl(i, e.target.value)}
+                      readOnly={locked}
                       placeholder={m.linkUrlPlaceholder}
                       autoCapitalize="none"
                       autoCorrect="off"
@@ -378,6 +408,7 @@ export function ProfileForm() {
                       variant="secondary"
                       size="sm"
                       onClick={() => removeLink(i)}
+                      disabled={locked}
                       aria-label={m.linkRemover}
                       className="shrink-0"
                     >
@@ -396,7 +427,7 @@ export function ProfileForm() {
         )}
 
         {links.length < LINKS_MAX && (
-          <Button type="button" variant="secondary" size="sm" onClick={addLink} className="self-start">
+          <Button type="button" variant="secondary" size="sm" onClick={addLink} disabled={locked} className="self-start">
             {m.linkAdicionar}
           </Button>
         )}

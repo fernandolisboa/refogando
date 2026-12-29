@@ -19,6 +19,7 @@ import { useLocale } from '@/i18n/provider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { SuggestedCozinhaRow } from '@/server/vocabulary/curate'
+import { LoadingSkeleton } from '@/components/ui/skeleton'
 
 type ErrorKey =
   | 'erroRotulos'
@@ -180,7 +181,7 @@ export function CozinhaSuggestionQueue() {
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-3">
         {loading ? (
-          <p className="text-sm text-muted">{sys.loading}</p>
+          <LoadingSkeleton inLiveRegion label={sys.loading} />
         ) : loadError ? (
           <div className="flex flex-col items-start gap-2">
             <p

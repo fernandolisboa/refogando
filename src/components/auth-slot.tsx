@@ -44,6 +44,9 @@ import {
 import { Avatar } from '@/components/profile/avatar'
 import { isRole } from '@/domain/user'
 import { decideRole } from '@/domain/access'
+import { announceSignOut } from '@/components/session-loss-guard'
+import { forceReload } from '@/lib/forced-reload'
+import { leaveThen } from '@/lib/leave-guard'
 
 export function AuthSlot({
   preferences = true,
@@ -118,8 +121,12 @@ export function AuthSlot({
     // e de novo depois: uma navegação entre abas DURANTE o signOut (sessão ainda logada) regravaria a chave.
     forgetTabs()
     try {
-      await signOut()
+      const res = await signOut()
       forgetTabs()
+      if (res && !res.error) {
+        announceSignOut()
+        forceReload()
+      }
     } finally {
       await refetch()
     }
@@ -169,7 +176,8 @@ export function AuthSlot({
         <DropdownMenuSeparator />
         {/* "Sair": item de AÇÃO (não link). `void` no onSelect — Radix fecha o menu e o signOut
             roda async depois; não retornar a promise pro onSelect. */}
-        <DropdownMenuItem onSelect={() => void doSignOut()}>{messages.nav.signOut}</DropdownMenuItem>
+        {/* Com texto não salvo na tela, "Sair" pergunta antes (ADR-0067). */}
+        <DropdownMenuItem onSelect={() => leaveThen(() => void doSignOut())}>{messages.nav.signOut}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
