@@ -12,7 +12,7 @@ R21: Perfil, Cardápio, Minhas criações e Seguindo saltavam ao abrir com conta
 medido em build local com dados semeados; depois, 0 a 0,001 no celular e no desktop).
 
 - `LoadingSkeleton` marca `data-carregando`; o `globals.css` esconde o rodapé enquanto a marca existe (vale
-  também para Salvos, Despensa e Listas). Falha na carga tira o esqueleto e o rodapé volta.
+  para todo `LoadingSkeleton`, inclusive Salvos, Despensa, Listas e Console). Falha na carga tira o esqueleto e o rodapé volta.
 - Perfil: esqueleto `shape="form"`, alto o bastante para as seções de baixo ficarem fora da tela; a foto guarda
   o lugar enquanto a sessão está pendente.
 - Cardápio: os dias em carga desenham almoço e jantar, a grade marca `data-carregando` e cada dia tem chave nova
@@ -32,6 +32,8 @@ em `meal-plan-week-view.tsx`.
 - O formulário de Perfil que crescer ou encolher muito pede revisão das alturas do `shape="form"`.
 
 ## 4. Ficou de fora
+
+Visitante que abre `/me/profile` vê um salto pequeno: o lugar da foto some quando a sessão responde que não há conta.
 
 Home com conta em rede lenta no celular: CLS de 0,14 a 0,16, porque a faixa de visitante vem no HTML e some quando
 a sessão chega (decisão do #631). Corrigir pede uma pista no navegador antes da pintura, o que mexe no item 8 da

@@ -451,11 +451,16 @@ describe('MealPlanWeekView — carregando a semana (review geral R19)', () => {
     // O rodapé some enquanto a grade é esboço, e os dias de verdade entram como elementos novos.
     expect(dayCard(TODAY).closest('ol')).toHaveAttribute('data-carregando')
     const esboco = dayCard(TODAY)
+    const adicionar = () => esboco.ownerDocument.getElementById(`adicionar-${TODAY}`)!
+    const antes = adicionar()
+    antes.focus()
 
     release()
     await waitLoaded(1)
     expect(dayCard(TODAY).closest('ol')).not.toHaveAttribute('data-carregando')
     expect(dayCard(TODAY)).not.toBe(esboco)
+    expect(adicionar()).not.toBe(antes)
+    await waitFor(() => expect(adicionar()).toHaveFocus())
     expect(screen.getAllByText(M.vazioDia)).toHaveLength(6)
     expect(screen.queryByText(ptBR.system.loading)).not.toBeInTheDocument()
     expect(dayCard(TODAY).closest('ol')).toHaveAttribute('aria-busy', 'false')
@@ -521,6 +526,8 @@ describe('MealPlanWeekView — carregando a semana (review geral R19)', () => {
     expect(await screen.findByText(M.erroCarregar)).toBeInTheDocument()
     expect(screen.queryByText(M.vazioDia)).not.toBeInTheDocument()
     expect(screen.queryByText(ptBR.system.loading)).not.toBeInTheDocument()
+    // Com a falha o rodapé volta.
+    expect(dayCard(TODAY).closest('ol')).not.toHaveAttribute('data-carregando')
 
     fail = false
     await userEvent.click(screen.getByRole('button', { name: ptBR.system.retry }))
@@ -555,7 +562,11 @@ describe('MealPlanWeekView — carregando a semana (review geral R19)', () => {
     // "Tentar de novo" avisa que carrega, sem tirar a refeição da tela.
     fail = false
     gated = true
+    const dia = dayCard(TODAY)
     await userEvent.click(screen.getByRole('button', { name: ptBR.system.retry }))
+    // Recarga da mesma semana: os dias não são remontados (o "Cozinhei" de cada linha sobrevive) nem viram esboço.
+    expect(dayCard(TODAY)).toBe(dia)
+    expect(dayCard(TODAY).closest('ol')).not.toHaveAttribute('data-carregando')
     expect(screen.getByText(ptBR.system.loading)).toBeInTheDocument()
     expect(dayCard(TODAY).closest('ol')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByRole('link', { name: 'Feijoada' })).toBeInTheDocument()
