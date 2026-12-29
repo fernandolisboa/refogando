@@ -29,6 +29,7 @@ import Link from '@/components/locale-link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
 import { Container } from '@/components/container'
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -167,10 +168,12 @@ export function SearchExperience({
   // #116: estado de sessão SÓ para a CÓPIA (a dica inicial). O `viewerId` real e o gate vivem
   // no servidor (GET /api/search o resolve do cookie) — a UI nunca passa id nenhum. fail-open
   // (error / isPending) → trata como anônimo (dica de comunidade), sem travar a tela.
-  // #166: a mesma sessão decide o ramo do CTA "Gerar com IA": logado → link pro /create; visitante
-  // → convite de entrar (espelha o gate do RecipeDetailActions: pending/error/null = anônimo).
+  // #166: os CTAs ("Gerar com IA", web) só convidam a entrar o Visitante CONFIRMADO (`view === 'out'`).
+  // Sessão pendente ou que falhou fica no ramo logado: o pior caso é um clique.
   const session = useSession()
   const authed = !session.isPending && !session.error && !!session.data
+  const account = useAccountView()
+  const semRespostaDaSessao = account.view === 'pending' || account.view === 'unknown'
   const dicaInicial = authed ? m.dicaInicialLogado : m.dicaInicial
 
   // #5 (protótipo final): o TERMO da busca foi ELEVADO ao HomeSearchProvider (layout) pra a pílula
@@ -668,10 +671,10 @@ export function SearchExperience({
 
   // Visitante (sessão resolvida, sem usuário): `/api/discovery/web` devolve vazio p/ anônimo, então os
   // gatilhos "Buscar na web" seriam um clique sem resposta. No lugar deles, convite de entrar com
-  // `returnTo` para ESTA busca (`?q=`, como a URL refletida). Otimista no pending, como o `GerarComIaCta`
-  // (logado nunca vê o convite piscar). `null` ⇒ logado/pending ⇒ os gatilhos de antes.
+  // `returnTo` para ESTA busca (`?q=`, como a URL refletida). Otimista sem resposta da sessão, como o
+  // `GerarComIaCta` (logado nunca vê o convite). `null` ⇒ logado/pending/falha ⇒ os gatilhos de antes.
   const webReturnQuery =
-    !authed && !session.isPending
+    !authed && !semRespostaDaSessao
       ? `?returnTo=${encodeURIComponent(
           // `encodeURIComponent` (não URLSearchParams): é o encoder que `fitEncoded` orça — o form-encoding
           // escapa `!'()~` em 3 chars e estouraria os 512 do `safeInternalPath` (login cairia em `/`).
@@ -975,7 +978,7 @@ export function SearchExperience({
                     <GerarComIaCta
                       q={dataTerm}
                       authed={authed}
-                      sessionPending={session.isPending}
+                      sessionPending={semRespostaDaSessao}
                       gerarLabel={m.gerarComIa}
                       cardTitulo={m.vazioGerarTitulo}
                       cardTexto={m.vazioGerarTexto}
@@ -1072,7 +1075,7 @@ export function SearchExperience({
           <GerarAtalho
             term={dataTerm}
             authed={authed}
-            sessionPending={session.isPending}
+            sessionPending={semRespostaDaSessao}
             lead={m.gerarAtalhoLead}
             // Função como substituto: `$&`/`$'` digitados no termo não viram padrões do `.replace`.
             label={m.gerarAtalho.replace('{termo}', () => dataTerm)}
@@ -1090,7 +1093,7 @@ export function SearchExperience({
             heading={m.secaoDaWeb}
             descricao={m.daWebDescricao}
             authed={authed}
-            sessionPending={session.isPending}
+            sessionPending={semRespostaDaSessao}
             importLabels={{
               titulo: m.importarTitulo,
               texto: m.importarTexto,

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
 import type { RecipeListItem } from '@/domain/recipe-list-read'
@@ -164,6 +165,18 @@ describe('MyRecipesList (#61)', () => {
     const alerta = await screen.findByRole('alert')
     expect(alerta).toHaveTextContent(M.erro)
     semAmbar(container)
+  })
+
+  it('T4b — "Tentar de novo" refaz a carga e mostra a lista (R22)', async () => {
+    sessionState = authed()
+    mockError()
+    renderList()
+    const botao = await screen.findByRole('button', { name: ptBR.system.retry })
+    const fetchMock = mockRecipes([item({ name: 'Voltou' })])
+    await userEvent.setup().click(botao)
+    expect(await screen.findByText('Voltou')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('T6 — selo "fora do acervo" numa receita removida-do-pool (moderationRemovida)', async () => {

@@ -28,6 +28,7 @@ vi.mock('@/lib/auth-client', () => ({
 import { ptBR } from '@/i18n/messages/pt-BR'
 import type { PublicProfile } from '@/domain/recipe-profile-read'
 import { PublicProfileView } from '@/components/profile/public-profile-view'
+import { LocaleProvider } from '@/i18n/provider'
 
 /**
  * Teste de COMPONENTE jsdom do perfil PÚBLICO (#129) — seam de frontend (#54, sem browser/
@@ -50,8 +51,10 @@ function baseProfile(over: Partial<PublicProfile> = {}): PublicProfile {
   }
 }
 
-function renderProfile(profile: PublicProfile, locale = 'pt-BR') {
-  return render(<PublicProfileView profile={profile} m={M} locale={locale} />)
+function renderProfile(profile: PublicProfile, locale: 'pt-BR' | 'en-US' = 'pt-BR') {
+  return render(<PublicProfileView profile={profile} m={M} locale={locale} />, {
+    wrapper: ({ children }) => <LocaleProvider initialLocale={locale}>{children}</LocaleProvider>,
+  })
 }
 
 describe('PublicProfileView (#129)', () => {

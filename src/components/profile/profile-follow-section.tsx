@@ -27,7 +27,8 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
-import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { AccountCheckNotice } from '@/components/account-check-notice'
 import { Button } from '@/components/ui/button'
 import { useFollowToggle } from '@/hooks/use-follow-toggle'
 import { FollowListModal } from '@/components/profile/follow-list-modal'
@@ -90,8 +91,8 @@ export function ProfileFollowSection({
   labels: Messages['perfilPublico']
 }) {
   const mp = labels
-  const { data: session, isPending, error } = useSession()
-  const authed = !isPending && !error && !!session
+  const { view } = useAccountView()
+  const authed = view === 'in'
   const pathname = usePathname()
   const returnTo = pathname ?? `/u/${handle}`
 
@@ -139,9 +140,9 @@ export function ProfileFollowSection({
     setFollowerCount(body ? body.followerCount : prevCount) // sucesso: do servidor; erro: reverte.
   }
 
-  // Anon resolvido (não-pendente, sem sessão ou erro) → convite. Pendente → nada (sem flash do convite
-  // pro logado). Logado+resolvido+não-próprio → botão. Próprio/carregando → nada.
-  const resolvedAnon = !isPending && (!!error || !session)
+  // Visitante confirmado pelo servidor → convite. Sessão que falhou → aviso com nova tentativa (nunca o
+  // convite, que seria falso pra quem está logado). Pendente, próprio ou carregando → nada.
+  const resolvedAnon = view === 'out'
 
   const seguidoresTemplate = followerCount === 1 ? mp.seguidorContagem : mp.seguidoresContagem
   const receitasTemplate = recipesCount === 1 ? mp.receitaContagem : mp.receitasContagem
@@ -183,6 +184,7 @@ export function ProfileFollowSection({
           }
         />
       </p>
+      <AccountCheckNotice />
       {/* BOTÃO numa LINHA ABAIXO dos contadores (≠ inline): Seguir/Seguindo (logado, não-próprio),
           "Entrar para seguir" (anon) ou nada (próprio/carregando). */}
       {resolvedAnon ? (

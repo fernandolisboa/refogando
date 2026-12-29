@@ -30,6 +30,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
+import { useAccountView } from '@/lib/use-account-view'
+import { AccountCheckNotice } from '@/components/account-check-notice'
 import { useCozinhaVocab } from '@/components/i18n/cozinha-vocab-provider'
 import { Input } from '@/components/ui/input'
 import { RetryButton } from '@/components/ui/retry-button'
@@ -85,6 +87,7 @@ export function CooksDiscovery({
   const returnTo = pathname ?? '/cooks'
 
   const session = useSession()
+  const account = useAccountView()
   const authed = !session.isPending && !session.error && !!session.data
   const viewerKey = authed ? (session.data?.user?.id ?? '') : ''
 
@@ -274,6 +277,8 @@ export function CooksDiscovery({
         <p className="text-muted">{m.subtitulo}</p>
       </div>
 
+      <AccountCheckNotice />
+
       <div className="max-w-reading">
         <label htmlFor="cooks-search" className="sr-only">
           {m.buscarLabel}
@@ -344,7 +349,7 @@ export function CooksDiscovery({
                     labels={cardLabels}
                     aiLabel={aiLabel}
                     textAiLabel={messages.busca.textoSeloIa}
-                    authed={authed}
+                    authed={account.view === 'unknown' ? null : authed}
                     returnTo={returnTo}
                   />
                 </li>
