@@ -2,13 +2,15 @@ import { Slot } from 'radix-ui'
 import { cva, type VariantProps } from 'class-variance-authority'
 import type * as React from 'react'
 
+import { FocusSafeButton } from '@/components/ui/focus-safe-button'
 import { cn } from '@/lib/utils'
 
 /**
  * Button — primitiva shadcn/ui (ADR-0018): estrutura + a11y do shadcn, pele 100% Refogando.
  * Os tokens quentes da #54 (alias aditivo do globals.css) pintam cada variante; sem `dark:`
  * (os utilitários `bg-primary`/`bg-destructive`/`text-brand-ink` herdam o dark via @theme inline).
- * NÃO tem "use client": `Slot.Root` é só estrutural e funciona em RSC.
+ * NÃO tem "use client": `Slot.Root` é só estrutural e funciona em RSC. O `<button>` é o `FocusSafeButton`
+ * (cliente): `disabled` durante um envio não derruba o foco do teclado.
  *
  * Toque (`pointer-coarse`): 44px de altura nos tamanhos `default`/`lg` e na ação principal de qualquer
  * tamanho. Com mouse nada muda.
@@ -60,7 +62,7 @@ function Button({
   ...props
 }: React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : 'button'
+  const Comp = asChild ? Slot.Root : FocusSafeButton
 
   return (
     <Comp

@@ -10,6 +10,7 @@
 import { useRef, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { resizeImage } from '@/lib/image-resize'
+import { FocusSafeButton } from '@/components/ui/focus-safe-button'
 import { Button } from '@/components/ui/button'
 import type { GalleryImage } from '@/domain/recipe-read'
 import { forgetReturnBoxes } from '@/lib/use-return-box'
@@ -143,7 +144,7 @@ export function CatalogImageControls({
         <ul className="flex flex-wrap gap-2">
           {gallery.map((img) => (
             <li key={img.id} className="relative">
-              <button
+              <FocusSafeButton
                 type="button"
                 onClick={() => void select(img.id)}
                 disabled={busy || img.moderated}
@@ -155,9 +156,9 @@ export function CatalogImageControls({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={img.url} alt="" className="h-full w-full object-cover" />
-              </button>
+              </FocusSafeButton>
               {!img.selected && (
-                <button
+                <FocusSafeButton
                   type="button"
                   onClick={() => void removeImg(img.id)}
                   disabled={busy}
@@ -165,7 +166,7 @@ export function CatalogImageControls({
                   className="absolute -right-1 -top-1 rounded-full border border-border bg-bg px-1 text-xs text-fg"
                 >
                   ×
-                </button>
+                </FocusSafeButton>
               )}
             </li>
           ))}

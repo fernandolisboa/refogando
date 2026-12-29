@@ -767,11 +767,11 @@ describe('MealPlanWeekView — "Cozinhei" (ADR-0042)', () => {
     const cookButton = screen.getByRole('button', { name: cookName })
     await user.click(cookButton)
     await screen.findByRole('button', { name: M.desfazer })
-    expect(cookButton).toBeDisabled()
+    expect(cookButton).toHaveAttribute('aria-disabled', 'true')
 
     // Desfazer em voo: nada de "Cozinhei" no meio (a tela diria "voltou" para itens tirados de novo).
     await user.click(screen.getByRole('button', { name: M.desfazer }))
-    expect(await screen.findByRole('button', { name: M.desfazendo })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: M.desfazendo })).toHaveAttribute('aria-disabled', 'true')
     expect(cookButton).toBeDisabled()
     release()
 

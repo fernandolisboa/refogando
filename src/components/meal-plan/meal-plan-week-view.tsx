@@ -47,6 +47,7 @@ import {
 } from 'lucide-react'
 import { useLocale } from '@/i18n/provider'
 import { useAccountView } from '@/lib/use-account-view'
+import { FocusSafeButton } from '@/components/ui/focus-safe-button'
 import { LoadError } from '@/components/ui/load-error'
 import { LoadingSkeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
@@ -966,7 +967,7 @@ function EntryRow({
         <div id={optionsId} className="flex flex-wrap items-center gap-2">
           {r != null && porcoes != null && (
             <div className="flex items-center gap-1 text-xs text-muted">
-              <button
+              <FocusSafeButton
                 type="button"
                 aria-label={m.porcoesDiminuir.replace('{nome}', () => name)}
                 disabled={porcoes <= MEAL_PLAN_PORCOES_MIN}
@@ -974,11 +975,11 @@ function EntryRow({
                 className={cn(STEP_BUTTON, hiddenOnPhone)}
               >
                 <Minus className="size-3" aria-hidden />
-              </button>
+              </FocusSafeButton>
               <span aria-live="polite" className={cn('text-center tabular-nums md:min-w-[5.5rem]', open && 'min-w-[5.5rem]')}>
                 {porcoes === 1 ? m.porcaoValor : m.porcoesValor.replace('{n}', String(porcoes))}
               </span>
-              <button
+              <FocusSafeButton
                 type="button"
                 aria-label={m.porcoesAumentar.replace('{nome}', () => name)}
                 disabled={porcoes >= MEAL_PLAN_PORCOES_MAX}
@@ -986,7 +987,7 @@ function EntryRow({
                 className={cn(STEP_BUTTON, hiddenOnPhone)}
               >
                 <Plus className="size-3" aria-hidden />
-              </button>
+              </FocusSafeButton>
             </div>
           )}
           {/* O rótulo some junto do seletor: sozinho, o leitor de tela leria um "Mover…" sem controle. */}

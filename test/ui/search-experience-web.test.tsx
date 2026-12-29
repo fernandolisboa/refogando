@@ -530,9 +530,9 @@ describe('SearchExperience — CTA manual buscar na web (#275)', () => {
 
     await user.click(await screen.findByRole('button', { name: M.webManualCta }))
 
-    // Em voo: o botão mostra "buscando…", está disabled e aria-busy.
+    // Em voo: o botão mostra "buscando…", está travado e aria-busy.
     const buscando = await screen.findByRole('button', { name: M.webManualBuscando })
-    expect(buscando).toBeDisabled()
+    expect(buscando).toHaveAttribute('aria-disabled', 'true')
     expect(buscando).toHaveAttribute('aria-busy', 'true')
 
     // Clicar de novo enquanto carrega NÃO re-dispara (guard de reentrância).

@@ -266,7 +266,7 @@ export function CatalogRecipeForm({
     // #266: o TÍTULO + a descrição agora vivem no SheetHeader do drawer (CatalogRecipeDrawer) — o form
     // é só o formulário, sem cabeçalho próprio (evita título em dobro / dois headings com o mesmo nome).
     <section className="flex flex-col gap-4">
-      <form onSubmit={onSubmit} aria-busy={status === 'loading'}>
+      <form onSubmit={onSubmit} aria-busy={status === 'loading'} className="flex flex-col gap-6">
         {/* `disabled` durante o loading trava TODOS os controles de uma vez, honrando o
             aria-busy do form. */}
         <fieldset
@@ -539,12 +539,17 @@ export function CatalogRecipeForm({
             </p>
           )}
 
-          <div>
-            <Button type="submit" aria-busy={status === 'loading'}>
-              {status === 'loading' ? m.criarReceitaEnviando : m.criarReceitaEnviar}
-            </Button>
-          </div>
         </fieldset>
+        {/* Fora do fieldset: dentro dele o botão perderia o foco a cada envio. */}
+        <div>
+          <Button
+            type="submit"
+            aria-busy={status === 'loading'}
+            disabled={status === 'loading'}
+          >
+            {status === 'loading' ? m.criarReceitaEnviando : m.criarReceitaEnviar}
+          </Button>
+        </div>
       </form>
     </section>
   )

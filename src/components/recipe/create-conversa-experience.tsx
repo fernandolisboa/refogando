@@ -44,6 +44,7 @@ import { useSession } from '@/lib/auth-client'
 import { useAccountView } from '@/lib/use-account-view'
 import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { RetryButton } from '@/components/ui/retry-button'
 import { Textarea } from '@/components/ui/textarea'
 import { useConversationChat } from '@/hooks/use-conversation-chat'
@@ -214,10 +215,8 @@ export function CreateConversaExperience({
 
       {/* Entrada — sempre disponível (multi-turno); travada no turno em voo via fieldset. */}
       <form onSubmit={onSubmit} aria-busy={inFlight}>
-        <fieldset
-          disabled={inFlight}
-          className="flex flex-col gap-3 border-0 p-0 disabled:opacity-60"
-        >
+        {/* Sem `disabled` no fieldset: ele tiraria o foco da caixa (ou do botão) a cada envio. */}
+        <fieldset className={cn('flex flex-col gap-3 border-0 p-0', inFlight && 'opacity-60')}>
           <label htmlFor="conversa-drawer-input" className="text-sm font-medium text-fg">
             {m.inputLabel}
           </label>
@@ -226,6 +225,7 @@ export function CreateConversaExperience({
             ref={inputRef}
             rows={3}
             value={input}
+            readOnly={inFlight}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder={m.inputPlaceholder}

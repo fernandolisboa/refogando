@@ -8,6 +8,7 @@
 import { Checkbox as CheckboxPrimitive } from 'radix-ui'
 import { Check } from 'lucide-react'
 
+import { FocusSafeButton } from '@/components/ui/focus-safe-button'
 import { cn } from '@/lib/utils'
 
 function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
@@ -19,10 +20,14 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
         className,
       )}
       {...props}
+      asChild
     >
-      <CheckboxPrimitive.Indicator className="flex items-center justify-center text-current">
-        <Check className="size-3.5" strokeWidth={2.5} aria-hidden />
-      </CheckboxPrimitive.Indicator>
+      {/* Marcar um item costuma travar a caixa até a resposta: sem isto o foco cairia no `body`. */}
+      <FocusSafeButton>
+        <CheckboxPrimitive.Indicator className="flex items-center justify-center text-current">
+          <Check className="size-3.5" strokeWidth={2.5} aria-hidden />
+        </CheckboxPrimitive.Indicator>
+      </FocusSafeButton>
     </CheckboxPrimitive.Root>
   )
 }

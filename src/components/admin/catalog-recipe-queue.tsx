@@ -15,7 +15,7 @@
  * SEM `router.refresh()`: o estado local é autoritativo. `createdAt` chega como STRING (não Date).
  * Cores: só neutros/brand AA (espelha as outras filas do Curador).
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
 import { useCozinhaVocab } from '@/components/i18n/cozinha-vocab-provider'
 import { CATEGORIAS, type Categoria } from '@/domain/vocabulary'
@@ -69,6 +69,27 @@ export function CatalogRecipeQueue() {
   const PAGE = 20
   const [visibleCount, setVisibleCount] = useState(PAGE)
 
+  // Aprovar, Rejeitar e Restaurar tiram o botão da tela, e o foco do teclado cairia no `body`.
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const rejectedRef = useRef<HTMLElement>(null)
+  const [focusRequest, setFocusRequest] = useState<{ id: string | null; fallback?: 'rejected' } | null>(null)
+
+  useEffect(() => {
+    if (!focusRequest) return
+    // Só resgata o foco que se perdeu: quem já foi para outro controle fica onde está.
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    const target = focusRequest.id ? document.getElementById(focusRequest.id) : null
+    const fallback = focusRequest.fallback === 'rejected' ? rejectedRef.current : headingRef.current
+    ;(target ?? fallback)?.focus()
+  }, [focusRequest])
+
+  /** O vizinho do cartão que vai sair (o de baixo; no fim da lista, o de cima). */
+  function neighborId(list: QueueItem[], id: string): string | null {
+    const i = list.findIndex((q) => q.recipeId === id)
+    return (list[i + 1] ?? list[i - 1])?.recipeId ?? null
+  }
+
   async function load() {
     setLoading(true)
     setLoadError(false)
@@ -112,7 +133,9 @@ export function CatalogRecipeQueue() {
   }
 
   async function approve(item: QueueItem): Promise<void> {
+    const next = neighborId(shown, item.recipeId)
     await act(item.recipeId, `/api/curate/recipes/${item.recipeId}/approve`, () => {
+      setFocusRequest({ id: next && `fila-aprovar-${next}` })
       setQueue((prev) => prev.filter((q) => q.recipeId !== item.recipeId))
     })
   }
@@ -121,6 +144,7 @@ export function CatalogRecipeQueue() {
     if (busyId) return
     setBusyId(item.recipeId)
     setErrorId(null)
+    const next = neighborId(shown, item.recipeId)
     try {
       const res = await fetch(`/api/curate/recipes/${item.recipeId}/reject`, {
         method: 'POST',
@@ -136,6 +160,7 @@ export function CatalogRecipeQueue() {
       setRejected((prev) => [{ ...item, curationStatus: 'rejected', reviewNote: rejectedNote }, ...prev])
       setRejectingId(null)
       setNote('')
+      setFocusRequest({ id: next && `fila-aprovar-${next}` })
     } catch {
       setErrorId(item.recipeId)
     } finally {
@@ -144,7 +169,9 @@ export function CatalogRecipeQueue() {
   }
 
   async function restore(item: QueueItem): Promise<void> {
+    const next = neighborId(rejected, item.recipeId)
     await act(item.recipeId, `/api/curate/recipes/${item.recipeId}/unreject`, () => {
+      setFocusRequest({ id: next && `fila-restaurar-${next}`, fallback: 'rejected' })
       setRejected((prev) => prev.filter((q) => q.recipeId !== item.recipeId))
       setQueue((prev) => [...prev, { ...item, curationStatus: 'pending', reviewNote: null }])
     })
@@ -257,7 +284,12 @@ export function CatalogRecipeQueue() {
   }
   return (
     <section aria-labelledby="catalog-queue-titulo" className="flex flex-col gap-4">
-      <h2 id="catalog-queue-titulo" className="font-sans text-base font-semibold text-fg">
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        id="catalog-queue-titulo"
+        className="font-sans text-base font-semibold text-fg"
+      >
         {m.filaTitulo}
       </h2>
 
@@ -376,6 +408,7 @@ export function CatalogRecipeQueue() {
                 {rejectingId === item.recipeId ? (
                   <div className="flex flex-col gap-2">
                     <Textarea
+                      id={`fila-nota-${item.recipeId}`}
                       aria-label={m.filaRejeitarNota}
                       placeholder={m.filaRejeitarNota}
                       value={note}
@@ -400,6 +433,7 @@ export function CatalogRecipeQueue() {
                         onClick={() => {
                           setRejectingId(null)
                           setNote('')
+                          setFocusRequest({ id: `fila-rejeitar-${item.recipeId}` })
                         }}
                       >
                         {m.filaRejeitarCancelar}
@@ -409,6 +443,7 @@ export function CatalogRecipeQueue() {
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     <Button
+                      id={`fila-aprovar-${item.recipeId}`}
                       type="button"
                       size="sm"
                       onClick={() => void approve(item)}
@@ -418,6 +453,7 @@ export function CatalogRecipeQueue() {
                       {busyId === item.recipeId ? m.filaAprovando : m.filaAprovar}
                     </Button>
                     <Button
+                      id={`fila-rejeitar-${item.recipeId}`}
                       type="button"
                       variant="secondary"
                       size="sm"
@@ -425,6 +461,7 @@ export function CatalogRecipeQueue() {
                         setRejectingId(item.recipeId)
                         setNote('')
                         setErrorId(null)
+                        setFocusRequest({ id: `fila-nota-${item.recipeId}` })
                       }}
                     >
                       {m.filaRejeitar}
@@ -477,7 +514,7 @@ export function CatalogRecipeQueue() {
 
       {/* Rejeitadas (tombstones) — rever / restaurar à fila. */}
       <details className="flex flex-col gap-2">
-        <summary className="min-h-6 cursor-pointer text-sm font-semibold leading-6 text-fg">
+        <summary ref={rejectedRef} className="min-h-6 cursor-pointer text-sm font-semibold leading-6 text-fg">
           {m.filaRejeitadasTitulo}
           {rejected.length > 0 ? ` (${rejected.length})` : ''}
         </summary>
@@ -495,6 +532,7 @@ export function CatalogRecipeQueue() {
                   {item.reviewNote && <span className="text-muted">{` · ${item.reviewNote}`}</span>}
                 </span>
                 <Button
+                  id={`fila-restaurar-${item.recipeId}`}
                   type="button"
                   variant="secondary"
                   size="sm"

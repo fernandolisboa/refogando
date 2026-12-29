@@ -638,7 +638,7 @@ describe('AccountDataSection — "Seus dados" (#595)', () => {
 
     const busy = await within(dialog).findByRole('button', { name: m.excluindo })
     expect(busy).toHaveAttribute('aria-busy', 'true')
-    expect(busy).toBeDisabled()
+    expect(busy).toHaveAttribute('aria-disabled', 'true')
     expect(within(dialog).queryByRole('button', { name: m.fechar })).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.getByRole('dialog', { name: m.dialogoTitulo })).toBeInTheDocument()
