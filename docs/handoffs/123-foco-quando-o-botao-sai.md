@@ -22,8 +22,8 @@
 ## 3. Regras
 
 - Botão que fica na tela e só trava: `disabled` no `Button`/`FocusSafeButton` (handoff 122). Botão que sai: este hook.
-- Destino é o cartão ou um controle inofensivo, nunca a próxima ação: um segundo Enter não pode julgar nem apagar o
-  item seguinte.
+- Destino é o cartão ou um controle inofensivo: um segundo Enter não pode julgar, apagar nem gastar uma geração.
+  Exceção: nos atalhos da Despensa o destino é o atalho vizinho (adicionar a mais se desfaz no chip).
 - Sem foco no botão no momento do clique (Safari com mouse), o hook não faz nada.
 
 ## 4. O que ficou de fora

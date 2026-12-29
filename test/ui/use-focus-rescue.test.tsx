@@ -70,6 +70,24 @@ describe('useFocusRescue', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'b' }))
   })
 
+  it('sem foco no botão (Safari com mouse) não faz nada', () => {
+    render(<Lista itens={['a', 'b']} />)
+    fireEvent.click(screen.getByRole('button', { name: 'a' }))
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('resgata o foco que o diálogo do Radix puxou para a própria caixa', () => {
+    render(
+      <div role="dialog" tabIndex={-1}>
+        <Lista itens={['a', 'b']} lento />
+      </div>,
+    )
+    usar('a')
+    screen.getByRole('dialog').focus()
+    fireEvent.click(screen.getByRole('button', { name: 'servidor respondeu' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'b' }))
+  })
+
   it('não puxa o foco de quem já foi para outro controle', () => {
     render(<Lista itens={['a', 'b']} lento />)
     usar('a')

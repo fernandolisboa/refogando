@@ -321,8 +321,9 @@ export function ModerationQueue() {
     const reason = willBlock ? (blockReasonDraft[item.id] ?? '').trim() : ''
     // Bloquear exige motivo (o servidor reimpõe 400 dados_invalidos); desbloquear não.
     if (willBlock && reason.length === 0) return
-    // Bloquear fecha o painel com o botão de confirmar dentro.
-    rescueFocus(`moderacao-bloquear-${item.id}`)
+    // Bloquear fecha o painel com o botão de confirmar dentro. Vai ao cartão: em "Desbloquear", um segundo Enter
+    // desfaria o bloqueio.
+    rescueFocus(cardId(item.id))
     setBusyId(item.id)
     setBusyAction('block')
     clearError()
@@ -391,6 +392,7 @@ export function ModerationQueue() {
                 <li
                   key={item.id}
                   id={cardId(item.id)}
+                  aria-labelledby={`${cardId(item.id)}-nome`}
                   tabIndex={-1}
                   className="flex flex-col gap-2 rounded-md border border-border bg-surface px-4 py-3"
                 >
@@ -429,7 +431,7 @@ export function ModerationQueue() {
                       </>
                     )}
                     <dt className="font-medium text-fg">{m.motivoReport}</dt>
-                    <dd className="text-muted">{item.reason}</dd>
+                    <dd id={`${cardId(item.id)}-nome`} className="text-muted">{item.reason}</dd>
                     <dt className="font-medium text-fg">{m.status}</dt>
                     <dd className="text-muted">{m.statusPendente}</dd>
                   </dl>
@@ -526,6 +528,7 @@ export function ModerationQueue() {
               <li
                 key={item.id}
                 id={cardId(item.id)}
+                aria-labelledby={`${cardId(item.id)}-nome`}
                 tabIndex={-1}
                 className="flex flex-col gap-2 rounded-md border border-border bg-surface px-4 py-3"
               >
@@ -539,7 +542,7 @@ export function ModerationQueue() {
                   <dt className="font-medium text-fg">{m.tipoResultado}</dt>
                   <dd className="text-muted">{labelResultKind(item.resultKind)}</dd>
                   <dt className="font-medium text-fg">{m.motivoReport}</dt>
-                  <dd className="text-muted">{item.reason}</dd>
+                  <dd id={`${cardId(item.id)}-nome`} className="text-muted">{item.reason}</dd>
                   <dt className="font-medium text-fg">{m.status}</dt>
                   <dd className="text-muted">{m.statusPendente}</dd>
                 </dl>

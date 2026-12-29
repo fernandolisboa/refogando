@@ -8,7 +8,7 @@
  * Enter num campo passam todos pelo `click` do botão, que o `preventDefault` cancela.
  *
  * O visual é o mesmo: `globals.css` estende a variante `disabled:` do Tailwind a `data-focus-locked`.
- * Não cobre botão dentro de `<fieldset disabled>` (o fieldset manda) nem botão que sai da tela.
+ * Não cobre botão dentro de `<fieldset disabled>` (o fieldset manda) nem botão que sai da tela (`lib/use-focus-rescue`).
  */
 import * as React from 'react'
 

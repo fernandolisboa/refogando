@@ -190,6 +190,7 @@ export function ReviewQueue() {
               <li
                 key={item.imageId}
                 id={cardId(item.imageId)}
+                aria-labelledby={`${cardId(item.imageId)}-nome`}
                 tabIndex={-1}
                 className="flex flex-col gap-2 rounded-md border border-border bg-surface px-4 py-3"
               >
@@ -205,7 +206,7 @@ export function ReviewQueue() {
                   <div className="flex flex-col gap-1">
                     <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
                       <dt className="font-medium text-fg">{m.receita}</dt>
-                      <dd className="text-muted">
+                      <dd id={`${cardId(item.imageId)}-nome`} className="text-muted">
                         {item.recipeTitle ?? <span className="italic">{m.semReceita}</span>}
                       </dd>
                       {item.ownerName != null && (

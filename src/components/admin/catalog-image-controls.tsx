@@ -9,7 +9,7 @@
  */
 import { useId, useRef, useState } from 'react'
 import { useLocale } from '@/i18n/provider'
-import { neighborIds, useFocusRescue } from '@/lib/use-focus-rescue'
+import { useFocusRescue } from '@/lib/use-focus-rescue'
 import { resizeImage } from '@/lib/image-resize'
 import { FocusSafeButton } from '@/components/ui/focus-safe-button'
 import { Button } from '@/components/ui/button'
@@ -36,9 +36,9 @@ export function CatalogImageControls({
 
   const face = gallery.find((g) => g.selected) ?? null
 
-  const uid = useId()
-  const gerarId = `${uid}-gerar`
-  const fotoId = (imageId: string) => `${uid}-foto-${imageId}`
+  // O botão que sai (apagar, remover, escolher a única) devolve o foco ao estúdio, nunca a "Gerar": um segundo
+  // Enter gastaria uma geração.
+  const estudioId = useId()
   const rescueFocus = useFocusRescue()
 
   /** Roda uma mutação que devolve `{ gallery }`; atualiza o estado local. `body`/headers opcionais. */
@@ -71,18 +71,17 @@ export function CatalogImageControls({
 
   function select(imageId: string) {
     // Com uma imagem só, a galeria some depois de escolhida.
-    rescueFocus(gerarId)
+    rescueFocus(estudioId)
     void mutate(`/api/curate/recipes/${recipeId}/images/${imageId}/select`, { method: 'POST' })
   }
 
   function removeImg(imageId: string) {
-    const usable = gallery.filter((g) => !g.moderated || g.id === imageId).map((g) => g.id)
-    rescueFocus(...neighborIds(usable, imageId, fotoId), gerarId)
+    rescueFocus(estudioId)
     void mutate(`/api/curate/recipes/${recipeId}/images/${imageId}`, { method: 'DELETE' })
   }
 
   function deselect() {
-    rescueFocus(gerarId)
+    rescueFocus(estudioId)
     void mutate(`/api/curate/recipes/${recipeId}/image`, { method: 'DELETE' })
   }
 
@@ -110,7 +109,13 @@ export function CatalogImageControls({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-border bg-bg px-3 py-3">
+    <div
+      id={estudioId}
+      role="group"
+      aria-label={m.filaImagem}
+      tabIndex={-1}
+      className="flex flex-col gap-3 rounded-md border border-border bg-bg px-3 py-3"
+    >
       <div className="flex items-start gap-3">
         {/* Face atual (ou placeholder). */}
         {face ? (
@@ -126,7 +131,7 @@ export function CatalogImageControls({
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button id={gerarId} type="button" size="sm" onClick={() => void gen()} disabled={busy} aria-busy={busy}>
+          <Button type="button" size="sm" onClick={() => void gen()} disabled={busy} aria-busy={busy}>
             {busy ? messages.system.loading : face ? m.filaImagemGerarOutra : m.filaImagemGerar}
           </Button>
           <Button
@@ -160,7 +165,6 @@ export function CatalogImageControls({
           {gallery.map((img) => (
             <li key={img.id} className="relative">
               <FocusSafeButton
-                id={fotoId(img.id)}
                 type="button"
                 onClick={() => select(img.id)}
                 disabled={busy || img.moderated}

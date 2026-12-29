@@ -704,7 +704,12 @@ function PantryBasicsEditor({
               {m.adicionar}
             </Button>
             {custom && (
-              <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => {
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={saving}
+                onClick={() => {
                   rescueFocus('despensa-basico-adicionar')
                   void save(null)
                 }}

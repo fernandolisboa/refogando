@@ -66,7 +66,8 @@ const MAX_DIM = 1280
 /** Destinos do foco quando o botão usado sai da tela. */
 const GERAR_ID = 'imagem-gerar'
 const ARQUIVO_ID = 'imagem-arquivo'
-const MODAL_GERAR_ID = 'imagem-modal-gerar'
+const TITULO_ID = 'imagem-titulo'
+const REFINAR_ID = 'imagem-refinar'
 const editarId = (imageId: string) => `imagem-editar-${imageId}`
 
 type Status = 'idle' | 'busy'
@@ -346,7 +347,9 @@ export function RecipeImageManager({
   /** Galeria: APAGA uma imagem (409 in_use ⇒ mensagem amigável, nada destruído). */
   async function onDelete(imageId: string) {
     // Ao vizinho vai o "Editar a partir desta": está sempre ativo, e um segundo Enter não apaga nem troca a capa.
-    rescueFocus(...neighborIds(gallery.map((g) => g.id), imageId, editarId), GERAR_ID, ARQUIVO_ID)
+    // No modal os botões da página estão fora do alcance: ali o destino é o "Refinar", que não gera nada.
+    const fallback = modalOpen ? [REFINAR_ID] : [GERAR_ID, ARQUIVO_ID]
+    rescueFocus(...neighborIds(gallery.map((g) => g.id), imageId, editarId), ...fallback)
     setGalleryError(null)
     setStatus('busy')
     try {
@@ -434,7 +437,7 @@ export function RecipeImageManager({
       className="flex flex-col gap-3 rounded-md border border-border bg-surface px-4 py-3"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="imagem-titulo" className="font-display text-lg font-semibold text-fg">
+        <h2 id={TITULO_ID} tabIndex={-1} className="font-display text-lg font-semibold text-fg">
           {m.imagemTitulo}
         </h2>
         <p className="max-w-[60ch] text-sm text-muted">{m.imagemDescricao}</p>
@@ -549,7 +552,10 @@ export function RecipeImageManager({
           closeLabel={m.imagemFechar}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            const target = document.getElementById(openerId.current) ?? document.getElementById(ARQUIVO_ID)
+            // Fechar durante uma geração deixa os botões travados: aí o destino é o título da seção.
+            const target = [openerId.current, GERAR_ID, ARQUIVO_ID, TITULO_ID]
+              .map((id) => document.getElementById(id))
+              .find((el) => el != null && !el.matches(':disabled'))
             target?.focus()
           }}
         >
@@ -569,7 +575,7 @@ export function RecipeImageManager({
                 <FocusSafeButton
                   type="button"
                   onClick={() => {
-                    rescueFocus(MODAL_GERAR_ID)
+                    rescueFocus(REFINAR_ID) // não o "Gerar": um segundo Enter gastaria uma geração
                     setEditBaseId(null)
                   }}
                   disabled={busy}
@@ -649,6 +655,7 @@ export function RecipeImageManager({
                 caixa da largura do modal, cabeçalho clicável em cima e o conteúdo dentro dela. */}
             <div className="w-full rounded-md border border-border">
               <button
+                id={REFINAR_ID}
                 type="button"
                 onClick={() => setShowRefino((v) => !v)}
                 aria-expanded={showRefino}
@@ -709,7 +716,6 @@ export function RecipeImageManager({
               <GenerateSplitButton
                 label={generating ? m.imagemGerando : preview ? m.imagemGerarOutra : m.imagemGerarAgora}
                 variant={preview ? 'secondary' : 'default'}
-                id={MODAL_GERAR_ID}
                 onGenerate={onGenerate}
                 disabled={busy || (!!editBaseId && !refino.trim())}
                 cena={editBaseId ? null : cena}
@@ -732,7 +738,6 @@ export function RecipeImageManager({
  * o scroll-lock do Dialog engoliria a rolagem do menu (portal fora dele) numa tela baixa.
  */
 function GenerateSplitButton({
-  id,
   label,
   variant,
   onGenerate,
@@ -740,7 +745,6 @@ function GenerateSplitButton({
   cena,
   onCenaChange,
 }: {
-  id: string
   label: string
   variant: 'default' | 'secondary'
   onGenerate: () => void
@@ -754,7 +758,6 @@ function GenerateSplitButton({
   if (cena === null) {
     return (
       <Button
-        id={id}
         type="button"
         size="sm"
         variant={variant}
@@ -770,7 +773,6 @@ function GenerateSplitButton({
   return (
     <div className="inline-flex max-w-full min-w-0">
       <Button
-        id={id}
         type="button"
         size="sm"
         variant={variant}
