@@ -683,6 +683,193 @@ describe('CreateDrawer — navegar fecha a gaveta (handoff 74)', () => {
   })
 })
 
+describe('CreateDrawer — a Receita pronta não se perde (ADR-0067, adendo 2026-12-31)', () => {
+  // O jsdom não navega: segura só a ação padrão dos links.
+  const segurarLink = (e: Event) => {
+    if (e.target instanceof Element && e.target.closest('a[href]')) e.preventDefault()
+  }
+  beforeEach(() => document.addEventListener('click', segurarLink))
+  afterEach(() => document.removeEventListener('click', segurarLink))
+
+  const CRIADA = {
+    status: 201,
+    body: { outcome: 'success', recipeId: 'r-1', advisory: null, slug: 'refogado-de-abobrinha', locale: 'pt-BR' },
+  }
+  const HREF = '/pt-BR/recipes/refogado-de-abobrinha'
+  const atalho = () => screen.queryByRole('link', { name: new RegExp(D.ultimaReceita) })
+
+  async function gerar(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: new RegExp(D.metodoPromptTitulo) }))
+    await user.type(screen.getByLabelText(M.textareaLabel), 'um refogado de abobrinha sem cebola')
+    await user.click(screen.getByRole('button', { name: M.gerar }))
+  }
+  // A página fora do painel fica com `pointer-events: none` (modal): o clique de verdade cai no fundo borrado.
+  const clicarFora = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(document.querySelector('[data-slot="sheet-overlay"]')!)
+  async function fecharNoX(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: D.fechar }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  }
+
+  it('P1 — sem nada feito, o clique fora fecha; com a Receita na tela, não', async () => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 200, body: baseView() } })
+    render(<Harness />)
+    await clicarFora(user)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+    await gerar(user)
+    expect(await screen.findByText(M.resultadoSucesso)).toBeInTheDocument()
+    await clicarFora(user)
+    await clicarFora(user)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open')
+    expect(screen.getByText(M.resultadoSucesso)).toBeInTheDocument()
+
+    // O X segue fechando sem perguntar: a Receita está salva.
+    await fecharNoX(user)
+  })
+
+  it('P2 — Receita criada que não carregou: o clique fora também não fecha', async () => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 500, body: {} } })
+    render(<Harness />)
+    await gerar(user)
+    expect(await screen.findByText(M.erroCarregarReceita)).toBeInTheDocument()
+    await clicarFora(user)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open')
+  })
+
+  it('P3 — "Criar outra receita" volta ao formulário vazio, e aí o clique fora fecha de novo', async () => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 200, body: baseView() } })
+    render(<Harness />)
+    await gerar(user)
+    await user.click(await screen.findByRole('button', { name: M.criarOutra }))
+    await clicarFora(user)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('P4 — reabrir oferece a última Receita, com o link da página dela', async () => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 200, body: baseView() } })
+    render(<Harness />)
+    expect(atalho()).toBeNull()
+    await gerar(user)
+    await screen.findByText(M.resultadoSucesso)
+    await fecharNoX(user)
+
+    await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+    expect(atalho()).toHaveAttribute('href', HREF)
+    expect(atalho()).toHaveTextContent('Refogado de abobrinha')
+    // Fechar sem abrir a Receita não apaga o atalho.
+    await fecharNoX(user)
+    await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+    expect(atalho()).toBeInTheDocument()
+  })
+
+  it.each([
+    ['"Ver receita"', async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole('link', { name: M.verReceita }))
+    }],
+    ['o próprio atalho', async (user: ReturnType<typeof userEvent.setup>) => {
+      await fecharNoX(user)
+      await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+      await user.click(atalho()!)
+    }],
+  ])('P5 — quem já abriu a Receita por %s não vê mais o atalho', async (_por, abrirReceita) => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 200, body: baseView() } })
+    const { rerender } = render(<Harness />)
+    await gerar(user)
+    await screen.findByText(M.resultadoSucesso)
+    await abrirReceita(user)
+    nav.pathname = HREF
+    rerender(<Harness />)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(D.tituloPicker)
+    expect(atalho()).toBeNull()
+  })
+
+  it('P6 — wizard, escolha entre as duas variações: o clique fora não fecha, e o atalho não aponta para a Receita anterior', async () => {
+    const user = userEvent.setup()
+    const variante = (id: string) => ({
+      recipeId: id, label: id, generationId: `g-${id}`, outcome: 'success', advisory: null,
+    })
+    let geracoes = 0
+    mockFetch({
+      generations: async () =>
+        ++geracoes === 1
+          ? CRIADA
+          : { status: 201, body: { outcome: 'variants', variants: [variante('v-1'), variante('v-2')] } },
+      recipes: { status: 200, body: baseView() },
+    })
+    render(<Harness />)
+    await gerar(user)
+    await screen.findByText(M.resultadoSucesso)
+    await user.click(screen.getByRole('button', { name: D.voltar }))
+    expect(atalho()).toBeInTheDocument()
+
+    const W = ptBR.criarWizard
+    await user.click(screen.getByRole('button', { name: new RegExp(D.metodoEstruturadoTitulo) }))
+    await user.type(screen.getByLabelText(M.ingrediente), 'arroz')
+    await user.click(screen.getByRole('button', { name: W.continuar }))
+    await user.click(screen.getByRole('button', { name: W.continuar }))
+    await user.click(screen.getByRole('button', { name: W.gerar }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: M.gerando })).toBeNull())
+    expect(geracoes).toBe(2)
+
+    await clicarFora(user)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open')
+    await fecharNoX(user)
+    await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+    expect(atalho()).toBeNull()
+  })
+
+  it('P7 — wizard com a Receita na tela: o clique fora não fecha e o atalho leva a ela', async () => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 200, body: baseView() } })
+    render(<Harness />)
+    const W = ptBR.criarWizard
+    await user.click(screen.getByRole('button', { name: new RegExp(D.metodoEstruturadoTitulo) }))
+    await user.type(screen.getByLabelText(M.ingrediente), 'abobrinha')
+    await user.click(screen.getByRole('button', { name: W.continuar }))
+    await user.click(screen.getByRole('button', { name: W.continuar }))
+    await user.click(screen.getByRole('button', { name: W.gerar }))
+    await screen.findByText(M.resultadoSucesso)
+
+    await clicarFora(user)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open')
+    await fecharNoX(user)
+    await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+    expect(atalho()).toHaveAttribute('href', HREF)
+  })
+
+  it.each([
+    ['com o foco dentro dele', false],
+    ['depois de clicar no texto do passo (o foco vai para a gaveta)', true],
+  ])('P8 — Escape no Modo cozinha fecha só ele, %s', async (_caso, clicarNoPasso) => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 200, body: baseView() } })
+    render(<Harness />)
+    await gerar(user)
+    await screen.findByText(M.resultadoSucesso)
+    await user.click(screen.getByRole('button', { name: ptBR.detalhe.modoCozinha }))
+    const cozinha = screen.getByRole('dialog', { name: ptBR.detalhe.modoCozinha })
+    if (clicarNoPasso) {
+      await user.click(within(cozinha).getByText('Refogue'))
+      expect(cozinha).not.toContainElement(document.activeElement as HTMLElement)
+    }
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: ptBR.detalhe.modoCozinha })).toBeNull())
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open')
+    expect(screen.getByText(M.resultadoSucesso)).toBeInTheDocument()
+  })
+})
+
 describe('CreateDrawer — caminho Conversa (#194)', () => {
   /** Digita no input do chat e clica em Enviar. */
   async function enviar(user: ReturnType<typeof userEvent.setup>, text: string) {
@@ -766,6 +953,30 @@ describe('CreateDrawer — caminho Conversa (#194)', () => {
     expect(screen.queryByText(CV.quedaTitulo)).toBeNull()
     // Sanidade: UM ÚNICO POST de stream (o turno) — sem re-destilar redundante.
     expect(fetchMock.mock.calls.filter((c) => String(c[0]).includes('/api/conversations/stream'))).toHaveLength(1)
+  })
+
+  it('P9 — Conversa com a Receita na tela: o clique fora não fecha e reabrir oferece a Receita', async () => {
+    const user = userEvent.setup()
+    const ctrl = makeStreamController()
+    mockConversaFetch({
+      stream: ctrl,
+      createSession: { status: 201, body: { sessionId: 'sess-1' } },
+      recipes: { status: 200, body: baseView({ id: 'r-1', name: 'Feijão tropeiro', origin: 'ai_chat' }) },
+    })
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: new RegExp(D.metodoConversaTitulo) }))
+    await enviar(user, 'quero um feijão tropeiro')
+    ctrl.push({ type: 'token', text: 'Beleza.' })
+    ctrl.push({ type: 'recipe', outcome: 'success', recipeId: 'r-1', advisory: null })
+    ctrl.close()
+    await screen.findByText(CV.resultadoSucesso)
+
+    await user.click(document.querySelector('[data-slot="sheet-overlay"]')!)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open')
+    await user.click(screen.getByRole('button', { name: D.fechar }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+    expect(screen.getByRole('link', { name: /Feijão tropeiro/ })).toHaveAttribute('href', '/pt-BR/recipes/r-1')
   })
 
   it('CD4 — cap 429 (limite_geracao) no stream: mensagem amigável, sem GET de Receita (cap intacto)', async () => {

@@ -24,7 +24,23 @@ import { recipeDetailPath } from '@/domain/recipe-detail-route'
 import { useCozinhaVocab } from '@/components/i18n/cozinha-vocab-provider'
 import { resolveCozinhaLabel } from '@/domain/cozinha-label'
 import type { GenerationResult } from '@/hooks/use-recipe-generation'
+import type { ReportedRecipe } from '@/hooks/use-report-result'
 import { GeneratedRecipePlanAction } from '@/components/meal-plan/generated-recipe-plan-action'
+
+/** O caminho da Receita gerada: canônico pelo slug congelado; sem slug, o fallback por UUID (que 308a). */
+function generatedRecipePath(result: GenerationResult, recipeId: string, locale: string): string {
+  return recipeDetailPath(result.locale ?? locale, result.slug ?? recipeId)
+}
+
+/** A Receita na tela, para a gaveta oferecer a volta a ela depois de fechada (ADR-0067, adendo 2026-12-31). */
+export function generatedRecipeLink(
+  result: GenerationResult | null,
+  view: RecipeView | null,
+  locale: string,
+): ReportedRecipe | null {
+  if (!result?.recipeId || view == null) return null
+  return { href: generatedRecipePath(result, result.recipeId, locale), name: view.name }
+}
 
 export function GenerationResultRegion({
   result,
@@ -128,7 +144,7 @@ export function GenerationResultRegion({
           <Button asChild>
             {/* #231 (ADR-0020): canônico `/{locale}/recipes/<slug>` no locale do slug congelado; sem
                 slug cai no fallback `/{locale}/recipes/<uuid>` (que 308a). Nunca link nu sem locale. */}
-            <Link href={recipeDetailPath(result.locale ?? locale, result.slug ?? result.recipeId)}>
+            <Link href={generatedRecipePath(result, result.recipeId, locale)}>
               {m.verReceita}
             </Link>
           </Button>

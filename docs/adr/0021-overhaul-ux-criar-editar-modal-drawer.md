@@ -64,3 +64,7 @@ Isto é UX reorg, não expansão do modelo de domínio: nenhuma migração de sc
 
 - Esc, X, clique fora, "voltar ao início", link interno e voltar do navegador perguntam antes de descartar o que foi digitado (ADR-0067). A regra de 2026-10-15 segue valendo sem texto; com texto, a troca de rota deixa de fechar sozinha.
 - Na `/create` o título da gaveta é o `<h1>` enquanto não há Receita na tela, e os caminhos dentro dela não repetem título nem descrição (o foco após gerar vai para um `<h2>` invisível).
+
+## Atualização (2026-12-31, handoff 124): receita pronta não some com um clique fora
+
+- Com o resultado na tela, o clique fora segue sem fechar, como durante a geração (decisão 5). O cabeçalho da gaveta não rola, e reabrir oferece a última receita (ADR-0067, adendo 2026-12-31).

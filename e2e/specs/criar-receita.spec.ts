@@ -63,3 +63,45 @@ test('texto digitado não se perde sem pergunta', async ({ page, isMobile, accou
   await expect(pergunta).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+/**
+ * ADR-0067, adendo 2026-12-31: pede a receita, sai, volta e clica em qualquer lugar da tela. A Receita não pode
+ * sumir; e, fechada no X, a gaveta reaberta leva de volta a ela.
+ */
+test('Receita pronta: clicar fora não fecha, e reabrir a gaveta leva até ela', async ({ page, isMobile, account }) => {
+  void account
+  const nonce = randomUUID().replace(/-/g, '').slice(0, 8)
+  const titulo = `${E2E_CANARY_TITLE} ${nonce}`
+
+  await page.goto('/pt-BR')
+  await waitForHydration(page)
+  const picker = await openCreate(page, isMobile)
+  await picker.getByRole('button', { name: t.criarDrawer.metodoPromptTitulo }).click()
+  const drawer = page.getByRole('dialog', { name: t.criarDrawer.tituloPrompt })
+  // Tela baixa: o botão só aparece rolando, e o resultado tem de abrir do começo.
+  const tela = page.viewportSize()!
+  await page.setViewportSize({ width: tela.width, height: 300 })
+  await drawer.getByRole('textbox', { name: t.criar.textareaLabel }).fill(`arroz de forno ${nonce}`)
+  await drawer.getByRole('button', { name: t.criar.gerar }).click()
+  await expect(drawer.getByRole('heading', { level: 1, name: titulo })).toBeVisible()
+  await expect(drawer.getByText(t.criar.resultadoSucesso)).toBeInViewport()
+  await page.setViewportSize(tela)
+
+  // A faixa à esquerda do painel, na altura do meio da tela.
+  const meio = page.viewportSize()!.height / 2
+  await page.mouse.click(8, meio)
+  if (isMobile) await page.touchscreen.tap(8, meio)
+  await expect(drawer).toHaveAttribute('data-state', 'open')
+
+  // Mesmo com a Receita rolada até o fim, o X continua à vista.
+  await drawer.getByRole('button', { name: t.criar.criarOutra }).scrollIntoViewIfNeeded()
+  const fechar = drawer.getByRole('button', { name: t.criarDrawer.fechar })
+  await expect(fechar).toBeInViewport()
+  await fechar.click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  const reaberta = await openCreate(page, isMobile)
+  await reaberta.getByRole('link', { name: titulo }).click()
+  await expect(page).toHaveURL(new RegExp(`${recipePath(titulo)}$`))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})

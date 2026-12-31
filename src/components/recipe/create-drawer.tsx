@@ -25,14 +25,21 @@
  *
  * TEXTO DIGITADO NÃO SE PERDE SEM PERGUNTA (ADR-0067): com texto no caminho ativo, Escape, X, clique fora,
  * `‹` de volta ao picker, link da gaveta, troca de rota e o voltar do navegador pedem confirmação
- * (`useDiscardGuard`). Sem texto, ou com a Receita já salva na tela, fecham como sempre.
+ * (`useDiscardGuard`). Sem texto, fecham como sempre.
+ *
+ * RECEITA PRONTA NÃO SOME COM UM CLIQUE FORA (ADR-0067, adendo 2026-12-31): quem pede uma receita e volta
+ * depois clica em qualquer lugar da tela. Durante a geração esse clique já não fechava; com o resultado na
+ * tela também não fecha. Fechar é o X, o Escape ou sair por um link; o cabeçalho (com o X) não rola com o
+ * conteúdo. E, ao reabrir, o picker oferece a última Receita gerada, até ela ser aberta por aqui.
  */
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { useAccountView } from '@/lib/use-account-view'
 import { AccountCheckNotice } from '@/components/account-check-notice'
 import { useDiscardGuard } from '@/components/discard-guard'
+import Link from '@/components/locale-link'
+import type { ReportedRecipe, ReportedResult } from '@/hooks/use-report-result'
 import { VisitorInvite } from './visitor-invite'
 import { splitLocalePrefix } from '@/i18n/locale-path'
 import {
@@ -91,8 +98,18 @@ export function CreateDrawer({
 
   // ADR-0067: o caminho ativo conta se há texto digitado e se há uma Receita na tela.
   const [dirty, setDirty] = useState(false)
-  const [recipeShown, setRecipeShown] = useState(false)
-  const isVisitor = useAccountView().view === 'out'
+  // O resultado na tela (a Receita, a escolha entre as duas variações ou "criada, mas não carregou").
+  const [result, setResult] = useState<ReportedResult | null>(null)
+  const recipeShown = result?.recipe != null
+  // Sobrevive ao fechar: é por aqui que se volta a uma Receita que saiu da tela sem ser aberta.
+  const [lastRecipe, setLastRecipe] = useState<(ReportedRecipe & { opened?: boolean }) | null>(null)
+  const handleResultChange = useCallback((next: ReportedResult | null) => {
+    setResult(next)
+    // Resultado novo sem Receita para mostrar apaga o atalho: ele diria "última" de uma anterior.
+    if (next) setLastRecipe(next.recipe)
+  }, [])
+  const accountView = useAccountView().view
+  const isVisitor = accountView === 'out'
   const pathname = usePathname()
 
   // Todo caminho que descartaria texto passa por aqui; durante a geração, nada fecha.
@@ -128,6 +145,13 @@ export function CreateDrawer({
     })
   }
 
+  // Quem seguiu o link para a Receita não precisa mais do atalho: ele sai na próxima abertura (e não agora,
+  // para o cartão não sumir enquanto a página carrega).
+  function marcarReceitaAberta(e: MouseEvent) {
+    const link = linkDeSaida(e)
+    if (link && link.pathname === lastRecipe?.href) setLastRecipe({ ...lastRecipe, opened: true })
+  }
+
   // Método escolhido. Reaberturas re-semeiam o método inicial a partir dos deep-links.
   const seededMethod = (): Method => {
     if (initialQ && initialQ.trim() !== '') return 'prompt'
@@ -152,6 +176,7 @@ export function CreateDrawer({
       // Reabrir limpa o chrome do wizard (handler/stepper) — a remontagem o re-registra.
       setWizardBack(null)
       setStepNode(null)
+      if (lastRecipe?.opened) setLastRecipe(null)
     }
   }
 
@@ -194,19 +219,24 @@ export function CreateDrawer({
           // Largura: no celular, tela cheia até os 384 px do `max-w-sm` da primitiva; no tablet, 672 px
           // (`sm:max-w-2xl`); do desktop para cima, 768 px (`lg:max-w-3xl`). Era 512 px (`sm:max-w-lg`)
           // até o handoff 82 e 448 px até o handoff 70.
-          className="w-full gap-6 overflow-y-auto sm:max-w-2xl lg:max-w-3xl"
+          className="w-full gap-0 sm:max-w-2xl lg:max-w-3xl"
           onClickCapture={protegerTexto}
-          onClick={fecharSeLinkParaEstaPagina}
+          onClick={(e) => {
+            marcarReceitaAberta(e)
+            fecharSeLinkParaEstaPagina(e)
+          }}
           // Bloqueia o dismiss por ESC / clique fora enquanto a geração roda (ver `generating`).
           // O `preventDefault` impede o Radix de fechar; o painel segue "aberto e bloqueante".
           onEscapeKeyDown={(e) => {
             if (generating) e.preventDefault()
           }}
+          // Com o resultado na tela, o clique fora continua sem fechar: seria a pessoa voltando à janela.
           onPointerDownOutside={(e) => {
-            if (generating) e.preventDefault()
+            if (generating || result) e.preventDefault()
           }}
         >
-          <SheetHeader className="flex flex-col gap-0">
+          {/* Fora da área que rola: com o clique fora desligado, o X tem de estar sempre à vista. */}
+          <SheetHeader className="-mx-6 flex shrink-0 flex-col gap-0 border-b border-border px-6 pb-4">
             <div className="flex flex-row items-start gap-3">
               {hasBack && (
                 <Button
@@ -241,81 +271,100 @@ export function CreateDrawer({
             {stepNode}
           </SheetHeader>
 
-          {/* Método-picker (3 cards). Escolher um card troca o estado local — não navega. */}
-          {method === null && (
-            <div className="flex flex-col gap-4">
-              <AccountCheckNotice />
-              {isVisitor && (
-                <VisitorInvite message={messages.criar.precisaEntrar} returnTo={pathname ?? '/create'} />
-              )}
-              {methodCards.map((c) => (
-                <button
-                  key={c.key}
-                  type="button"
-                  onClick={() => setMethod(c.key)}
-                  className="flex items-center gap-4 rounded-lg border border-border bg-surface p-4 text-left shadow-sm transition-colors hover:border-brand/60 hover:bg-brand/5"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="font-display text-base font-semibold tracking-tight text-fg">
-                      {c.title}
+          {/* `relative`: os `sr-only` (absolutos) que recebem foco têm de rolar com este `div`. */}
+          <div className="relative -mx-6 -mb-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pt-6 pb-6">
+            {/* Método-picker (3 cards). Escolher um card troca o estado local — não navega. */}
+            {method === null && (
+              <div className="flex flex-col gap-4">
+                <AccountCheckNotice />
+                {isVisitor && (
+                  <VisitorInvite message={messages.criar.precisaEntrar} returnTo={pathname ?? '/create'} />
+                )}
+                {methodCards.map((c) => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    onClick={() => setMethod(c.key)}
+                    className="flex items-center gap-4 rounded-lg border border-border bg-surface p-4 text-left shadow-sm transition-colors hover:border-brand/60 hover:bg-brand/5"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="font-display text-base font-semibold tracking-tight text-fg">
+                        {c.title}
+                      </span>
+                      <span className="text-sm text-muted">{c.desc}</span>
                     </span>
-                    <span className="text-sm text-muted">{c.desc}</span>
-                  </span>
-                  <span aria-hidden className="shrink-0 text-muted">
-                    ›
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+                    <span aria-hidden className="shrink-0 text-muted">
+                      ›
+                    </span>
+                  </button>
+                ))}
+                {accountView === 'in' && lastRecipe && (
+                  <Link
+                    href={lastRecipe.href}
+                    className="flex items-center gap-4 rounded-lg px-4 py-3 transition-colors hover:bg-brand/5"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-sm text-muted">{d.ultimaReceita}</span>
+                      <span className="font-display text-base font-semibold tracking-tight text-brand-ink">
+                        {lastRecipe.name}
+                      </span>
+                    </span>
+                    <span aria-hidden className="shrink-0 text-muted">
+                      ›
+                    </span>
+                  </Link>
+                )}
+              </div>
+            )}
 
-          {/* Prompt aberto (free_text) — ponta-a-ponta. Reusa o cérebro de geração existente; o
-              seam de heading/foco (h1 do nome da Receita ao gerar) mora DENTRO dele. `key` remonta
-              a cada abertura/escolha de método (estado limpo). */}
-          {method === 'prompt' && (
-            <CreateStructuredExperience
-              key={`prompt-${nonce}`}
-              forceMode="free_text"
-              hideModeToggle
-              hideIntro
-              initialFreeText={initialQ}
-              onLoadingChange={setGenerating}
-              onDirtyChange={setDirty}
-              onRecipeShownChange={setRecipeShown}
-            />
-          )}
+            {/* Prompt aberto (free_text) — ponta-a-ponta. Reusa o cérebro de geração existente; o
+                seam de heading/foco (h1 do nome da Receita ao gerar) mora DENTRO dele. `key` remonta
+                a cada abertura/escolha de método (estado limpo). */}
+            {method === 'prompt' && (
+              <CreateStructuredExperience
+                key={`prompt-${nonce}`}
+                forceMode="free_text"
+                hideModeToggle
+                hideIntro
+                initialFreeText={initialQ}
+                onLoadingChange={setGenerating}
+                onDirtyChange={setDirty}
+                onResultChange={handleResultChange}
+              />
+            )}
 
-          {/* Formulário estruturado (#193) — wizard de 3 passos que monta o Briefing e gera via o
-              caminho `structured` (POST /api/generations). Reusa o motor de geração/result/cap/erro
-              do spine (`useRecipeGeneration` + `GenerationResultRegion`); o `‹` do header delega ao
-              back step-aware do wizard e o stepper sobe pro header. `key` remonta a cada abertura. */}
-          {method === 'estruturado' && (
-            <CreateStructuredWizard
-              key={`estruturado-${nonce}`}
-              onExit={voltarParaPicker}
-              // `setState` com função-valor: embrulha (senão React trataria o handler como updater).
-              // `null` zera o chrome (sem wizard ativo) → o `‹` volta ao método-picker.
-              onBackHandlerChange={(h) => setWizardBack(h ? () => h : null)}
-              onStepLabelChange={setStepNode}
-              onLoadingChange={setGenerating}
-              onDirtyChange={setDirty}
-              onRecipeShownChange={setRecipeShown}
-            />
-          )}
-          {/* Conversa (#194) — chat multi-turno + "Destilar receita". REUSA o cérebro do Modo
-              conversa (`useConversationChat`): stream NDJSON, destilação bloqueante, retomada (#15)
-              e cap #167. Conversa IDLE NÃO tem `<h1>` (o `SheetTitle` é o `<h2>` do diálogo); o nome
-              da Receita destilada vira o ÚNICO `<h1>`. `resumeSessionId` reidrata a retomada; `key`
-              remonta a cada abertura/escolha de método (estado limpo). */}
-          {method === 'conversa' && (
-            <CreateConversaExperience
-              key={`conversa-${nonce}`}
-              resumeSessionId={resumeSessionId}
-              onLoadingChange={setGenerating}
-              onDirtyChange={setDirty}
-              onRecipeShownChange={setRecipeShown}
-            />
-          )}
+            {/* Formulário estruturado (#193) — wizard de 3 passos que monta o Briefing e gera via o
+                caminho `structured` (POST /api/generations). Reusa o motor de geração/result/cap/erro
+                do spine (`useRecipeGeneration` + `GenerationResultRegion`); o `‹` do header delega ao
+                back step-aware do wizard e o stepper sobe pro header. `key` remonta a cada abertura. */}
+            {method === 'estruturado' && (
+              <CreateStructuredWizard
+                key={`estruturado-${nonce}`}
+                onExit={voltarParaPicker}
+                // `setState` com função-valor: embrulha (senão React trataria o handler como updater).
+                // `null` zera o chrome (sem wizard ativo) → o `‹` volta ao método-picker.
+                onBackHandlerChange={(h) => setWizardBack(h ? () => h : null)}
+                onStepLabelChange={setStepNode}
+                onLoadingChange={setGenerating}
+                onDirtyChange={setDirty}
+                onResultChange={handleResultChange}
+              />
+            )}
+            {/* Conversa (#194) — chat multi-turno + "Destilar receita". REUSA o cérebro do Modo
+                conversa (`useConversationChat`): stream NDJSON, destilação bloqueante, retomada (#15)
+                e cap #167. Conversa IDLE NÃO tem `<h1>` (o `SheetTitle` é o `<h2>` do diálogo); o nome
+                da Receita destilada vira o ÚNICO `<h1>`. `resumeSessionId` reidrata a retomada; `key`
+                remonta a cada abertura/escolha de método (estado limpo). */}
+            {method === 'conversa' && (
+              <CreateConversaExperience
+                key={`conversa-${nonce}`}
+                resumeSessionId={resumeSessionId}
+                onLoadingChange={setGenerating}
+                onDirtyChange={setDirty}
+                onResultChange={handleResultChange}
+              />
+            )}
+          </div>
         </SheetContent>
       </Sheet>
       {guard.dialog}

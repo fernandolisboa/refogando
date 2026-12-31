@@ -63,6 +63,20 @@ function CookModeOverlay({
     }
   }, [])
 
+  // Escape na CAPTURA do `window`: dentro da gaveta "Criar", o Radix ouve o Escape na captura do `document` e
+  // fecharia a gaveta junto. Aqui também não importa onde está o foco (clicar no texto do passo ou iniciar o
+  // timer o tira deste overlay).
+  useEffect(() => {
+    function onEscape(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      onClose()
+    }
+    window.addEventListener('keydown', onEscape, true)
+    return () => window.removeEventListener('keydown', onEscape, true)
+  }, [onClose])
+
   // wakeLock: pede ao ABRIR o modo cozinha, libera ao FECHAR. A spec libera automaticamente quando
   // a aba fica oculta (troca de app/bloqueio de tela) — reagimos a `visibilitychange` pra
   // readquirir quando o usuário volta, sem exigir fechar/reabrir o modo cozinha. Ausência da API
@@ -122,11 +136,6 @@ function CookModeOverlay({
       aria-modal="true"
       aria-label={m.detalhe.modoCozinha}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          onClose()
-          return
-        }
         if (e.key === 'ArrowRight') goTo(stepIndex + 1)
         if (e.key === 'ArrowLeft') goTo(stepIndex - 1)
         // Trap de Tab: mantém o foco dentro do diálogo (ciclo 1º ↔ último focável).

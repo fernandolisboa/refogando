@@ -87,3 +87,29 @@ e à Busca; onde há convite na própria lista (Cozinheiros), a nova tentativa e
 
 Limite: quem estava como Visitante, entrou por **outra aba** e tem a leitura seguinte desta aba falhando ainda vê o
 convite, até a próxima leitura que der certo.
+
+## Adendo 2026-12-31 — a Receita pronta não some com um clique fora
+
+A decisão 3 deixou a gaveta livre para fechar assim que o pedido vira Receita, porque ela já está salva. Só que para
+quem está usando ela se perde: a pessoa pede a receita, vai fazer outra coisa e, ao voltar, clica em qualquer lugar da
+tela. Durante a geração esse clique não fechava; no instante em que a Receita ficava pronta, passava a fechar, e a
+gaveta reabria do zero.
+
+1. **Com resultado na tela, o clique fora não fecha** (Receita, escolha entre as duas variações, ou "criada, mas não
+   carregou"), igual ao que já valia durante a geração. X, Escape e links seguem fechando sem perguntar: são gestos de
+   quem quer sair, e a Receita está salva. Havendo também texto digitado (a próxima mensagem da Conversa), eles
+   perguntam, como na decisão 2. O Escape do Modo cozinha fecha só o Modo cozinha.
+2. **O cabeçalho da gaveta não rola:** sem o clique fora, o X precisa estar sempre à vista (não há Escape no celular).
+3. **Reabrir leva de volta:** o picker mostra "Sua última receita", com o link da página dela, até a pessoa segui-lo
+   ou usar o "Ver receita". Vive só na memória da página; recarregar apaga, e a Receita segue em "Minhas criações".
+
+Descartado: perguntar "tem certeza?" (nada se perderia, e a pergunta viria a cada volta à janela); reabrir a gaveta
+com o resultado antigo na tela (quem clica em "Criar" quase sempre quer outra receita); permitir fechar durante a
+geração (pediria uma superfície de "receita em preparo" que não existe, ADR-0021 dec. 5).
+
+Limites:
+- Fechar no X na escolha entre as duas variações, ou quando a Receita não carregou, não deixa atalho: ela está em
+  "Minhas criações".
+- O atalho é de cada gaveta: o "Criar" do topo não conhece a Receita gerada na gaveta da `/create`. E a `/create` com
+  deep link (`?q`, `?resume`, `?mode=conversa`) reabre no caminho semeado; o atalho aparece ao voltar ao picker.
+- Se a Receita do atalho for apagada antes de ser aberta, o link dá "não encontrada".

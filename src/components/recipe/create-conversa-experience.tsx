@@ -39,6 +39,7 @@ import Link from '@/components/locale-link'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { useReportFlag } from '@/hooks/use-report-flag'
+import { useReportResult, type ReportedResult } from '@/hooks/use-report-result'
 import { VisitorInvite } from './visitor-invite'
 import { useSession } from '@/lib/auth-client'
 import { useAccountView } from '@/lib/use-account-view'
@@ -65,14 +66,14 @@ export function CreateConversaExperience({
   resumeSessionId,
   onLoadingChange,
   onDirtyChange,
-  onRecipeShownChange,
+  onResultChange,
 }: {
   resumeSessionId?: string
   onLoadingChange?: (loading: boolean) => void
   /** ADR-0067: há mensagem digitada (ou enviada sem virar receita) que se perderia ao fechar. */
   onDirtyChange?: (dirty: boolean) => void
-  /** Há uma Receita (com o seu `<h1>`) na tela. */
-  onRecipeShownChange?: (shown: boolean) => void
+  /** O resultado salvo que está na tela (a Receita ou "não carregou"). */
+  onResultChange?: (result: ReportedResult | null) => void
 }) {
   const { locale, messages } = useLocale()
   const m = messages.conversa
@@ -123,13 +124,13 @@ export function CreateConversaExperience({
     status === 'dropped' ||
     (status === 'result' && result?.outcome === 'impossible')
   useReportFlag(input.trim() !== '' || (semReceita && transcript.length > 0), onDirtyChange)
-  useReportFlag(
-    status === 'result' &&
-      result != null &&
-      result.outcome !== 'impossible' &&
-      !loadFailed &&
-      view != null,
-    onRecipeShownChange,
+  const temResultado = status === 'result' && result != null && result.outcome !== 'impossible'
+  useReportResult(
+    temResultado,
+    temResultado && !loadFailed && view != null && result.recipeId
+      ? { href: recipeDetailPath(locale, result.recipeId), name: view.name }
+      : null,
+    onResultChange,
   )
 
   const carregando = (

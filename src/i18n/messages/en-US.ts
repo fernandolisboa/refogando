@@ -753,6 +753,8 @@ export const enUS: Messages = {
     metodoPromptDesc: 'Say what you want to eat, in your own words. No back and forth.',
     metodoConversaTitulo: 'Chat',
     metodoConversaDesc: 'Chat with the AI until the recipe is just the way you want.',
+    // Back to the generated recipe that left the screen without being opened.
+    ultimaReceita: 'Your latest recipe',
     // Chat path (#194) — multi-turn chat + "Distill recipe" inside the drawer. The rest of the
     // labels (bubbles, send, result/error/drop, View recipe) REUSE `conversa.*`.
     conversaIntro:
