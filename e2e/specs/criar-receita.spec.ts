@@ -78,9 +78,14 @@ test('Receita pronta: clicar fora não fecha, e reabrir a gaveta leva até ela',
   const picker = await openCreate(page, isMobile)
   await picker.getByRole('button', { name: t.criarDrawer.metodoPromptTitulo }).click()
   const drawer = page.getByRole('dialog', { name: t.criarDrawer.tituloPrompt })
+  // Tela baixa: o botão só aparece rolando, e o resultado tem de abrir do começo.
+  const tela = page.viewportSize()!
+  await page.setViewportSize({ width: tela.width, height: 300 })
   await drawer.getByRole('textbox', { name: t.criar.textareaLabel }).fill(`arroz de forno ${nonce}`)
   await drawer.getByRole('button', { name: t.criar.gerar }).click()
   await expect(drawer.getByRole('heading', { level: 1, name: titulo })).toBeVisible()
+  await expect(drawer.getByText(t.criar.resultadoSucesso)).toBeInViewport()
+  await page.setViewportSize(tela)
 
   // A faixa à esquerda do painel, na altura do meio da tela.
   const meio = page.viewportSize()!.height / 2

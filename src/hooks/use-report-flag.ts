@@ -2,7 +2,7 @@
 import { useLayoutEffect } from 'react'
 
 /**
- * Conta para quem montou o componente um sim/não dele (há texto digitado? há Receita na tela?). Ao
+ * Conta para quem montou o componente um sim/não dele (há texto digitado? há pedido em voo?). Ao
  * desmontar, volta a `false`. `report` precisa ser estável (um `setState`).
  *
  * `useLayoutEffect` para o aviso chegar no mesmo commit da digitação: com `useEffect`, um Escape logo em

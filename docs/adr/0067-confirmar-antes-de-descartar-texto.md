@@ -97,14 +97,19 @@ gaveta reabria do zero.
 
 1. **Com resultado na tela, o clique fora não fecha** (Receita, escolha entre as duas variações, ou "criada, mas não
    carregou"), igual ao que já valia durante a geração. X, Escape e links seguem fechando sem perguntar: são gestos de
-   quem quer sair, e a Receita está salva. Com texto digitado, continua a pergunta da decisão 2.
+   quem quer sair, e a Receita está salva. Havendo também texto digitado (a próxima mensagem da Conversa), eles
+   perguntam, como na decisão 2. O Escape do Modo cozinha fecha só o Modo cozinha.
 2. **O cabeçalho da gaveta não rola:** sem o clique fora, o X precisa estar sempre à vista (não há Escape no celular).
-3. **Reabrir leva de volta:** o picker mostra "Sua última receita", com o link da página dela, até a pessoa abri-la.
-   Vive só na memória da página; recarregar apaga, e a Receita segue em "Minhas criações".
+3. **Reabrir leva de volta:** o picker mostra "Sua última receita", com o link da página dela, até a pessoa segui-lo
+   ou usar o "Ver receita". Vive só na memória da página; recarregar apaga, e a Receita segue em "Minhas criações".
 
 Descartado: perguntar "tem certeza?" (nada se perderia, e a pergunta viria a cada volta à janela); reabrir a gaveta
 com o resultado antigo na tela (quem clica em "Criar" quase sempre quer outra receita); permitir fechar durante a
 geração (pediria uma superfície de "receita em preparo" que não existe, ADR-0021 dec. 5).
 
-Limites: fechar no X na escolha entre as duas variações não volta à escolha (as duas estão em "Minhas criações"). Se
-a Receita do atalho for apagada antes de ser aberta, o link dá "não encontrada".
+Limites:
+- Fechar no X na escolha entre as duas variações, ou quando a Receita não carregou, não deixa atalho: ela está em
+  "Minhas criações".
+- O atalho é de cada gaveta: o "Criar" do topo não conhece a Receita gerada na gaveta da `/create`. E a `/create` com
+  deep link (`?q`, `?resume`, `?mode=conversa`) reabre no caminho semeado; o atalho aparece ao voltar ao picker.
+- Se a Receita do atalho for apagada antes de ser aberta, o link dá "não encontrada".

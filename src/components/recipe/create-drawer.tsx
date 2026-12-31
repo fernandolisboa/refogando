@@ -25,12 +25,12 @@
  *
  * TEXTO DIGITADO NÃO SE PERDE SEM PERGUNTA (ADR-0067): com texto no caminho ativo, Escape, X, clique fora,
  * `‹` de volta ao picker, link da gaveta, troca de rota e o voltar do navegador pedem confirmação
- * (`useDiscardGuard`). Sem texto, ou com a Receita já salva na tela, fecham como sempre.
+ * (`useDiscardGuard`). Sem texto, fecham como sempre.
  *
  * RECEITA PRONTA NÃO SOME COM UM CLIQUE FORA (ADR-0067, adendo 2026-12-31): quem pede uma receita e volta
  * depois clica em qualquer lugar da tela. Durante a geração esse clique já não fechava; com o resultado na
  * tela também não fecha. Fechar é o X, o Escape ou sair por um link; o cabeçalho (com o X) não rola com o
- * conteúdo. E, ao reabrir, o picker oferece a última Receita gerada, se ela ainda não foi aberta.
+ * conteúdo. E, ao reabrir, o picker oferece a última Receita gerada, até ela ser aberta por aqui.
  */
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
@@ -105,7 +105,8 @@ export function CreateDrawer({
   const [lastRecipe, setLastRecipe] = useState<(ReportedRecipe & { opened?: boolean }) | null>(null)
   const handleResultChange = useCallback((next: ReportedResult | null) => {
     setResult(next)
-    if (next?.recipe) setLastRecipe(next.recipe)
+    // Resultado novo sem Receita para mostrar apaga o atalho: ele diria "última" de uma anterior.
+    if (next) setLastRecipe(next.recipe)
   }, [])
   const accountView = useAccountView().view
   const isVisitor = accountView === 'out'
@@ -227,7 +228,7 @@ export function CreateDrawer({
           // Bloqueia o dismiss por ESC / clique fora enquanto a geração roda (ver `generating`).
           // O `preventDefault` impede o Radix de fechar; o painel segue "aberto e bloqueante".
           onEscapeKeyDown={(e) => {
-            if (generating) e.preventDefault()
+            if (generating || vemDeDialogoPorCima(e.target)) e.preventDefault()
           }}
           // Com o resultado na tela, o clique fora continua sem fechar: seria a pessoa voltando à janela.
           onPointerDownOutside={(e) => {
@@ -270,7 +271,8 @@ export function CreateDrawer({
             {stepNode}
           </SheetHeader>
 
-          <div className="-mx-6 -mb-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pt-6 pb-6">
+          {/* `relative`: os `sr-only` (absolutos) que recebem foco têm de rolar com este `div`. */}
+          <div className="relative -mx-6 -mb-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pt-6 pb-6">
             {/* Método-picker (3 cards). Escolher um card troca o estado local — não navega. */}
             {method === null && (
               <div className="flex flex-col gap-4">
@@ -418,6 +420,15 @@ function useFecharAoNavegar(
     if (!mesmaPagina) return
     onOpenChange(false)
   }
+}
+
+/**
+ * O Escape veio de um diálogo aberto por cima da gaveta que não é do Radix (o Modo cozinha da Receita)? O
+ * Radix ouve o Escape no `document`, antes dele, e fecharia a gaveta junto.
+ */
+function vemDeDialogoPorCima(target: EventTarget | null): boolean {
+  const dialog = target instanceof Element ? target.closest('[role="dialog"]') : null
+  return dialog != null && dialog.getAttribute('data-slot') !== 'sheet-content'
 }
 
 /**

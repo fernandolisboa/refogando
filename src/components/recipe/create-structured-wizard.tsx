@@ -112,7 +112,7 @@ export function CreateStructuredWizard({
   onLoadingChange?: (loading: boolean) => void
   /** ADR-0067: há texto digitado que se perderia ao sair do wizard. */
   onDirtyChange?: (dirty: boolean) => void
-  /** O resultado na tela: a Receita (com o seu `<h1>`) ou a escolha entre as duas. */
+  /** O resultado salvo que está na tela (a Receita, a escolha entre as duas ou "não carregou"). */
   onResultChange?: (result: ReportedResult | null) => void
 }) {
   const { locale, messages } = useLocale()

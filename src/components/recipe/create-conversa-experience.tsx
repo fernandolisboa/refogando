@@ -72,7 +72,7 @@ export function CreateConversaExperience({
   onLoadingChange?: (loading: boolean) => void
   /** ADR-0067: há mensagem digitada (ou enviada sem virar receita) que se perderia ao fechar. */
   onDirtyChange?: (dirty: boolean) => void
-  /** O resultado na tela: a Receita (com o seu `<h1>`) ou "criada, mas não carregou". */
+  /** O resultado salvo que está na tela (a Receita ou "não carregou"). */
   onResultChange?: (result: ReportedResult | null) => void
 }) {
   const { locale, messages } = useLocale()
