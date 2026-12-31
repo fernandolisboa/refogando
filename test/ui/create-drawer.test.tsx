@@ -847,14 +847,21 @@ describe('CreateDrawer — a Receita pronta não se perde (ADR-0067, adendo 2026
     expect(atalho()).toHaveAttribute('href', HREF)
   })
 
-  it('P8 — Escape no Modo cozinha fecha só ele; a gaveta continua com a Receita', async () => {
+  it.each([
+    ['com o foco dentro dele', false],
+    ['depois de clicar no texto do passo (o foco vai para a gaveta)', true],
+  ])('P8 — Escape no Modo cozinha fecha só ele, %s', async (_caso, clicarNoPasso) => {
     const user = userEvent.setup()
     mockFetch({ generations: CRIADA, recipes: { status: 200, body: baseView() } })
     render(<Harness />)
     await gerar(user)
     await screen.findByText(M.resultadoSucesso)
     await user.click(screen.getByRole('button', { name: ptBR.detalhe.modoCozinha }))
-    expect(screen.getByRole('dialog', { name: ptBR.detalhe.modoCozinha })).toBeInTheDocument()
+    const cozinha = screen.getByRole('dialog', { name: ptBR.detalhe.modoCozinha })
+    if (clicarNoPasso) {
+      await user.click(within(cozinha).getByText('Refogue'))
+      expect(cozinha).not.toContainElement(document.activeElement as HTMLElement)
+    }
 
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: ptBR.detalhe.modoCozinha })).toBeNull())

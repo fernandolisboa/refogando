@@ -228,7 +228,7 @@ export function CreateDrawer({
           // Bloqueia o dismiss por ESC / clique fora enquanto a geração roda (ver `generating`).
           // O `preventDefault` impede o Radix de fechar; o painel segue "aberto e bloqueante".
           onEscapeKeyDown={(e) => {
-            if (generating || vemDeDialogoPorCima(e.target)) e.preventDefault()
+            if (generating) e.preventDefault()
           }}
           // Com o resultado na tela, o clique fora continua sem fechar: seria a pessoa voltando à janela.
           onPointerDownOutside={(e) => {
@@ -420,15 +420,6 @@ function useFecharAoNavegar(
     if (!mesmaPagina) return
     onOpenChange(false)
   }
-}
-
-/**
- * O Escape veio de um diálogo aberto por cima da gaveta que não é do Radix (o Modo cozinha da Receita)? O
- * Radix ouve o Escape no `document`, antes dele, e fecharia a gaveta junto.
- */
-function vemDeDialogoPorCima(target: EventTarget | null): boolean {
-  const dialog = target instanceof Element ? target.closest('[role="dialog"]') : null
-  return dialog != null && dialog.getAttribute('data-slot') !== 'sheet-content'
 }
 
 /**
