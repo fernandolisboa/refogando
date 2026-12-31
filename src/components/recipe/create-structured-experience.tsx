@@ -37,6 +37,7 @@ import { useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useLocale } from '@/i18n/provider'
 import { useReportFlag } from '@/hooks/use-report-flag'
+import { useReportResult, type ReportedResult } from '@/hooks/use-report-result'
 import { VisitorInvite } from './visitor-invite'
 import { useSession } from '@/lib/auth-client'
 import { useAccountView } from '@/lib/use-account-view'
@@ -54,7 +55,7 @@ import { STRENGTHS, type Strength } from '@/domain/briefing'
 import { useRecipeGeneration, mapErroMensagem } from '@/hooks/use-recipe-generation'
 import { useRecipeVariantEnabled } from './recipe-variant-provider'
 import { FacetFieldset, type FacetOption } from './facet-fieldset'
-import { GenerationResultRegion } from './generation-result-region'
+import { GenerationResultRegion, generatedRecipeLink } from './generation-result-region'
 import { VariantChoiceRegion } from './variant-choice-region'
 import { SortToggle } from './sort-toggle'
 // Fase 2 de billing (flag-off): upsell no limite de cota, só pro dono `free` da sessão.
@@ -129,9 +130,9 @@ export function CreateStructuredExperience({
   // Dentro da gaveta, o cabeçalho dela já diz o que é a tela: o título e a descrição daqui sairiam
   // repetidos (fica só o `<h2>` invisível que recebe o foco).
   hideIntro = false,
-  // ADR-0067: há texto digitado que se perderia ao fechar? / há uma Receita (com o seu `<h1>`) na tela?
+  // ADR-0067: há texto digitado que se perderia ao fechar? / qual resultado está na tela?
   onDirtyChange,
-  onRecipeShownChange,
+  onResultChange,
 }: {
   initialFreeText?: string
   forceMode?: Mode
@@ -139,7 +140,7 @@ export function CreateStructuredExperience({
   onLoadingChange?: (loading: boolean) => void
   hideIntro?: boolean
   onDirtyChange?: (dirty: boolean) => void
-  onRecipeShownChange?: (shown: boolean) => void
+  onResultChange?: (result: ReportedResult | null) => void
 } = {}) {
   const { locale, messages } = useLocale()
   const m = messages.criar
@@ -415,7 +416,11 @@ export function CreateStructuredExperience({
     (outraAtiva && outra.trim() !== '') ||
     itens.some((it) => it.rawText.trim() !== '' || it.quantidade.trim() !== '')
   useReportFlag(!pedidoJaVirouReceita && temTexto, onDirtyChange)
-  useReportFlag(status === 'result' && view != null, onRecipeShownChange)
+  useReportResult(
+    pedidoJaVirouReceita,
+    status === 'result' ? generatedRecipeLink(result, view, locale) : null,
+    onResultChange,
+  )
 
   // ── Guard de sessão (decisão 4) ─────────────────────────────────────────────
   if (account.view === 'pending') {

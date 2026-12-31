@@ -683,6 +683,117 @@ describe('CreateDrawer — navegar fecha a gaveta (handoff 74)', () => {
   })
 })
 
+describe('CreateDrawer — a Receita pronta não se perde (ADR-0067, adendo 2026-12-31)', () => {
+  // O jsdom não navega: segura só a ação padrão dos links.
+  const segurarLink = (e: Event) => {
+    if (e.target instanceof Element && e.target.closest('a[href]')) e.preventDefault()
+  }
+  beforeEach(() => document.addEventListener('click', segurarLink))
+  afterEach(() => document.removeEventListener('click', segurarLink))
+
+  const CRIADA = {
+    status: 201,
+    body: { outcome: 'success', recipeId: 'r-1', advisory: null, slug: 'refogado-de-abobrinha', locale: 'pt-BR' },
+  }
+  const HREF = '/pt-BR/recipes/refogado-de-abobrinha'
+  const atalho = () => screen.queryByRole('link', { name: new RegExp(D.ultimaReceita) })
+
+  async function gerar(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: new RegExp(D.metodoPromptTitulo) }))
+    await user.type(screen.getByLabelText(M.textareaLabel), 'um refogado de abobrinha sem cebola')
+    await user.click(screen.getByRole('button', { name: M.gerar }))
+  }
+  // A página fora do painel fica com `pointer-events: none` (modal): o clique de verdade cai no fundo borrado.
+  const clicarFora = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(document.querySelector('[data-slot="sheet-overlay"]')!)
+  async function fecharNoX(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: D.fechar }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  }
+
+  it('P1 — sem nada feito, o clique fora fecha; com a Receita na tela, não', async () => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 200, body: baseView() } })
+    render(<Harness />)
+    await clicarFora(user)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+    await gerar(user)
+    expect(await screen.findByText(M.resultadoSucesso)).toBeInTheDocument()
+    await clicarFora(user)
+    await clicarFora(user)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open')
+    expect(screen.getByText(M.resultadoSucesso)).toBeInTheDocument()
+
+    // O X segue fechando sem perguntar: a Receita está salva.
+    await fecharNoX(user)
+  })
+
+  it('P2 — Receita criada que não carregou: o clique fora também não fecha', async () => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 500, body: {} } })
+    render(<Harness />)
+    await gerar(user)
+    expect(await screen.findByText(M.erroCarregarReceita)).toBeInTheDocument()
+    await clicarFora(user)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open')
+  })
+
+  it('P3 — "Criar outra receita" volta ao formulário vazio, e aí o clique fora fecha de novo', async () => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 200, body: baseView() } })
+    render(<Harness />)
+    await gerar(user)
+    await user.click(await screen.findByRole('button', { name: M.criarOutra }))
+    await clicarFora(user)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('P4 — reabrir oferece a última Receita, com o link da página dela', async () => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 200, body: baseView() } })
+    render(<Harness />)
+    expect(atalho()).toBeNull()
+    await gerar(user)
+    await screen.findByText(M.resultadoSucesso)
+    await fecharNoX(user)
+
+    await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+    expect(atalho()).toHaveAttribute('href', HREF)
+    expect(atalho()).toHaveTextContent('Refogado de abobrinha')
+    // Fechar sem abrir a Receita não apaga o atalho.
+    await fecharNoX(user)
+    await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+    expect(atalho()).toBeInTheDocument()
+  })
+
+  it.each([
+    ['"Ver receita"', async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole('link', { name: M.verReceita }))
+    }],
+    ['o próprio atalho', async (user: ReturnType<typeof userEvent.setup>) => {
+      await fecharNoX(user)
+      await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+      await user.click(atalho()!)
+    }],
+  ])('P5 — quem já abriu a Receita por %s não vê mais o atalho', async (_por, abrirReceita) => {
+    const user = userEvent.setup()
+    mockFetch({ generations: CRIADA, recipes: { status: 200, body: baseView() } })
+    const { rerender } = render(<Harness />)
+    await gerar(user)
+    await screen.findByText(M.resultadoSucesso)
+    await abrirReceita(user)
+    nav.pathname = HREF
+    rerender(<Harness />)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'abrir-externo' }))
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(D.tituloPicker)
+    expect(atalho()).toBeNull()
+  })
+})
+
 describe('CreateDrawer — caminho Conversa (#194)', () => {
   /** Digita no input do chat e clica em Enviar. */
   async function enviar(user: ReturnType<typeof userEvent.setup>, text: string) {

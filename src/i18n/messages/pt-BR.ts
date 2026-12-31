@@ -829,6 +829,8 @@ export const ptBR = {
     metodoPromptDesc: 'Conte com as suas palavras o que quer comer. Sem idas e vindas.',
     metodoConversaTitulo: 'Conversa',
     metodoConversaDesc: 'Converse com a IA até a receita ficar do seu jeito.',
+    // Volta à Receita gerada que saiu da tela sem ser aberta.
+    ultimaReceita: 'Sua última receita',
     // Caminho Conversa (#194) — chat multi-turno + "Destilar receita" dentro do drawer. O resto
     // dos rótulos (bolhas, enviar, resultado/erro/queda, Ver receita) REUSA `conversa.*`.
     conversaIntro:

@@ -87,3 +87,24 @@ e à Busca; onde há convite na própria lista (Cozinheiros), a nova tentativa e
 
 Limite: quem estava como Visitante, entrou por **outra aba** e tem a leitura seguinte desta aba falhando ainda vê o
 convite, até a próxima leitura que der certo.
+
+## Adendo 2026-12-31 — a Receita pronta não some com um clique fora
+
+A decisão 3 deixou a gaveta livre para fechar assim que o pedido vira Receita, porque ela já está salva. Só que para
+quem está usando ela se perde: a pessoa pede a receita, vai fazer outra coisa e, ao voltar, clica em qualquer lugar da
+tela. Durante a geração esse clique não fechava; no instante em que a Receita ficava pronta, passava a fechar, e a
+gaveta reabria do zero.
+
+1. **Com resultado na tela, o clique fora não fecha** (Receita, escolha entre as duas variações, ou "criada, mas não
+   carregou"), igual ao que já valia durante a geração. X, Escape e links seguem fechando sem perguntar: são gestos de
+   quem quer sair, e a Receita está salva. Com texto digitado, continua a pergunta da decisão 2.
+2. **O cabeçalho da gaveta não rola:** sem o clique fora, o X precisa estar sempre à vista (não há Escape no celular).
+3. **Reabrir leva de volta:** o picker mostra "Sua última receita", com o link da página dela, até a pessoa abri-la.
+   Vive só na memória da página; recarregar apaga, e a Receita segue em "Minhas criações".
+
+Descartado: perguntar "tem certeza?" (nada se perderia, e a pergunta viria a cada volta à janela); reabrir a gaveta
+com o resultado antigo na tela (quem clica em "Criar" quase sempre quer outra receita); permitir fechar durante a
+geração (pediria uma superfície de "receita em preparo" que não existe, ADR-0021 dec. 5).
+
+Limites: fechar no X na escolha entre as duas variações não volta à escolha (as duas estão em "Minhas criações"). Se
+a Receita do atalho for apagada antes de ser aberta, o link dá "não encontrada".

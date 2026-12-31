@@ -26,6 +26,7 @@
 import { useEffect, useId, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useReportFlag } from '@/hooks/use-report-flag'
+import { useReportResult, type ReportedResult } from '@/hooks/use-report-result'
 import { VisitorInvite } from './visitor-invite'
 import { useLocale } from '@/i18n/provider'
 import { useSession } from '@/lib/auth-client'
@@ -47,7 +48,7 @@ import {
   type Status,
 } from '@/hooks/use-recipe-generation'
 import { useRecipeVariantEnabled } from './recipe-variant-provider'
-import { GenerationResultRegion } from './generation-result-region'
+import { GenerationResultRegion, generatedRecipeLink } from './generation-result-region'
 import { VariantChoiceRegion } from './variant-choice-region'
 // Fase 2 de billing (flag-off): upsell no limite de cota, só pro dono `free` da sessão.
 import { isFreePlanUser } from '@/domain/plan'
@@ -99,7 +100,7 @@ export function CreateStructuredWizard({
   onStepLabelChange,
   onLoadingChange,
   onDirtyChange,
-  onRecipeShownChange,
+  onResultChange,
 }: {
   /** Voltar ao método-picker (passo 0 → picker). */
   onExit: () => void
@@ -111,8 +112,8 @@ export function CreateStructuredWizard({
   onLoadingChange?: (loading: boolean) => void
   /** ADR-0067: há texto digitado que se perderia ao sair do wizard. */
   onDirtyChange?: (dirty: boolean) => void
-  /** Há uma Receita (com o seu `<h1>`) na tela. */
-  onRecipeShownChange?: (shown: boolean) => void
+  /** O resultado na tela: a Receita (com o seu `<h1>`) ou a escolha entre as duas. */
+  onResultChange?: (result: ReportedResult | null) => void
 }) {
   const { locale, messages } = useLocale()
   const m = messages.criar
@@ -364,7 +365,7 @@ export function CreateStructuredWizard({
     (outraAtiva && outra.trim() !== '') ||
     itens.some((it) => it.rawText.trim() !== '' || it.quantidade.trim() !== '')
   useReportFlag(!pedidoJaVirouReceita && temTexto, onDirtyChange)
-  useReportFlag(isResult && view != null, onRecipeShownChange)
+  useReportResult(pedidoJaVirouReceita, isResult ? generatedRecipeLink(result, view, locale) : null, onResultChange)
 
   const filledCount = itens.filter((it) => it.rawText.trim() !== '').length
 
